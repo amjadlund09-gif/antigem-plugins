@@ -6,10 +6,17 @@ This folder is the readable source for the GPL-licensed `worker.js` shipped in
 ## Layout
 
 ```
-src/00-util.js       constants, colours, prompt parsing
+src/00-util.js       constants, colours, Hinglish prompt parsing
 src/10-geometry.js   mesh helpers and Scene
 src/20-models.js     model family builders
-src/30-export.js     GLB / OBJ / STL
+src/25-materials.js  Material Lab presets and per-part colours
+src/26-lod.js        LOD decimation, collision hulls, pivot fixes
+src/27-animation.js  animation presets and keyframe sampler
+src/28-batch.js      contact sheet and pack gallery
+src/29-share.js      ZIP writer, share card, gallery and text
+src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
+src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
+src/32-prompt.js     Hinglish/Hindi prompt engine
 src/35-blender.js    Blender Python generation
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
@@ -19,6 +26,8 @@ package.py           validates ../blender-forge and writes dist/*.zip
 test/test.js         engine and exporter tests
 test/listener.js     MCP envelope and all camera presets
 test/vm.js           bare-VM test without Buffer/module/require
+test/v14.js          animation, material and batch tests
+test/v15.js          LOD, bake, share and Hinglish tests
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -31,6 +40,8 @@ node --check worker.js
 node test/test.js
 node test/listener.js
 node test/vm.js
+node test/v14.js
+node test/v15.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 
@@ -44,6 +55,7 @@ After changing `src/`, copy the rebuilt `dev/worker.js` to
   Node-only APIs. `test/vm.js` enforces that.
 - The engine is Y-up in metres; `scene.py` converts to Blender's Z-up.
 - Exports are deterministic: the same `scene.json` rebuilds the same mesh.
-- No network access and no textures; all materials are flat PBR colours.
+- No network access. Materials are flat PBR colours by default; `blender_bake` can rasterise
+  procedural patterns into embedded PNG texture atlases.
 
 Licensed GPL-3.0-or-later. See [`../LICENSE`](../LICENSE).

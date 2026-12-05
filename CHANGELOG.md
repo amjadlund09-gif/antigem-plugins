@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5.0 — 2026-12-05
+
+Game Dev Pack: LODs, texture baking, share bundles and Hinglish prompts.
+
+- New `blender_lod` tool: `model-lod0..3.glb`, a box-hull `collision.glb`, `lod.json` and
+  `README-LOD.txt`. Vertex-clustered decimation with connected-component welding, a triangle budget,
+  optional OBJ copies and engine pivots (`feet`, `center`, `none`).
+- New `blender_bake` tool: per-triangle UV atlas, procedural pattern rasterisation (wood, marble,
+  rust, carbon, holo, ice, lava, concrete), and `basecolor.png` / `normal.png` / `orm.png` plus
+  `model-baked.glb` with `TEXCOORD_0` and embedded PNG textures.
+- New `blender_share` tool: hero `render.png`, padded `card.png`, optional `turntable.gif`,
+  `share.html`, `share.txt` and a dependency-free store-mode ZIP with CRC32 for WhatsApp/Telegram.
+- New `blender_prompt` tool: Hinglish/Hindi prompt engine. Detects `gaadi`, `kursi`, `mez`, `ghar`,
+  `ped`, `talwar`, `batti`, `hawai jahaz`, `insaan`, `laal`, `neela`, `hara`, `peela`, `kaala`,
+  `safed`, `sunehra` and Devanagari spellings; returns a ready-to-use `blender_model` call.
+- GLB exporter writes `TEXCOORD_0`, `images`, `textures`, `samplers`, normal/ORM maps and
+  `KHR_materials_emissive_strength`.
+- `blender_catalog` lists LOD, bake, share and prompt capabilities; `blender_selftest` checks the
+  LOD ladder, collision mesh, baked UVs, PNG output, ZIP magic and Hinglish parsing.
+- New `game-tools` skill detail file.
+- 16 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.4.0 — 2026-12-05
 
 Studio Pack: animation, materials and batch assets.

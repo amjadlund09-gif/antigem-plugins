@@ -37,7 +37,13 @@ if (typeof module !== 'undefined' && module.exports) {
     ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
     MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
     parseBatchItems, composeContactSheet, buildPackHtml,
+    buildLODSet, decimateModel, buildCollisionModel, applyPivot,
+    groupComponents, decimateComponent, gridDecimateComponent,
+    bakeTextures, bakeAtlas, bakeModelWithUVs,
+    zipStore, zipCrc32, buildShareHtml, shareText,
+    translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
+    toolLOD, toolBake, toolShare,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

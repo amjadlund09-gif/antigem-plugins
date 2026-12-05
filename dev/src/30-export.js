@@ -49,21 +49,61 @@ function exportGLB(model, opts) {
     return json.accessors.length - 1;
   };
 
+  let tex = null;
+  if (o.textures && o.textures.baseColor && o.textures.baseColor.png) {
+    json.images = [];
+    json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
+    json.textures = [];
+    const addImage = (image, name) => {
+      const view = addView(image.png);
+      json.images.push({ bufferView: view, mimeType: image.mimeType || 'image/png', name });
+      return json.images.length - 1;
+    };
+    const baseSource = addImage(o.textures.baseColor, 'BF_basecolor');
+    json.textures.push({ sampler: 0, source: baseSource });
+    let normalTex = null, ormTex = null;
+    if (o.textures.normal && o.textures.normal.png) {
+      const src = addImage(o.textures.normal, 'BF_normal');
+      normalTex = json.textures.length;
+      json.textures.push({ sampler: 0, source: src });
+    }
+    if (o.textures.orm && o.textures.orm.png) {
+      const src = addImage(o.textures.orm, 'BF_orm');
+      ormTex = json.textures.length;
+      json.textures.push({ sampler: 0, source: src });
+    }
+    tex = { base: 0, normal: normalTex, orm: ormTex };
+  }
+
   for (const group of model.groups) {
     if (!group.indices.length) continue;
+    const alpha = group.alpha == null ? 1 : group.alpha;
     const mat = {
       name: 'BF_' + group.name,
       doubleSided: false,
       pbrMetallicRoughness: {
-        baseColorFactor: withAlpha(group.color, group.alpha == null ? 1 : group.alpha),
+        baseColorFactor: withAlpha(group.color, alpha),
         metallicFactor: clamp(group.metallic || 0, 0, 1),
         roughnessFactor: clamp(group.roughness == null ? 0.5 : group.roughness, 0, 1)
       }
     };
+    if (tex) {
+      mat.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, alpha];
+      mat.pbrMetallicRoughness.baseColorTexture = { index: tex.base };
+      mat.pbrMetallicRoughness.metallicFactor = 1;
+      mat.pbrMetallicRoughness.roughnessFactor = 1;
+      if (tex.orm != null) mat.pbrMetallicRoughness.metallicRoughnessTexture = { index: tex.orm };
+      if (tex.normal != null) mat.normalTexture = { index: tex.normal };
+    }
     if (group.alpha != null && group.alpha < 1) mat.alphaMode = 'BLEND';
     if (group.emissive) {
       const rgb = hexToRgb(group.color);
-      mat.emissiveFactor = [Math.min(1, rgb[0] * group.emissive), Math.min(1, rgb[1] * group.emissive), Math.min(1, rgb[2] * group.emissive)];
+      if (tex) {
+        mat.emissiveTexture = { index: tex.base };
+        mat.emissiveFactor = [1, 1, 1];
+      } else {
+        mat.emissiveFactor = [Math.min(1, rgb[0] * group.emissive), Math.min(1, rgb[1] * group.emissive), Math.min(1, rgb[2] * group.emissive)];
+      }
       mat.extensions = { KHR_materials_emissive_strength: { emissiveStrength: group.emissive } };
     }
     json.materials.push(mat);
@@ -85,7 +125,17 @@ function exportGLB(model, opts) {
     const posAcc = addAccessor(posView, 5126, pos.length / 3, 'VEC3', min, max);
     const nrmAcc = addAccessor(nrmView, 5126, nrm.length / 3, 'VEC3');
     const idxAcc = addAccessor(idxView, 5125, idx.length, 'SCALAR');
-    json.meshes[0].primitives.push({ attributes: { POSITION: posAcc, NORMAL: nrmAcc }, indices: idxAcc, material: matIndex, mode: 4 });
+    const attributes = { POSITION: posAcc, NORMAL: nrmAcc };
+    if (group.uvs && group.uvs.length) {
+      const uv = new Float32Array(group.uvs);
+      const uvView = addView(uv, 34962);
+      attributes.TEXCOORD_0 = addAccessor(uvView, 5126, uv.length / 2, 'VEC2');
+    }
+    json.meshes[0].primitives.push({ attributes, indices: idxAcc, material: matIndex, mode: 4 });
+  }
+
+  if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_emissive_strength)) {
+    json.extensionsUsed = ['KHR_materials_emissive_strength'];
   }
 
   if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');

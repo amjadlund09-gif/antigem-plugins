@@ -4,9 +4,9 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 1.4.0
-- **Tools:** 12
-- **Skills:** 8 guides (1 main + 7 detail files) + upstream reference material
+- **Version:** 1.5.0
+- **Tools:** 16
+- **Skills:** 9 guides (1 main + 8 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-1.4.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-1.5.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -49,6 +49,10 @@ any time.
 | `blender_animation` | Add a keyframe clip (spin, hover, walk, drive…) — animated GLB, `animation.json`, keyed `scene.py`, playing preview. |
 | `blender_paint` | Apply 17 procedural PBR presets and per-part colours; preserves existing animation. |
 | `blender_batch` | Build up to 30 models with numbered folders, `pack.json`, `pack.html` and `contact-sheet.png`. |
+| `blender_lod` | Build game-ready LODs (`model-lod0..3.glb`), `collision.glb` and a fixed pivot. |
+| `blender_bake` | Bake Material Lab patterns into PBR PNG maps and a textured GLB with `TEXCOORD_0`. |
+| `blender_share` | Render a hero card, optional GIF, `share.html` and a WhatsApp-friendly ZIP. |
+| `blender_prompt` | Parse Hinglish/Hindi prompts and return a ready-to-use `blender_model` call. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -64,6 +68,10 @@ any time.
 {"tool":"blender_animation","args":{"prompt":"a red sports car","animation":"spin","duration":4}}
 {"tool":"blender_paint","args":{"model_path":"~/blender-forge/red-car-20261205-112924","material":"gold","parts":{"wheels":"black"}}}
 {"tool":"blender_batch","args":{"prompts":["a red sports car","a friendly blue robot","a pine tree"],"name":"pack"}}
+{"tool":"blender_lod","args":{"prompt":"a red sports car","levels":4,"target_tris":600}}
+{"tool":"blender_bake","args":{"prompt":"a wooden chair","material":"wood","size":1024}}
+{"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true}}
+{"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
 {"tool":"blender_android","args":{"task":"repackage","config":"full"}}
 ```
@@ -81,6 +89,9 @@ Default folder: `~/blender-forge/<slug>-<timestamp>/`, with a phone copy in
 | `scene.py` | Blender 4.x/5.x: mesh, materials, lights, ground, animated camera |
 | `preview.html` | Offline WebGL viewer with 9 camera presets and model animation, no CDN or network |
 | `animation.json` | Keyframe times, translations, rotations and scale for the animated model |
+| `model-lod0..3.glb` | Game-ready LOD ladder; `collision.glb` is the matching collision hull |
+| `model-baked.glb` + `textures/` | Baked basecolor, normal and ORM maps with `TEXCOORD_0` |
+| `share.html`, `card.png`, `*-share.zip` | Self-contained share bundle for chat apps |
 | `scene.json` | Prompt, colours, scale, camera, materials, animation and paths for regeneration |
 | `README.txt` | Human-readable summary and open instructions |
 
@@ -98,6 +109,7 @@ render setup. The preview plays the same moves in real time.
 - `modeling` — prompt patterns, car styles, scale, materials, extending the library
 - `cameras` — choosing and tuning camera moves
 - `studio-tools` — animation presets, Material Lab presets and per-part colours, batch packs
+- `game-tools` — LODs, collision meshes, texture baking, share bundles and Hinglish prompts
 - `blender-scene` — `scene.py` internals, axis conversion, rendering, troubleshooting
 - `blender-android` — build, package, deploy and crash-debug the Blender for Android port
 - `3d-model-animation` — low-poly, GLB, engine and animation conventions
@@ -121,9 +133,13 @@ src/00-util.js       constants, colours, prompt parsing
 src/10-geometry.js   mesh helpers and Scene
 src/20-models.js     model family builders
 src/25-materials.js  Material Lab presets and per-part colours
+src/26-lod.js        LOD decimation, collision hulls, pivot fixes
 src/27-animation.js  animation presets and keyframe sampler
 src/28-batch.js      contact sheet and pack gallery
-src/30-export.js     GLB / OBJ / STL
+src/29-share.js      ZIP writer, share card, gallery and text
+src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
+src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
+src/32-prompt.js     Hinglish/Hindi prompt engine
 src/35-blender.js    Blender Python generation
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
@@ -131,6 +147,7 @@ src/90-entry.js      MCP listener
 build.py             concatenates src/*.js -> worker.js
 test/test.js         exporter and tool tests
 test/v14.js          animation, material and batch tests
+test/v15.js          LOD, bake, share and Hinglish tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

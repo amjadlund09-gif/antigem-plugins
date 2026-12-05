@@ -3,15 +3,15 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, and batch asset packs with a contact sheet and gallery. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, and WhatsApp-ready share bundles with a ZIP, QR-friendly card and turntable GIF. Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
   "icons": {
-    "128": "icon.png",
     "16": "icon.png",
     "32": "icon.png",
-    "48": "icon.png"
+    "48": "icon.png",
+    "128": "icon.png"
   },
   "id": "blender-forge",
   "keywords": [
@@ -38,7 +38,18 @@
     "batch",
     "pack",
     "contact-sheet",
-    "gallery"
+    "gallery",
+    "lod",
+    "collision",
+    "texture-bake",
+    "pbr",
+    "uv-atlas",
+    "share",
+    "zip",
+    "whatsapp",
+    "hinglish",
+    "hindi",
+    "game-ready"
   ],
   "license": "GPL-3.0-or-later",
   "manifest_version": 3,
@@ -74,11 +85,11 @@
             "type": "string"
           },
           "color": {
-            "description": "Main colour name (red, navy, gold\u2026) or hex (#D62828). Overrides the colour found in the prompt.",
+            "description": "Main colour name (red, navy, gold…) or hex (#D62828). Overrides the colour found in the prompt.",
             "type": "string"
           },
           "duration": {
-            "description": "Camera move length in seconds, 1\u201360. Default 6.",
+            "description": "Camera move length in seconds, 1–60. Default 6.",
             "maximum": 60,
             "minimum": 1,
             "type": "number"
@@ -102,7 +113,7 @@
             "type": "string"
           },
           "fps": {
-            "description": "Blender frame rate, 12\u201360. Default 24.",
+            "description": "Blender frame rate, 12–60. Default 24.",
             "maximum": 60,
             "minimum": 12,
             "type": "integer"
@@ -136,7 +147,7 @@
             "type": "string"
           },
           "out_dir": {
-            "description": "Output folder. Accepts ~/\u2026, /sdcard/\u2026 or /storage/emulated/0/\u2026; a plain name becomes ~/blender-forge/<name>.",
+            "description": "Output folder. Accepts ~/…, /sdcard/… or /storage/emulated/0/…; a plain name becomes ~/blender-forge/<name>.",
             "type": "string"
           },
           "preview": {
@@ -149,13 +160,13 @@
             "type": "string"
           },
           "resolution": {
-            "description": "Square render resolution in pixels, 360\u20134096. Default 1080.",
+            "description": "Square render resolution in pixels, 360–4096. Default 1080.",
             "maximum": 4096,
             "minimum": 360,
             "type": "integer"
           },
           "scale": {
-            "description": "Uniform scale multiplier in metres, 0.05\u2013100. Default 1.",
+            "description": "Uniform scale multiplier in metres, 0.05–100. Default 1.",
             "maximum": 100,
             "minimum": 0.05,
             "type": "number"
@@ -204,7 +215,7 @@
             "type": "string"
           },
           "duration": {
-            "description": "Move length in seconds, 1\u201360.",
+            "description": "Move length in seconds, 1–60.",
             "maximum": 60,
             "minimum": 1,
             "type": "number"
@@ -215,7 +226,7 @@
             "type": "boolean"
           },
           "fps": {
-            "description": "Frame rate, 12\u201360.",
+            "description": "Frame rate, 12–60.",
             "maximum": 60,
             "minimum": 12,
             "type": "integer"
@@ -237,7 +248,7 @@
             "type": "string"
           },
           "resolution": {
-            "description": "Square render resolution, 360\u20134096.",
+            "description": "Square render resolution, 360–4096.",
             "maximum": 4096,
             "minimum": 360,
             "type": "integer"
@@ -281,13 +292,13 @@
             "type": "string"
           },
           "duration": {
-            "description": "Move length in seconds, 1\u201360.",
+            "description": "Move length in seconds, 1–60.",
             "maximum": 60,
             "minimum": 1,
             "type": "number"
           },
           "fps": {
-            "description": "Frame rate, 12\u201360.",
+            "description": "Frame rate, 12–60.",
             "maximum": 60,
             "minimum": 12,
             "type": "integer"
@@ -309,7 +320,7 @@
             "type": "string"
           },
           "resolution": {
-            "description": "Square render resolution, 360\u20134096.",
+            "description": "Square render resolution, 360–4096.",
             "maximum": 4096,
             "minimum": 360,
             "type": "integer"
@@ -1215,16 +1226,634 @@
         "type": "object"
       },
       "name": "blender_batch"
+    },
+    {
+      "name": "blender_lod",
+      "description": "GAME DEV LOD PACK - Build a complete level-of-detail set for any Blender Forge model. Writes model-lod0.glb (full detail), model-lod1/2/3.glb (vertex-clustered reductions), collision.glb (box hull per material group), lod.json and README-LOD.txt. Fixes the pivot for engines (feet = X/Z centred, base at Y=0), supports a triangle budget and optional OBJ copies. Works with an existing model_path or a new prompt/kind. Use this whenever the user asks for LODs, game-ready assets, collision meshes, poly budgets or engine-ready pivots.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given. Hindi/Hinglish words are understood.",
+            "type": "string"
+          },
+          "kind": {
+            "default": "auto",
+            "description": "Model family when building a new model.",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "default",
+            "description": "Car style when building a new model.",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "accent_color": {
+            "description": "Secondary colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "maximum": 100,
+            "minimum": 0.05,
+            "type": "number"
+          },
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path.",
+            "type": "string"
+          },
+          "out_dir": {
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>.",
+            "type": "string"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 5,
+            "default": 4,
+            "description": "Number of LOD levels, including LOD0."
+          },
+          "ratios": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1
+            },
+            "description": "Explicit reduction ratios for each LOD, highest first. Overrides levels/target_tris."
+          },
+          "target_tris": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 200000,
+            "description": "Triangle budget for the last LOD."
+          },
+          "collision": {
+            "type": "boolean",
+            "default": true,
+            "description": "Write collision.glb with one box hull per material group."
+          },
+          "pivot": {
+            "type": "string",
+            "enum": [
+              "feet",
+              "center",
+              "none"
+            ],
+            "default": "feet",
+            "description": "Engine pivot: feet places the base at Y=0 and centres X/Z; center uses the bounding-box centre; none keeps the original origin."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "glb",
+              "obj",
+              "glb_obj",
+              "all"
+            ],
+            "default": "glb",
+            "description": "glb always writes GLB; add obj to also write OBJ+MTL per LOD."
+          },
+          "animation": {
+            "default": "spin",
+            "description": "Keyframe preset: spin, hover, bob, pulse, tumble, sway, drive, walk, float, pop or none.",
+            "enum": [
+              "none",
+              "spin",
+              "hover",
+              "bob",
+              "pulse",
+              "tumble",
+              "sway",
+              "drive",
+              "walk",
+              "float",
+              "pop"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "description": "Animation / camera length in seconds.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "number"
+          },
+          "fps": {
+            "description": "Frame rate.",
+            "maximum": 60,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "amplitude": {
+            "default": 1,
+            "description": "Motion strength multiplier.",
+            "maximum": 3,
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "loop": {
+            "description": "Loop the clip. Defaults to true except for pop.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_bake",
+      "description": "TEXTURE BAKE STUDIO - Bake procedural Material Lab materials into real texture maps and a game-ready GLB. Builds a per-triangle UV atlas, rasterises the procedural pattern (wood, marble, rust, carbon, holo, ice, lava, concrete), and writes textures/basecolor.png, textures/normal.png, textures/orm.png plus model-baked.glb with TEXCOORD_0 and embedded PNG textures. Works with an existing model_path or a new prompt/kind. Use this whenever the user asks to bake textures, make a texture atlas, export PBR maps or prepare a model for Unity/Godot/Unreal.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given. Hindi/Hinglish words are understood.",
+            "type": "string"
+          },
+          "kind": {
+            "default": "auto",
+            "description": "Model family when building a new model.",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "default",
+            "description": "Car style when building a new model.",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "accent_color": {
+            "description": "Secondary colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "maximum": 100,
+            "minimum": 0.05,
+            "type": "number"
+          },
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path.",
+            "type": "string"
+          },
+          "out_dir": {
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>.",
+            "type": "string"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          },
+          "material": {
+            "type": "string",
+            "description": "Material Lab preset to bake (wood, marble, rust, carbon, holo, ice, lava, concrete, gold, chrome, ...). Defaults to the scene material or original."
+          },
+          "preset": {
+            "type": "string",
+            "description": "Alias for material."
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per-part colour overrides, for example {\"wheels\":\"black\",\"windows\":\"#88CCFF\"}."
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ],
+            "default": 512,
+            "description": "Requested atlas size in pixels; the final square atlas grows to fit every triangle cell."
+          },
+          "texture_size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ],
+            "description": "Alias for size."
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.3,
+            "default": 0.12,
+            "description": "Bleed-safe padding inside each atlas cell, as a fraction of the cell."
+          },
+          "normal_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3,
+            "default": 0.9,
+            "description": "Strength of the generated normal map."
+          },
+          "animation": {
+            "default": "spin",
+            "description": "Keyframe preset: spin, hover, bob, pulse, tumble, sway, drive, walk, float, pop or none.",
+            "enum": [
+              "none",
+              "spin",
+              "hover",
+              "bob",
+              "pulse",
+              "tumble",
+              "sway",
+              "drive",
+              "walk",
+              "float",
+              "pop"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "description": "Animation / camera length in seconds.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "number"
+          },
+          "fps": {
+            "description": "Frame rate.",
+            "maximum": 60,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "amplitude": {
+            "default": 1,
+            "description": "Motion strength multiplier.",
+            "maximum": 3,
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "loop": {
+            "description": "Loop the clip. Defaults to true except for pop.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_share",
+      "description": "SHARE BUNDLE - Turn a model into a WhatsApp-friendly package. Writes the full model export (GLB/OBJ/STL, preview.html, scene.py, scene.json), a CPU-rendered hero render.png, a padded card.png, an optional turntable.gif, share.html, share.txt and a dependency-free ZIP containing every file. The ZIP is a real store-mode archive with CRC32, ready to send on WhatsApp, Telegram or email. Works with an existing model_path or a new prompt/kind.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given. Hindi/Hinglish words are understood.",
+            "type": "string"
+          },
+          "kind": {
+            "default": "auto",
+            "description": "Model family when building a new model.",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "default",
+            "description": "Car style when building a new model.",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "accent_color": {
+            "description": "Secondary colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "maximum": 100,
+            "minimum": 0.05,
+            "type": "number"
+          },
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path.",
+            "type": "string"
+          },
+          "out_dir": {
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>.",
+            "type": "string"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          },
+          "camera": {
+            "default": "orbit",
+            "description": "Camera move baked into scene.py and preview.html.",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "description": "Animation / camera length in seconds.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "number"
+          },
+          "fps": {
+            "description": "Frame rate.",
+            "maximum": 60,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "resolution": {
+            "description": "Square Blender render resolution.",
+            "maximum": 4096,
+            "minimum": 360,
+            "type": "integer"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all",
+            "description": "Mesh formats inside the share folder."
+          },
+          "render": {
+            "type": "boolean",
+            "default": true,
+            "description": "Render render.png and card.png on the CPU."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 320,
+            "maximum": 1600,
+            "default": 960,
+            "description": "Hero render width."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 240,
+            "maximum": 1600,
+            "default": 720,
+            "description": "Hero render height."
+          },
+          "gif": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also render a looping turntable.gif."
+          },
+          "gif_size": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 800,
+            "default": 480,
+            "description": "Turntable GIF width; height is 75% of this."
+          },
+          "gif_frames": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 48,
+            "default": 24,
+            "description": "Turntable frame count."
+          },
+          "gif_fps": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 30,
+            "default": 12,
+            "description": "Turntable frame rate."
+          },
+          "animation": {
+            "default": "spin",
+            "description": "Keyframe preset: spin, hover, bob, pulse, tumble, sway, drive, walk, float, pop or none.",
+            "enum": [
+              "none",
+              "spin",
+              "hover",
+              "bob",
+              "pulse",
+              "tumble",
+              "sway",
+              "drive",
+              "walk",
+              "float",
+              "pop"
+            ],
+            "type": "string"
+          },
+          "amplitude": {
+            "default": 1,
+            "description": "Motion strength multiplier.",
+            "maximum": 3,
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "loop": {
+            "description": "Loop the clip. Defaults to true except for pop.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_prompt",
+      "description": "HINGLISH PROMPT ENGINE 2.0 - Parse a Hindi, Hinglish or English prompt before generating. Detects the model family (gaadi, kursi, mez, ghar, ped, talwar, batti, hawai jahaz, insaan, ...), colour words (laal, neela, hara, peela, kaala, safed, sunehra, gulabi, narangi, baingani, ...), car style, camera move and animation preset. Returns a normalised English prompt, a spec object, matched Hinglish words and ready-to-use blender_model / blender_render / blender_lod / blender_bake / blender_share calls. Use this whenever the user writes in Hinglish or Hindi, or when you want a reliable generation plan.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The user prompt in English, Hinglish or Devanagari Hindi."
+          },
+          "description": {
+            "type": "string",
+            "description": "Alias for prompt."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Optional model family or Hinglish alias (car, gaadi, kursi, ghar, ped, ...)."
+          },
+          "style": {
+            "default": "default",
+            "description": "Car style when building a new model.",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "accent_color": {
+            "description": "Secondary colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "maximum": 100,
+            "minimum": 0.05,
+            "type": "number"
+          },
+          "camera": {
+            "default": "orbit",
+            "description": "Camera move baked into scene.py and preview.html.",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "type": "string"
+          },
+          "animation": {
+            "default": "spin",
+            "description": "Keyframe preset: spin, hover, bob, pulse, tumble, sway, drive, walk, float, pop or none.",
+            "enum": [
+              "none",
+              "spin",
+              "hover",
+              "bob",
+              "pulse",
+              "tumble",
+              "sway",
+              "drive",
+              "walk",
+              "float",
+              "pop"
+            ],
+            "type": "string"
+          }
+        }
+      }
     }
   ],
-  "name": "Blender Forge \u00b7 AI 3D Model & Camera Studio",
+  "name": "Blender Forge · AI 3D Model & Camera Studio",
   "permissions": [
     "storage",
     "antigemFiles"
   ],
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
-  "tool_count": 12,
-  "version": "1.4.0",
+  "tool_count": 16,
+  "version": "1.5.0",
   "worker": "worker.js"
 }

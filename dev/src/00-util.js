@@ -1,7 +1,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '1.4.0';
+const PLUGIN_VERSION = '1.5.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -17,6 +17,45 @@ const NAMED_COLORS = {
   peach: '#F7B267', coral: '#F26B5E', brown: '#8B5A2B', tan: '#C8A97E',
   beige: '#D9C7A7', bronze: '#A97142', copper: '#B87333', wood: '#8B5A2B'
 };
+
+/* Hindi / Hinglish colour names. Values point at NAMED_COLORS keys so the
+   palette stays in one place. */
+const HINGLISH_COLORS = {
+  laal: 'red', lal: 'red', 'लाल': 'red',
+  neela: 'blue', nila: 'blue', 'नीला': 'blue', 'नील': 'blue',
+  hara: 'green', haraa: 'green', 'हरा': 'green',
+  peela: 'yellow', pila: 'yellow', 'पीला': 'yellow',
+  kaala: 'black', kala: 'black', 'काला': 'black',
+  safed: 'white', safaid: 'white', 'सफेद': 'white', 'सफ़ेद': 'white',
+  sunehra: 'gold', sunhara: 'gold', sona: 'gold', 'सुनहरा': 'gold', 'सोना': 'gold',
+  chandi: 'silver', 'चांदी': 'silver', 'चाँदी': 'silver',
+  narangi: 'orange', santri: 'orange', 'नारंगी': 'orange', 'संतरी': 'orange',
+  gulabi: 'pink', 'गुलाबी': 'pink',
+  baingani: 'purple', jamuni: 'purple', 'बैंगनी': 'purple', 'जामुनी': 'purple',
+  bhura: 'brown', 'भूरा': 'brown',
+  firozi: 'turquoise', 'फिरोजी': 'turquoise',
+  maroon: 'maroon', 'मैरून': 'maroon',
+  'धूसर': 'gray', 'क्रीम': 'cream', 'स्लेटी': 'gray'
+};
+
+/* Hindi / Hinglish model words. Each entry maps a family to aliases. */
+const HINGLISH_KINDS = [
+  ['car', ['gaadi', 'gadi', 'गाड़ी', 'गाडी', 'कार', 'vahan', 'वाहन']],
+  ['chair', ['kursi', 'कुर्सी']],
+  ['table', ['mez', 'मेज़', 'मेज', 'टेबल']],
+  ['house', ['ghar', 'घर', 'makan', 'मकान', 'bangla', 'बंगला', 'बंगला']],
+  ['tree', ['ped', 'पेड़', 'पेड', 'podha', 'पौधा']],
+  ['robot', ['robot', 'रोबोट', 'यंत्रमानव']],
+  ['mug', ['chai', 'चाय', 'katori', 'कटोरी']],
+  ['sword', ['talwar', 'तलवार', 'khanjar', 'खंजर']],
+  ['lamp', ['batti', 'बत्ती', 'diya', 'दीया', 'दीपक']],
+  ['rocket', ['rocket', 'रॉकेट', 'राकेट']],
+  ['plane', ['hawai jahaz', 'हवाई जहाज', 'viman', 'विमान']],
+  ['human', ['insaan', 'इंसान', 'aadmi', 'आदमी', 'manav', 'मानव']],
+  ['torus', ['challa', 'छल्ला']],
+  ['sphere', ['gola', 'गोला']],
+  ['cube', ['ghana', 'घन']]
+];
 
 const DEFAULT_COLORS = {
   car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
@@ -102,10 +141,32 @@ function detectHexColor(text) {
     ? '#' + m[1].split('').map((c) => c + c).join('').toUpperCase()
     : m[0].toUpperCase();
 }
+function normalizeColorInput(value) {
+  if (value == null) return null;
+  const s = String(value).trim();
+  if (!s) return null;
+  const lower = s.toLowerCase();
+  if (NAMED_COLORS[lower]) return NAMED_COLORS[lower];
+  if (HINGLISH_COLORS[lower]) return NAMED_COLORS[HINGLISH_COLORS[lower]];
+  const hex = detectHexColor(s);
+  if (hex) return hex;
+  return detectColor(s);
+}
 function detectColor(text) {
   const direct = detectHexColor(text);
   if (direct) return direct;
-  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const raw = String(text || '').toLowerCase();
+  const t = ' ' + raw + ' ';
+  const hinglish = Object.keys(HINGLISH_COLORS).sort((a, b) => b.length - a.length);
+  for (const alias of hinglish) {
+    const target = NAMED_COLORS[HINGLISH_COLORS[alias]];
+    if (!target) continue;
+    if (/^[\x00-\x7F]+$/.test(alias)) {
+      if (new RegExp('\\b' + alias + '\\b').test(t)) return target;
+    } else if (raw.includes(alias)) {
+      return target;
+    }
+  }
   const names = Object.keys(NAMED_COLORS).sort((a, b) => b.length - a.length);
   for (const name of names) {
     if (new RegExp('\\b' + name + '\\b').test(t)) return NAMED_COLORS[name];
@@ -136,8 +197,23 @@ function cameraLabel(id) {
 }
 function detectKind(text, explicit) {
   const e = String(explicit || '').toLowerCase();
-  if (e && e !== 'auto' && MODEL_KINDS.includes(e)) return e;
-  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  if (e && e !== 'auto') {
+    if (MODEL_KINDS.includes(e)) return e;
+    for (const [kind, aliases] of HINGLISH_KINDS) {
+      if (aliases.includes(e)) return kind;
+    }
+  }
+  const raw = String(text || '').toLowerCase();
+  const t = ' ' + raw + ' ';
+  for (const [kind, aliases] of HINGLISH_KINDS) {
+    for (const alias of aliases) {
+      if (/^[\x00-\x7F]+$/.test(alias)) {
+        if (new RegExp('\\b' + alias.replace(/\s+/g, '\\s+') + '\\b').test(t)) return kind;
+      } else if (raw.includes(alias)) {
+        return kind;
+      }
+    }
+  }
   const rules = [
     ['car', /\b(car|vehicle|automobile|sedan|suv|pickup|truck|jeep|taxi|coupe|hatchback|racecar|race car)\b/],
     ['chair', /\b(chair|seat|stool)\b/],
@@ -215,8 +291,9 @@ function sceneStamp() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     NAMED_COLORS, DEFAULT_COLORS, MODEL_KINDS, CAMERA_PRESETS, CAMERA_ALIASES,
+    HINGLISH_COLORS, HINGLISH_KINDS,
     clamp, lerp, round, roundArray, titleCase, slugify, fmtBytes, escapeHtml,
-    hexToRgb, rgbToHex, shade, withAlpha, detectColor, detectHexColor, colorName,
+    hexToRgb, rgbToHex, shade, withAlpha, detectColor, detectHexColor, colorName, normalizeColorInput,
     normalizeCamera, cameraLabel, detectKind, detectStyle, cleanPrompt, safeScale, timestamp, sceneStamp
   };
 }

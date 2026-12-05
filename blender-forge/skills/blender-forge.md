@@ -1,6 +1,6 @@
 ---
 name: Blender Forge — real 3D models & camera moves
-description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, or generate a whole asset pack; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, parse Hinglish/Hindi prompts, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
 ---
 
 # Blender Forge
@@ -30,6 +30,10 @@ for an asset. When in doubt, generate.
 | `blender_animation` | Adds a real keyframe clip (spin, hover, bob, pulse, tumble, sway, drive, walk, float, pop) to a model: animated GLB, `animation.json`, keyed `scene.py` and a playing preview. |
 | `blender_paint` | Applies one of 17 procedural PBR presets (wood, marble, rust, chrome, gold, carbon, glass, neon, lava…) plus per-part colours (`body`, `wheels`, `windows`, `rims`…). |
 | `blender_batch` | Builds up to 30 models in one call with numbered folders, `pack.json`, `pack.html` gallery and `contact-sheet.png`. |
+| `blender_lod` | Builds `model-lod0..3.glb`, `collision.glb`, `lod.json` and engine-ready pivots. |
+| `blender_bake` | Bakes Material Lab patterns into `basecolor.png`, `normal.png`, `orm.png` and a textured GLB with `TEXCOORD_0`. |
+| `blender_share` | Writes a hero render, social card, optional GIF, `share.html`, `share.txt` and a WhatsApp-friendly ZIP. |
+| `blender_prompt` | Parses Hinglish/Hindi prompts and returns a ready-to-use `blender_model` call. |
 | `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
 | `blender_android` | Returns exact commands and traps for building, packaging, installing and debugging the Blender for Android port. |
 | `blender_catalog` | Lists supported model families, car styles, camera presets, render views and formats. |
@@ -93,6 +97,37 @@ object or a `"body:red, wheels:black"` string. Existing animations are preserved
 Each prompt becomes a numbered folder with the full file set and a `thumb.png`. The pack gets
 `pack.json`, a portable `pack.html` gallery and a single `contact-sheet.png`. Max 30 items; failed
 items are reported without aborting the pack.
+
+**A game-ready LOD set**
+```json
+{"prompt": "a red sports car", "levels": 4, "target_tris": 600, "pivot": "feet"}
+```
+Writes `model-lod0..3.glb`, `collision.glb`, `lod.json` and `README-LOD.txt`. The pivot is fixed so
+the model stands at the origin in Unity, Godot, Unreal or Three.js. `format: "glb_obj"` also writes
+OBJ+MTL copies.
+
+**A baked texture atlas**
+```json
+{"prompt": "a wooden chair", "material": "wood", "size": 1024}
+```
+Writes `textures/basecolor.png`, `textures/normal.png`, `textures/orm.png` and `model-baked.glb`
+with `TEXCOORD_0` and embedded PNG textures. Works with an existing `model_path`; the original
+`model.glb` is untouched.
+
+**A share bundle**
+```json
+{"prompt": "a low-poly cottage", "render": true, "gif": true}
+```
+Writes a hero `render.png`, padded `card.png`, optional `turntable.gif`, `share.html`, `share.txt`
+and a real ZIP containing every file — ready to send on WhatsApp or Telegram.
+
+**Hinglish prompt parsing**
+```json
+{"prompt": "ek laal gaadi banao"}
+```
+Returns the normalised English prompt, kind (`car`), colour (`#D62828`), camera, animation and a
+ready-to-use `blender_model` call. Use it when the user writes in Hinglish/Hindi or when you want a
+reliable generation plan.
 
 **Blender for Android help**
 ```json

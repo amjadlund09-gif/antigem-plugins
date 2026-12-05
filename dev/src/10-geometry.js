@@ -374,8 +374,8 @@ function normalizeSpec(args) {
   const kind = detectKind(prompt, args.kind);
   const style = detectStyle(prompt, args.style, kind);
   const detected = detectColor(prompt);
-  const color = (args.color && (NAMED_COLORS[String(args.color).toLowerCase()] || detectHexColor(args.color))) || detected || DEFAULT_COLORS[kind] || '#D62828';
-  const accent = (args.accent_color && (NAMED_COLORS[String(args.accent_color).toLowerCase()] || detectHexColor(args.accent_color))) || shade(color, 0.32);
+  const color = normalizeColorInput(args.color) || detected || DEFAULT_COLORS[kind] || '#D62828';
+  const accent = normalizeColorInput(args.accent_color) || shade(color, 0.32);
   const scale = safeScale(args.scale);
   let name = String(args.name || '').trim();
   if (!name) {

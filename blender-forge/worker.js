@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '1.4.0';
+const PLUGIN_VERSION = '1.5.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -19,6 +19,45 @@ const NAMED_COLORS = {
   peach: '#F7B267', coral: '#F26B5E', brown: '#8B5A2B', tan: '#C8A97E',
   beige: '#D9C7A7', bronze: '#A97142', copper: '#B87333', wood: '#8B5A2B'
 };
+
+/* Hindi / Hinglish colour names. Values point at NAMED_COLORS keys so the
+   palette stays in one place. */
+const HINGLISH_COLORS = {
+  laal: 'red', lal: 'red', 'लाल': 'red',
+  neela: 'blue', nila: 'blue', 'नीला': 'blue', 'नील': 'blue',
+  hara: 'green', haraa: 'green', 'हरा': 'green',
+  peela: 'yellow', pila: 'yellow', 'पीला': 'yellow',
+  kaala: 'black', kala: 'black', 'काला': 'black',
+  safed: 'white', safaid: 'white', 'सफेद': 'white', 'सफ़ेद': 'white',
+  sunehra: 'gold', sunhara: 'gold', sona: 'gold', 'सुनहरा': 'gold', 'सोना': 'gold',
+  chandi: 'silver', 'चांदी': 'silver', 'चाँदी': 'silver',
+  narangi: 'orange', santri: 'orange', 'नारंगी': 'orange', 'संतरी': 'orange',
+  gulabi: 'pink', 'गुलाबी': 'pink',
+  baingani: 'purple', jamuni: 'purple', 'बैंगनी': 'purple', 'जामुनी': 'purple',
+  bhura: 'brown', 'भूरा': 'brown',
+  firozi: 'turquoise', 'फिरोजी': 'turquoise',
+  maroon: 'maroon', 'मैरून': 'maroon',
+  'धूसर': 'gray', 'क्रीम': 'cream', 'स्लेटी': 'gray'
+};
+
+/* Hindi / Hinglish model words. Each entry maps a family to aliases. */
+const HINGLISH_KINDS = [
+  ['car', ['gaadi', 'gadi', 'गाड़ी', 'गाडी', 'कार', 'vahan', 'वाहन']],
+  ['chair', ['kursi', 'कुर्सी']],
+  ['table', ['mez', 'मेज़', 'मेज', 'टेबल']],
+  ['house', ['ghar', 'घर', 'makan', 'मकान', 'bangla', 'बंगला', 'बंगला']],
+  ['tree', ['ped', 'पेड़', 'पेड', 'podha', 'पौधा']],
+  ['robot', ['robot', 'रोबोट', 'यंत्रमानव']],
+  ['mug', ['chai', 'चाय', 'katori', 'कटोरी']],
+  ['sword', ['talwar', 'तलवार', 'khanjar', 'खंजर']],
+  ['lamp', ['batti', 'बत्ती', 'diya', 'दीया', 'दीपक']],
+  ['rocket', ['rocket', 'रॉकेट', 'राकेट']],
+  ['plane', ['hawai jahaz', 'हवाई जहाज', 'viman', 'विमान']],
+  ['human', ['insaan', 'इंसान', 'aadmi', 'आदमी', 'manav', 'मानव']],
+  ['torus', ['challa', 'छल्ला']],
+  ['sphere', ['gola', 'गोला']],
+  ['cube', ['ghana', 'घन']]
+];
 
 const DEFAULT_COLORS = {
   car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
@@ -104,10 +143,32 @@ function detectHexColor(text) {
     ? '#' + m[1].split('').map((c) => c + c).join('').toUpperCase()
     : m[0].toUpperCase();
 }
+function normalizeColorInput(value) {
+  if (value == null) return null;
+  const s = String(value).trim();
+  if (!s) return null;
+  const lower = s.toLowerCase();
+  if (NAMED_COLORS[lower]) return NAMED_COLORS[lower];
+  if (HINGLISH_COLORS[lower]) return NAMED_COLORS[HINGLISH_COLORS[lower]];
+  const hex = detectHexColor(s);
+  if (hex) return hex;
+  return detectColor(s);
+}
 function detectColor(text) {
   const direct = detectHexColor(text);
   if (direct) return direct;
-  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const raw = String(text || '').toLowerCase();
+  const t = ' ' + raw + ' ';
+  const hinglish = Object.keys(HINGLISH_COLORS).sort((a, b) => b.length - a.length);
+  for (const alias of hinglish) {
+    const target = NAMED_COLORS[HINGLISH_COLORS[alias]];
+    if (!target) continue;
+    if (/^[\x00-\x7F]+$/.test(alias)) {
+      if (new RegExp('\\b' + alias + '\\b').test(t)) return target;
+    } else if (raw.includes(alias)) {
+      return target;
+    }
+  }
   const names = Object.keys(NAMED_COLORS).sort((a, b) => b.length - a.length);
   for (const name of names) {
     if (new RegExp('\\b' + name + '\\b').test(t)) return NAMED_COLORS[name];
@@ -138,8 +199,23 @@ function cameraLabel(id) {
 }
 function detectKind(text, explicit) {
   const e = String(explicit || '').toLowerCase();
-  if (e && e !== 'auto' && MODEL_KINDS.includes(e)) return e;
-  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  if (e && e !== 'auto') {
+    if (MODEL_KINDS.includes(e)) return e;
+    for (const [kind, aliases] of HINGLISH_KINDS) {
+      if (aliases.includes(e)) return kind;
+    }
+  }
+  const raw = String(text || '').toLowerCase();
+  const t = ' ' + raw + ' ';
+  for (const [kind, aliases] of HINGLISH_KINDS) {
+    for (const alias of aliases) {
+      if (/^[\x00-\x7F]+$/.test(alias)) {
+        if (new RegExp('\\b' + alias.replace(/\s+/g, '\\s+') + '\\b').test(t)) return kind;
+      } else if (raw.includes(alias)) {
+        return kind;
+      }
+    }
+  }
   const rules = [
     ['car', /\b(car|vehicle|automobile|sedan|suv|pickup|truck|jeep|taxi|coupe|hatchback|racecar|race car)\b/],
     ['chair', /\b(chair|seat|stool)\b/],
@@ -217,8 +293,9 @@ function sceneStamp() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     NAMED_COLORS, DEFAULT_COLORS, MODEL_KINDS, CAMERA_PRESETS, CAMERA_ALIASES,
+    HINGLISH_COLORS, HINGLISH_KINDS,
     clamp, lerp, round, roundArray, titleCase, slugify, fmtBytes, escapeHtml,
-    hexToRgb, rgbToHex, shade, withAlpha, detectColor, detectHexColor, colorName,
+    hexToRgb, rgbToHex, shade, withAlpha, detectColor, detectHexColor, colorName, normalizeColorInput,
     normalizeCamera, cameraLabel, detectKind, detectStyle, cleanPrompt, safeScale, timestamp, sceneStamp
   };
 }
@@ -601,8 +678,8 @@ function normalizeSpec(args) {
   const kind = detectKind(prompt, args.kind);
   const style = detectStyle(prompt, args.style, kind);
   const detected = detectColor(prompt);
-  const color = (args.color && (NAMED_COLORS[String(args.color).toLowerCase()] || detectHexColor(args.color))) || detected || DEFAULT_COLORS[kind] || '#D62828';
-  const accent = (args.accent_color && (NAMED_COLORS[String(args.accent_color).toLowerCase()] || detectHexColor(args.accent_color))) || shade(color, 0.32);
+  const color = normalizeColorInput(args.color) || detected || DEFAULT_COLORS[kind] || '#D62828';
+  const accent = normalizeColorInput(args.accent_color) || shade(color, 0.32);
   const scale = safeScale(args.scale);
   let name = String(args.name || '').trim();
   if (!name) {
@@ -1161,6 +1238,451 @@ function materialLabCatalog() {
   }));
 }
 
+/* ===== 26-lod.js ===== */
+
+/* LOD generation, collision meshes and game-ready pivot fixes. */
+
+function cloneModelDeep(model) {
+  return Object.assign({}, model, {
+    groups: model.groups.map((g) => ({
+      name: g.name,
+      color: g.color,
+      metallic: g.metallic,
+      roughness: g.roughness,
+      emissive: g.emissive || 0,
+      alpha: g.alpha == null ? 1 : g.alpha,
+      procedural: g.procedural || null,
+      positions: g.positions.slice(),
+      normals: g.normals.slice(),
+      indices: g.indices.slice(),
+      uvs: g.uvs ? g.uvs.slice() : undefined
+    })),
+    bounds: {
+      min: model.bounds.min.slice(),
+      max: model.bounds.max.slice(),
+      size: model.bounds.size.slice(),
+      center: model.bounds.center.slice()
+    }
+  });
+}
+
+function modelStatsFromGroups(model, groups) {
+  let triangles = 0, vertices = 0;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const g of groups) {
+    triangles += g.indices.length / 3;
+    vertices += g.positions.length / 3;
+    for (let i = 0; i < g.positions.length; i += 3) {
+      const x = g.positions[i], y = g.positions[i + 1], z = g.positions[i + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+  }
+  if (!Number.isFinite(minX)) {
+    minX = minY = minZ = 0;
+    maxX = maxY = maxZ = 1;
+  }
+  return Object.assign({}, model, {
+    groups,
+    triangles: Math.round(triangles),
+    vertices: Math.round(vertices),
+    bounds: {
+      min: [round(minX, 4), round(minY, 4), round(minZ, 4)],
+      max: [round(maxX, 4), round(maxY, 4), round(maxZ, 4)],
+      size: [round(maxX - minX, 4), round(maxY - minY, 4), round(maxZ - minZ, 4)],
+      center: [round((minX + maxX) / 2, 4), round((minY + maxY) / 2, 4), round((minZ + maxZ) / 2, 4)]
+    }
+  });
+}
+
+function cloneGroup(group) {
+  return {
+    name: group.name,
+    color: group.color,
+    metallic: group.metallic,
+    roughness: group.roughness,
+    emissive: group.emissive || 0,
+    alpha: group.alpha == null ? 1 : group.alpha,
+    procedural: group.procedural || null,
+    positions: group.positions.slice(),
+    normals: group.normals.slice(),
+    indices: group.indices.slice(),
+    uvs: group.uvs ? group.uvs.slice() : undefined
+  };
+}
+
+/* Triangles in a group are often a non-indexed soup, so connectivity is
+   rebuilt by welding identical positions before looking for components. */
+function groupComponents(group) {
+  const vcount = group.positions.length / 3;
+  const parent = new Int32Array(vcount);
+  for (let i = 0; i < vcount; i++) parent[i] = i;
+  const find = (x) => {
+    let i = x;
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  };
+  const union = (a, b) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+  const weld = new Map();
+  for (let i = 0; i < vcount; i++) {
+    const x = group.positions[i * 3], y = group.positions[i * 3 + 1], z = group.positions[i * 3 + 2];
+    const key = round(x, 4) + ',' + round(y, 4) + ',' + round(z, 4);
+    const seen = weld.get(key);
+    if (seen == null) weld.set(key, i);
+    else union(i, seen);
+  }
+  for (let t = 0; t < group.indices.length; t += 3) {
+    union(group.indices[t], group.indices[t + 1]);
+    union(group.indices[t + 1], group.indices[t + 2]);
+  }
+  const buckets = new Map();
+  for (let t = 0; t < group.indices.length; t += 3) {
+    const root = find(group.indices[t]);
+    let bucket = buckets.get(root);
+    if (!bucket) {
+      bucket = { tris: [] };
+      buckets.set(root, bucket);
+    }
+    bucket.tris.push([group.indices[t], group.indices[t + 1], group.indices[t + 2]]);
+  }
+  return Array.from(buckets.values());
+}
+
+function componentMesh(group, tris) {
+  const map = new Map();
+  const positions = [];
+  for (const tri of tris) {
+    for (const vi of tri) {
+      if (!map.has(vi)) {
+        map.set(vi, positions.length / 3);
+        positions.push(group.positions[vi * 3], group.positions[vi * 3 + 1], group.positions[vi * 3 + 2]);
+      }
+    }
+  }
+  const indices = tris.map((tri) => tri.map((vi) => map.get(vi)));
+  return { positions, indices };
+}
+
+function gridDecimateComponent(positions, indices, n) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  const maxDim = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-5);
+  const cell = maxDim / n;
+  const keyOf = (x, y, z) => {
+    const ix = clamp(Math.floor((x - minX) / cell), 0, n - 1);
+    const iy = clamp(Math.floor((y - minY) / cell), 0, n - 1);
+    const iz = clamp(Math.floor((z - minZ) / cell), 0, n - 1);
+    return ix + iy * n + iz * n * n;
+  };
+  const clusters = new Map();
+  const remap = new Int32Array(positions.length / 3);
+  for (let i = 0; i < positions.length / 3; i++) {
+    const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
+    const key = keyOf(x, y, z);
+    let entry = clusters.get(key);
+    if (!entry) {
+      entry = { id: clusters.size, sum: [0, 0, 0], count: 0 };
+      clusters.set(key, entry);
+    }
+    entry.sum[0] += x; entry.sum[1] += y; entry.sum[2] += z;
+    entry.count++;
+    remap[i] = entry.id;
+  }
+  const centres = new Array(clusters.size);
+  for (const entry of clusters.values()) {
+    centres[entry.id] = [entry.sum[0] / entry.count, entry.sum[1] / entry.count, entry.sum[2] / entry.count];
+  }
+  const outPos = [], outNrm = [], outIdx = [];
+  for (let t = 0; t < indices.length; t++) {
+    const tri = indices[t];
+    const a = remap[tri[0]], b = remap[tri[1]], c = remap[tri[2]];
+    if (a === b || b === c || a === c) continue;
+    const pa = centres[a], pb = centres[b], pc = centres[c];
+    const cross = vCross(vSub(pb, pa), vSub(pc, pa));
+    const normal = vNorm(cross);
+    if (!Number.isFinite(normal[0]) || vLen(cross) < 1e-9) continue;
+    const base = outPos.length / 3;
+    outPos.push(pa[0], pa[1], pa[2], pb[0], pb[1], pb[2], pc[0], pc[1], pc[2]);
+    for (let k = 0; k < 3; k++) outNrm.push(normal[0], normal[1], normal[2]);
+    outIdx.push(base, base + 1, base + 2);
+  }
+  return { positions: outPos, normals: outNrm, indices: outIdx };
+}
+
+function hullComponent(positions, mode) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+  const hx = Math.max((maxX - minX) / 2, 1e-4);
+  const hy = Math.max((maxY - minY) / 2, 1e-4);
+  const hz = Math.max((maxZ - minZ) / 2, 1e-4);
+  if (mode === 'octa') {
+    const verts = [
+      [cx, cy + hy, cz], [cx + hx, cy, cz], [cx, cy, cz + hz],
+      [cx - hx, cy, cz], [cx, cy, cz - hz], [cx, cy - hy, cz]
+    ];
+    const faces = [
+      [0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1],
+      [5, 2, 1], [5, 3, 2], [5, 4, 3], [5, 1, 4]
+    ];
+    return {
+      positions: verts.flat(),
+      indices: faces.flat()
+    };
+  }
+  // Tetrahedron: four alternating bounding-box corners.
+  const verts = [
+    [minX, minY, minZ], [maxX, maxY, minZ],
+    [maxX, minY, maxZ], [minX, maxY, maxZ]
+  ];
+  const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+  return { positions: verts.flat(), indices: faces.flat() };
+}
+
+function decimateComponent(positions, indices, ratio) {
+  const srcTris = indices.length;
+  if (ratio >= 0.999 || srcTris <= 4) return { positions: positions.slice(), indices: indices.map((t) => t.slice()) };
+  const desired = Math.max(4, Math.round(srcTris * ratio));
+  const n0 = clamp(Math.round(Math.cbrt((positions.length / 3) * ratio)), 2, 40);
+  const candidates = [];
+  for (let n = 2; n <= 40; n++) {
+    if (n < n0 - 6 || n > n0 + 8) continue;
+    const res = gridDecimateComponent(positions, indices, n);
+    if (!res.indices.length || res.indices.length / 3 >= srcTris) continue;
+    candidates.push(res);
+  }
+  if (srcTris > 8) candidates.push(hullComponent(positions, 'octa'));
+  if (srcTris > 4) candidates.push(hullComponent(positions, 'tetra'));
+  if (!candidates.length) return { positions: positions.slice(), indices: indices.map((t) => t.slice()) };
+  candidates.sort((a, b) => {
+    const da = Math.abs(a.indices.length / 3 - desired);
+    const db = Math.abs(b.indices.length / 3 - desired);
+    if (da !== db) return da - db;
+    return b.indices.length - a.indices.length;
+  });
+  return candidates[0];
+}
+
+function decimateGroup(group, ratio) {
+  const srcVerts = group.positions.length / 3;
+  const srcTris = group.indices.length / 3;
+  const target = clamp(Number(ratio) || 1, 0.01, 1);
+  if (target >= 0.999 || srcVerts < 8 || srcTris < 4) {
+    return { group: cloneGroup(group), sourceTriangles: srcTris, dropped: 0 };
+  }
+  const components = groupComponents(group);
+  const positions = [], normals = [], indices = [];
+  let dropped = 0;
+  for (const component of components) {
+    const mesh = componentMesh(group, component.tris);
+    const decimated = decimateComponent(mesh.positions, mesh.indices, target);
+    const base = positions.length / 3;
+    for (let i = 0; i < decimated.positions.length; i += 3) {
+      positions.push(decimated.positions[i], decimated.positions[i + 1], decimated.positions[i + 2]);
+    }
+    for (let i = 0; i < decimated.indices.length; i++) indices.push(base + decimated.indices[i]);
+    const triCount = decimated.indices.length / 3;
+    dropped += Math.max(0, component.tris.length - triCount);
+  }
+  // Rebuild flat normals for the decimated triangles.
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t] * 3, b = indices[t + 1] * 3, c = indices[t + 2] * 3;
+    const pa = [positions[a], positions[a + 1], positions[a + 2]];
+    const pb = [positions[b], positions[b + 1], positions[b + 2]];
+    const pc = [positions[c], positions[c + 1], positions[c + 2]];
+    const normal = vNorm(vCross(vSub(pb, pa), vSub(pc, pa)));
+    for (let k = 0; k < 3; k++) normals.push(normal[0], normal[1], normal[2]);
+  }
+  if (!indices.length) {
+    return { group: cloneGroup(group), sourceTriangles: srcTris, dropped: 0 };
+  }
+  return {
+    group: {
+      name: group.name,
+      color: group.color,
+      metallic: group.metallic,
+      roughness: group.roughness,
+      emissive: group.emissive || 0,
+      alpha: group.alpha == null ? 1 : group.alpha,
+      procedural: group.procedural || null,
+      positions,
+      normals,
+      indices
+    },
+    sourceTriangles: srcTris,
+    dropped
+  };
+}
+
+function decimateModel(model, ratio) {
+  const groups = [];
+  for (const group of model.groups) {
+    if (!group.indices.length) continue;
+    const result = decimateGroup(group, ratio);
+    if (result.group.indices.length) groups.push(result.group);
+  }
+  if (!groups.length) return cloneModelDeep(model);
+  return modelStatsFromGroups(model, groups);
+}
+
+function translateModel(model, offset) {
+  for (const group of model.groups) {
+    for (let i = 0; i < group.positions.length; i += 3) {
+      group.positions[i] = round(group.positions[i] + offset[0], 4);
+      group.positions[i + 1] = round(group.positions[i + 1] + offset[1], 4);
+      group.positions[i + 2] = round(group.positions[i + 2] + offset[2], 4);
+    }
+  }
+  const b = model.bounds;
+  b.min = [round(b.min[0] + offset[0], 4), round(b.min[1] + offset[1], 4), round(b.min[2] + offset[2], 4)];
+  b.max = [round(b.max[0] + offset[0], 4), round(b.max[1] + offset[1], 4), round(b.max[2] + offset[2], 4)];
+  b.center = [round(b.center[0] + offset[0], 4), round(b.center[1] + offset[1], 4), round(b.center[2] + offset[2], 4)];
+  return model;
+}
+
+function applyPivot(model, mode) {
+  const pivot = String(mode || 'feet').toLowerCase();
+  if (pivot === 'none' || pivot === 'keep') return model;
+  const b = model.bounds;
+  if (pivot === 'center' || pivot === 'origin') {
+    return translateModel(model, [-b.center[0], -b.center[1], -b.center[2]]);
+  }
+  return translateModel(model, [-b.center[0], -b.min[1], -b.center[2]]);
+}
+
+function buildCollisionModel(model) {
+  const mesh = new Mesh('collision');
+  const groups = model.groups.filter((g) => g.indices.length);
+  if (groups.length > 20) {
+    const b = model.bounds;
+    addBox(mesh, b.center, [Math.max(0.02, b.size[0]), Math.max(0.02, b.size[1]), Math.max(0.02, b.size[2])]);
+  } else {
+    for (const group of groups) {
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < group.positions.length; i += 3) {
+        const x = group.positions[i], y = group.positions[i + 1], z = group.positions[i + 2];
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      const size = [maxX - minX, maxY - minY, maxZ - minZ];
+      if (size[0] < 0.01 || size[1] < 0.01 || size[2] < 0.01) continue;
+      addBox(mesh, [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2], size);
+    }
+  }
+  if (!mesh.idx.length) addBox(mesh, model.bounds.center, [0.1, 0.1, 0.1]);
+  const collision = modelStatsFromGroups(model, [{
+    name: 'collision',
+    color: '#7A828E',
+    metallic: 0,
+    roughness: 0.9,
+    emissive: 0,
+    alpha: 1,
+    positions: mesh.pos.slice(),
+    normals: mesh.nrm.slice(),
+    indices: mesh.idx.slice()
+  }]);
+  collision.name = model.name + ' collision';
+  return collision;
+}
+
+function buildLODSet(model, opts) {
+  const o = opts || {};
+  const count = clamp(Math.round(Number(o.levels) || 4), 2, 5);
+  let ratios;
+  if (Array.isArray(o.ratios) && o.ratios.length) {
+    ratios = o.ratios.map((v) => clamp(Number(v) || 0, 0.01, 1)).sort((a, b) => b - a);
+  } else {
+    const defaults = [1, 0.55, 0.28, 0.12, 0.05];
+    ratios = defaults.slice(0, count);
+    if (o.target_tris) {
+      const target = clamp(Number(o.target_tris) || 0, 8, model.triangles);
+      ratios[ratios.length - 1] = clamp(target / Math.max(1, model.triangles), 0.01, 1);
+      ratios.sort((a, b) => b - a);
+    }
+  }
+  if (ratios[0] > 0.999) ratios[0] = 1;
+  const pivot = String(o.pivot || 'feet').toLowerCase();
+  const levels = [];
+  for (let i = 0; i < ratios.length; i++) {
+    const ratio = ratios[i];
+    let levelModel = i === 0 ? cloneModelDeep(model) : decimateModel(model, ratio);
+    // Guarantee a useful LOD ladder even when a particular ratio lands on a
+    // plateau: simplify the previous level further until the triangle count
+    // actually drops.
+    if (i > 0 && levelModel.triangles >= levels[i - 1].triangles) {
+      const step = clamp(ratio / Math.max(0.01, ratios[i - 1]), 0.25, 0.75);
+      levelModel = decimateModel(levels[i - 1].model, step);
+      let guard = 0;
+      while (levelModel.triangles >= levels[i - 1].triangles && guard < 4) {
+        levelModel = decimateModel(levelModel, 0.55);
+        guard++;
+      }
+    }
+    applyPivot(levelModel, pivot);
+    levels.push({
+      id: 'lod' + i,
+      ratio,
+      model: levelModel,
+      triangles: levelModel.triangles,
+      vertices: levelModel.vertices,
+      reduction: model.triangles > 0 ? round(1 - levelModel.triangles / model.triangles, 4) : 0
+    });
+  }
+  let collision = null;
+  if (o.collision !== false) {
+    collision = buildCollisionModel(model);
+    applyPivot(collision, pivot);
+  }
+  return { levels, collision, pivot, baseTriangles: model.triangles };
+}
+
+function lodManifest(model, set, files) {
+  return {
+    format: 'blender-forge-lod',
+    version: 1,
+    plugin_version: PLUGIN_VERSION,
+    name: model.name,
+    created_at: timestamp(),
+    pivot: set.pivot,
+    base_triangles: set.baseTriangles,
+    levels: set.levels.map((level, i) => ({
+      id: level.id,
+      ratio: level.ratio,
+      triangles: level.triangles,
+      vertices: level.vertices,
+      reduction: level.reduction,
+      file: files.levels[i] || null
+    })),
+    collision: set.collision ? {
+      triangles: set.collision.triangles,
+      vertices: set.collision.vertices,
+      file: files.collision || null
+    } : null
+  };
+}
+
 /* ===== 27-animation.js ===== */
 
 /* Animation Pack: whole-model keyframe presets shared by GLB, Blender and preview. */
@@ -1470,6 +1992,191 @@ function buildPackHtml(pack) {
     '<footer>Generated locally by Blender Forge. Open any card to preview, or load the GLB in Blender, Godot, Unity or Three.js.</footer></body></html>';
 }
 
+/* ===== 29-share.js ===== */
+
+/* Share Bundle: pure-JS ZIP writer, share card, gallery and WhatsApp text. */
+
+const ZIP_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function zipCrc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function zipStore(entries) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() / 2) & 31);
+  const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  for (const entry of entries) {
+    const name = encoder.encode(String(entry.name).replace(/^\/+/, ''));
+    const data = entry.data instanceof Uint8Array ? entry.data : encoder.encode(String(entry.data || ''));
+    const crc = zipCrc32(data);
+    const local = new Uint8Array(30 + name.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034B50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, name.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(name, 30);
+    parts.push(local, data);
+
+    const cd = new Uint8Array(46 + name.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014B50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(name, 46);
+    central.push(cd);
+    offset += local.length + data.length;
+  }
+  const cdSize = central.reduce((n, c) => n + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054B50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+  return concatBytes(parts.concat(central, [eocd]));
+}
+
+const B64_TABLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function base64ToBytes(text) {
+  const clean = String(text || '').replace(/[^A-Za-z0-9+/=]/g, '');
+  const out = [];
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64_TABLE.indexOf(clean[i]);
+    const b = B64_TABLE.indexOf(clean[i + 1]);
+    const c = B64_TABLE.indexOf(clean[i + 2]);
+    const d = B64_TABLE.indexOf(clean[i + 3]);
+    if (a < 0 || b < 0) break;
+    out.push(((a << 2) | (b >> 4)) & 255);
+    if (c >= 0) out.push(((b << 4) | (c >> 2)) & 255);
+    if (d >= 0) out.push(((c << 6) | d) & 255);
+  }
+  return new Uint8Array(out);
+}
+
+function padShareImage(rgba, width, height, pad, accent) {
+  const outW = width + pad * 2;
+  const outH = height + pad * 2;
+  const out = new Uint8Array(outW * outH * 4);
+  const bg = hexToRgb('#070A0F');
+  for (let i = 0; i < out.length; i += 4) {
+    out[i] = Math.round(bg[0] * 255);
+    out[i + 1] = Math.round(bg[1] * 255);
+    out[i + 2] = Math.round(bg[2] * 255);
+    out[i + 3] = 255;
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const si = (y * width + x) * 4;
+      const di = ((y + pad) * outW + (x + pad)) * 4;
+      out[di] = rgba[si]; out[di + 1] = rgba[si + 1]; out[di + 2] = rgba[si + 2]; out[di + 3] = rgba[si + 3];
+    }
+  }
+  const rgb = hexToRgb(accent || '#FF9D4D');
+  for (let y = outH - 6; y < outH; y++) {
+    for (let x = 0; x < outW; x++) {
+      const i = (y * outW + x) * 4;
+      out[i] = Math.round(rgb[0] * 255);
+      out[i + 1] = Math.round(rgb[1] * 255);
+      out[i + 2] = Math.round(rgb[2] * 255);
+      out[i + 3] = 255;
+    }
+  }
+  return { width: outW, height: outH, pixels: out };
+}
+
+function shareText(model, files, scene) {
+  const names = Object.keys(files || {}).filter((k) => files[k]).map((k) => filenameOf(files[k]));
+  return [
+    'BLENDER FORGE — ' + model.name,
+    '',
+    (model.kind || 'model') + (model.style && model.style !== 'default' ? ' / ' + model.style : '') +
+      ' · ' + model.triangles + ' triangles · ' + model.bounds.size.map((v) => v.toFixed(2) + 'm').join(' x '),
+    model.prompt ? 'Prompt: ' + model.prompt : '',
+    '',
+    'Files:',
+    ...names.map((n) => '  • ' + n),
+    '',
+    'Open preview.html in a browser to orbit the model.',
+    'Import model.glb into Blender, Godot, Unity or Three.js.',
+    scene && scene.animation ? 'Animation: ' + scene.animation.name + ' (' + scene.animation.duration + 's)' : '',
+    '',
+    'Made with Blender Forge v' + PLUGIN_VERSION + ' — offline, on-device.'
+  ].filter((line) => line !== '').join('\n');
+}
+
+function buildShareHtml(model, files, message, thumbPng) {
+  const img = thumbPng ? '<img alt="' + escapeHtml(model.name) + '" src="data:image/png;base64,' + bytesToBase64(thumbPng) + '">' : '';
+  const links = Object.keys(files || {}).filter((k) => files[k]).map((k) => {
+    const name = filenameOf(files[k]);
+    return '<a href="./' + encodeURIComponent(name) + '" target="_blank">' + escapeHtml(name) + '</a>';
+  }).join('');
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + escapeHtml(model.name) + ' · Blender Forge share</title>' +
+    '<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#070a0f;color:#f4f7fb;' +
+    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background-image:radial-gradient(circle at 50% 0%,#1b2637 0%,#0b1018 55%,#070a0f 100%);min-height:100vh}' +
+    'main{max-width:820px;margin:0 auto;padding:32px 18px 44px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:.18em;color:#ff9d4d;text-transform:uppercase}' +
+    'h1{margin:8px 0 6px;font-size:27px;letter-spacing:-.02em}.sub{color:#93a4bb;font-size:13px;line-height:1.5}' +
+    '.shot{margin:18px 0;border:1px solid rgba(148,180,220,.16);border-radius:18px;overflow:hidden;background:#0b1018;box-shadow:0 18px 50px rgba(0,0,0,.4)}' +
+    '.shot img{width:100%;display:block}.stats{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}' +
+    '.pill{border:1px solid rgba(148,180,220,.18);background:rgba(10,18,29,.6);border-radius:999px;padding:5px 10px;font-size:11px;color:#cfe0f4}' +
+    '.links{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 20px}.links a{border:1px solid rgba(148,180,220,.2);background:rgba(255,255,255,.045);color:#dbe8f7;' +
+    'text-decoration:none;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:600}.links a:hover{border-color:rgba(255,157,77,.55);color:#fff}' +
+    'pre{white-space:pre-wrap;background:rgba(9,15,24,.8);border:1px solid rgba(148,180,220,.14);border-radius:12px;padding:14px;color:#b9c9dc;font-size:11px;line-height:1.5}' +
+    'footer{color:#7f92aa;font-size:11px;margin-top:18px}</style></head><body><main>' +
+    '<div class="eyebrow">Blender Forge · share bundle</div><h1>' + escapeHtml(model.name) + '</h1>' +
+    '<p class="sub">' + escapeHtml(model.prompt || '') + '</p>' +
+    '<div class="stats"><span class="pill">' + model.triangles + ' triangles</span><span class="pill">' +
+    model.groups.length + ' materials</span><span class="pill">' +
+    model.bounds.size.map((v) => Number(v).toFixed(2)).join(' × ') + ' m</span>' +
+    (model.material_lab && model.material_lab.preset !== 'original' ? '<span class="pill">' + escapeHtml(model.material_lab.label) + '</span>' : '') +
+    '</div>' + (img ? '<div class="shot">' + img + '</div>' : '') +
+    '<div class="links">' + links + '</div>' +
+    '<pre>' + escapeHtml(message) + '</pre>' +
+    '<footer>Generated locally by Blender Forge v' + escapeHtml(PLUGIN_VERSION) + '. No network, no upload.</footer></main></body></html>';
+}
+
 /* ===== 30-export.js ===== */
 
 /* GLB / OBJ / STL exporters. */
@@ -1523,21 +2230,61 @@ function exportGLB(model, opts) {
     return json.accessors.length - 1;
   };
 
+  let tex = null;
+  if (o.textures && o.textures.baseColor && o.textures.baseColor.png) {
+    json.images = [];
+    json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
+    json.textures = [];
+    const addImage = (image, name) => {
+      const view = addView(image.png);
+      json.images.push({ bufferView: view, mimeType: image.mimeType || 'image/png', name });
+      return json.images.length - 1;
+    };
+    const baseSource = addImage(o.textures.baseColor, 'BF_basecolor');
+    json.textures.push({ sampler: 0, source: baseSource });
+    let normalTex = null, ormTex = null;
+    if (o.textures.normal && o.textures.normal.png) {
+      const src = addImage(o.textures.normal, 'BF_normal');
+      normalTex = json.textures.length;
+      json.textures.push({ sampler: 0, source: src });
+    }
+    if (o.textures.orm && o.textures.orm.png) {
+      const src = addImage(o.textures.orm, 'BF_orm');
+      ormTex = json.textures.length;
+      json.textures.push({ sampler: 0, source: src });
+    }
+    tex = { base: 0, normal: normalTex, orm: ormTex };
+  }
+
   for (const group of model.groups) {
     if (!group.indices.length) continue;
+    const alpha = group.alpha == null ? 1 : group.alpha;
     const mat = {
       name: 'BF_' + group.name,
       doubleSided: false,
       pbrMetallicRoughness: {
-        baseColorFactor: withAlpha(group.color, group.alpha == null ? 1 : group.alpha),
+        baseColorFactor: withAlpha(group.color, alpha),
         metallicFactor: clamp(group.metallic || 0, 0, 1),
         roughnessFactor: clamp(group.roughness == null ? 0.5 : group.roughness, 0, 1)
       }
     };
+    if (tex) {
+      mat.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, alpha];
+      mat.pbrMetallicRoughness.baseColorTexture = { index: tex.base };
+      mat.pbrMetallicRoughness.metallicFactor = 1;
+      mat.pbrMetallicRoughness.roughnessFactor = 1;
+      if (tex.orm != null) mat.pbrMetallicRoughness.metallicRoughnessTexture = { index: tex.orm };
+      if (tex.normal != null) mat.normalTexture = { index: tex.normal };
+    }
     if (group.alpha != null && group.alpha < 1) mat.alphaMode = 'BLEND';
     if (group.emissive) {
       const rgb = hexToRgb(group.color);
-      mat.emissiveFactor = [Math.min(1, rgb[0] * group.emissive), Math.min(1, rgb[1] * group.emissive), Math.min(1, rgb[2] * group.emissive)];
+      if (tex) {
+        mat.emissiveTexture = { index: tex.base };
+        mat.emissiveFactor = [1, 1, 1];
+      } else {
+        mat.emissiveFactor = [Math.min(1, rgb[0] * group.emissive), Math.min(1, rgb[1] * group.emissive), Math.min(1, rgb[2] * group.emissive)];
+      }
       mat.extensions = { KHR_materials_emissive_strength: { emissiveStrength: group.emissive } };
     }
     json.materials.push(mat);
@@ -1559,7 +2306,17 @@ function exportGLB(model, opts) {
     const posAcc = addAccessor(posView, 5126, pos.length / 3, 'VEC3', min, max);
     const nrmAcc = addAccessor(nrmView, 5126, nrm.length / 3, 'VEC3');
     const idxAcc = addAccessor(idxView, 5125, idx.length, 'SCALAR');
-    json.meshes[0].primitives.push({ attributes: { POSITION: posAcc, NORMAL: nrmAcc }, indices: idxAcc, material: matIndex, mode: 4 });
+    const attributes = { POSITION: posAcc, NORMAL: nrmAcc };
+    if (group.uvs && group.uvs.length) {
+      const uv = new Float32Array(group.uvs);
+      const uvView = addView(uv, 34962);
+      attributes.TEXCOORD_0 = addAccessor(uvView, 5126, uv.length / 2, 'VEC2');
+    }
+    json.meshes[0].primitives.push({ attributes, indices: idxAcc, material: matIndex, mode: 4 });
+  }
+
+  if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_emissive_strength)) {
+    json.extensionsUsed = ['KHR_materials_emissive_strength'];
   }
 
   if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');
@@ -1687,6 +2444,545 @@ function exportSTL(model) {
     }
   }
   return out;
+}
+
+/* ===== 31-bake.js ===== */
+
+/* Texture Bake: UV atlas, procedural sampling and PNG texture maps for GLB. */
+
+function bakeHash(x, y, z) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function bakeNoise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const w = zf * zf * (3 - 2 * zf);
+  const c000 = bakeHash(xi, yi, zi), c100 = bakeHash(xi + 1, yi, zi);
+  const c010 = bakeHash(xi, yi + 1, zi), c110 = bakeHash(xi + 1, yi + 1, zi);
+  const c001 = bakeHash(xi, yi, zi + 1), c101 = bakeHash(xi + 1, yi, zi + 1);
+  const c011 = bakeHash(xi, yi + 1, zi + 1), c111 = bakeHash(xi + 1, yi + 1, zi + 1);
+  const x00 = c000 + (c100 - c000) * u, x10 = c010 + (c110 - c010) * u;
+  const x01 = c001 + (c101 - c001) * u, x11 = c011 + (c111 - c011) * u;
+  const y0 = x00 + (x10 - x00) * v, y1 = x01 + (x11 - x01) * v;
+  return y0 + (y1 - y0) * w;
+}
+
+function bakeFbm(x, y, z, octaves) {
+  let sum = 0, amp = 0.5, freq = 1, norm = 0;
+  const n = clamp(Math.round(octaves || 3), 1, 6);
+  for (let i = 0; i < n; i++) {
+    sum += bakeNoise3(x * freq, y * freq, z * freq) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.03;
+  }
+  return sum / (norm || 1);
+}
+
+function bakeMix(a, b, t) {
+  const k = clamp(t, 0, 1);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+function bakeScale(rgb, k) {
+  return [clamp(rgb[0] * k, 0, 1), clamp(rgb[1] * k, 0, 1), clamp(rgb[2] * k, 0, 1)];
+}
+
+function bakeHsv(h, s, v) {
+  const i = Math.floor(h * 6);
+  const f = h * 6 - i;
+  const p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  switch (((i % 6) + 6) % 6) {
+    case 0: return [v, t, p];
+    case 1: return [q, v, p];
+    case 2: return [p, v, t];
+    case 3: return [p, q, v];
+    case 4: return [t, p, v];
+    default: return [v, p, q];
+  }
+}
+
+function bakePattern(kind, pos, baseRgb) {
+  const x = pos[0], y = pos[1], z = pos[2];
+  const k = String(kind || '');
+  if (k === 'wood') {
+    const warp = bakeFbm(x * 1.4, y * 0.55, z * 1.4, 3);
+    const grain = 0.5 + 0.5 * Math.sin((x * 5.2 + warp * 4.5) * Math.PI * 2);
+    const rgb = bakeMix(bakeScale(baseRgb, 0.55), bakeScale(baseRgb, 1.18), grain);
+    return { rgb, height: grain * 0.7 };
+  }
+  if (k === 'marble') {
+    const n = bakeFbm(x * 2.1, y * 2.1, z * 2.1, 4);
+    const vein = Math.abs(Math.sin((x + z) * 2.6 + n * 8.5));
+    const stone = bakeMix(baseRgb, [0.96, 0.95, 0.92], 0.55);
+    const rgb = vein < 0.20 ? bakeMix(stone, [0.32, 0.34, 0.38], 0.55) : stone;
+    return { rgb, height: 1 - vein };
+  }
+  if (k === 'rust') {
+    const n = bakeFbm(x * 6.5, y * 6.5, z * 6.5, 4);
+    const spot = bakeFbm(x * 2.2 + 9, y * 2.2, z * 2.2, 3);
+    const rust = bakeMix([0.16, 0.07, 0.03], [0.72, 0.29, 0.08], n);
+    const rgb = spot > 0.58 ? rust : bakeMix(baseRgb, rust, 0.55);
+    return { rgb, height: n * 0.8 };
+  }
+  if (k === 'carbon') {
+    const cx = Math.floor(x * 42), cz = Math.floor(z * 42);
+    const checker = ((cx + cz) & 1) === 0;
+    const weave = 0.5 + 0.5 * Math.sin((cx + cz) * Math.PI);
+    const rgb = checker ? bakeScale(baseRgb, 0.55 + weave * 0.18) : bakeScale(baseRgb, 1.05 - weave * 0.18);
+    return { rgb, height: 0.5 };
+  }
+  if (k === 'holo') {
+    const hue = ((Math.atan2(z, x) / (Math.PI * 2)) + 0.5 + y * 0.18 + 0.15) % 1;
+    const rgb = bakeHsv((hue + 1) % 1, 0.78, 0.95);
+    return { rgb, height: 0.5 };
+  }
+  if (k === 'ice') {
+    const n = bakeFbm(x * 4.2, y * 4.2, z * 4.2, 3);
+    const rgb = bakeMix([0.30, 0.68, 0.88], [0.92, 0.98, 1.0], n);
+    return { rgb, height: n * 0.55 };
+  }
+  if (k === 'lava') {
+    const n = bakeFbm(x * 5.2, y * 5.2, z * 5.2, 5);
+    if (n > 0.56) {
+      const t = clamp((n - 0.56) / 0.44, 0, 1);
+      const rgb = bakeMix([0.95, 0.20, 0.02], [1.0, 0.78, 0.12], t);
+      return { rgb, height: 0.75 + t * 0.25 };
+    }
+    return { rgb: bakeMix([0.06, 0.035, 0.03], [0.18, 0.08, 0.05], n / 0.56), height: n * 0.5 };
+  }
+  if (k === 'concrete') {
+    const n = bakeFbm(x * 9.5, y * 9.5, z * 9.5, 3);
+    const rgb = bakeScale(baseRgb, 0.82 + n * 0.28);
+    return { rgb, height: n * 0.22 };
+  }
+  return { rgb: baseRgb.slice(), height: 0.5 };
+}
+
+function bakeTangentFrame(p0, p1, p2, uv0, uv1, uv2) {
+  const e1 = vSub(p1, p0), e2 = vSub(p2, p0);
+  const du1 = uv1[0] - uv0[0], dv1 = uv1[1] - uv0[1];
+  const du2 = uv2[0] - uv0[0], dv2 = uv2[1] - uv0[1];
+  const det = du1 * dv2 - du2 * dv1;
+  if (Math.abs(det) < 1e-8) return { t: [1, 0, 0], b: [0, 1, 0], n: vNorm(vCross(e1, e2)) };
+  const r = 1 / det;
+  const t = vNorm([
+    (e1[0] * dv2 - e2[0] * dv1) * r,
+    (e1[1] * dv2 - e2[1] * dv1) * r,
+    (e1[2] * dv2 - e2[2] * dv1) * r
+  ]);
+  const b = vNorm([
+    (e2[0] * du1 - e1[0] * du2) * r,
+    (e2[1] * du1 - e1[1] * du2) * r,
+    (e2[2] * du1 - e1[2] * du2) * r
+  ]);
+  return { t, b, n: vNorm(vCross(e1, e2)) };
+}
+
+function bakeAtlas(model, opts) {
+  const o = opts || {};
+  const size = clamp(Math.round(Number(o.size) || 512), 256, 2048);
+  const padFrac = clamp(Number(o.padding == null ? 0.12 : o.padding), 0, 0.30);
+  const normalStrength = clamp(Number(o.normal_strength == null ? 0.9 : o.normal_strength), 0, 3);
+  const triangles = [];
+  for (let gi = 0; gi < model.groups.length; gi++) {
+    const g = model.groups[gi];
+    for (let t = 0; t < g.indices.length; t += 3) {
+      const ia = g.indices[t] * 3, ib = g.indices[t + 1] * 3, ic = g.indices[t + 2] * 3;
+      triangles.push({
+        group: gi,
+        p0: [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]],
+        p1: [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]],
+        p2: [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]]
+      });
+    }
+  }
+  if (!triangles.length) throw new Error('Model has no triangles to bake');
+  const cols = Math.ceil(Math.sqrt(triangles.length));
+  const rows = Math.ceil(triangles.length / cols);
+  let cell = Math.floor(size / Math.max(cols, rows));
+  if (cell < 4) cell = 4;
+  const texSize = Math.max(size, cell * Math.max(cols, rows));
+  const base = new Uint8Array(texSize * texSize * 4);
+  const normal = new Uint8Array(texSize * texSize * 4);
+  const orm = new Uint8Array(texSize * texSize * 4);
+  const height = new Float32Array(texSize * texSize);
+  const triId = new Int32Array(texSize * texSize);
+  triId.fill(-1);
+  height.fill(0.5);
+  for (let i = 0; i < base.length; i += 4) {
+    base[i] = 26; base[i + 1] = 30; base[i + 2] = 38; base[i + 3] = 255;
+    normal[i] = 128; normal[i + 1] = 128; normal[i + 2] = 255; normal[i + 3] = 255;
+    orm[i] = 255; orm[i + 1] = 190; orm[i + 2] = 0; orm[i + 3] = 255;
+  }
+
+  const uvsByGroup = model.groups.map(() => []);
+  const groupStats = model.groups.map((g) => ({
+    name: g.name,
+    procedural: g.procedural || null,
+    color: g.color,
+    triangles: 0
+  }));
+
+  for (let ti = 0; ti < triangles.length; ti++) {
+    const tri = triangles[ti];
+    const g = model.groups[tri.group];
+    const col = ti % cols;
+    const row = Math.floor(ti / cols);
+    const x0 = col * cell + cell * padFrac;
+    const x1 = col * cell + cell * (1 - padFrac);
+    const y0 = row * cell + cell * padFrac;
+    const y1 = row * cell + cell * (1 - padFrac);
+    const uv0 = [x0, y0], uv1 = [x1, y0], uv2 = [(x0 + x1) / 2, y1];
+    uvsByGroup[tri.group].push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+
+    const baseRgb = hexToRgb(g.color);
+    const rough = clamp(g.roughness == null ? 0.5 : g.roughness, 0, 1);
+    const metal = clamp(g.metallic || 0, 0, 1);
+    const alpha = Math.round(clamp(g.alpha == null ? 1 : g.alpha, 0, 1) * 255);
+
+    // Fill the whole cell with the material colour first. The triangle then
+    // paints the procedural detail inside, leaving a bleed-safe border.
+    const cx0 = col * cell, cx1 = Math.min(texSize, (col + 1) * cell);
+    const cy0 = row * cell, cy1 = Math.min(texSize, (row + 1) * cell);
+    for (let y = cy0; y < cy1; y++) {
+      for (let x = cx0; x < cx1; x++) {
+        const i = (y * texSize + x) * 4;
+        base[i] = Math.round(baseRgb[0] * 255);
+        base[i + 1] = Math.round(baseRgb[1] * 255);
+        base[i + 2] = Math.round(baseRgb[2] * 255);
+        base[i + 3] = alpha;
+        orm[i] = 255;
+        orm[i + 1] = Math.round(rough * 255);
+        orm[i + 2] = Math.round(metal * 255);
+        orm[i + 3] = 255;
+      }
+    }
+
+    const area2 = (uv1[0] - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (uv1[1] - uv0[1]);
+    if (Math.abs(area2) < 1e-9) continue;
+    const minX = Math.max(0, Math.floor(Math.min(uv0[0], uv1[0], uv2[0])));
+    const maxX = Math.min(texSize - 1, Math.ceil(Math.max(uv0[0], uv1[0], uv2[0])));
+    const minY = Math.max(0, Math.floor(Math.min(uv0[1], uv1[1], uv2[1])));
+    const maxY = Math.min(texSize - 1, Math.ceil(Math.max(uv0[1], uv1[1], uv2[1])));
+    const frame = bakeTangentFrame(tri.p0, tri.p1, tri.p2, uv0, uv1, uv2);
+    tri.frame = frame;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const w1 = ((px - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (py - uv0[1])) / area2;
+        const w2 = ((uv1[0] - uv0[0]) * (py - uv0[1]) - (px - uv0[0]) * (uv1[1] - uv0[1])) / area2;
+        const w0 = 1 - w1 - w2;
+        if (w0 < -0.0005 || w1 < -0.0005 || w2 < -0.0005) continue;
+        const pos = [
+          tri.p0[0] * w0 + tri.p1[0] * w1 + tri.p2[0] * w2,
+          tri.p0[1] * w0 + tri.p1[1] * w1 + tri.p2[1] * w2,
+          tri.p0[2] * w0 + tri.p1[2] * w1 + tri.p2[2] * w2
+        ];
+        const sample = bakePattern(g.procedural, pos, baseRgb);
+        const idx = (y * texSize + x) * 4;
+        base[idx] = Math.round(clamp(sample.rgb[0], 0, 1) * 255);
+        base[idx + 1] = Math.round(clamp(sample.rgb[1], 0, 1) * 255);
+        base[idx + 2] = Math.round(clamp(sample.rgb[2], 0, 1) * 255);
+        base[idx + 3] = alpha;
+        height[y * texSize + x] = sample.height;
+        triId[y * texSize + x] = ti;
+      }
+    }
+    groupStats[tri.group].triangles++;
+  }
+
+  for (let y = 0; y < texSize; y++) {
+    for (let x = 0; x < texSize; x++) {
+      const ti = triId[y * texSize + x];
+      if (ti < 0) continue;
+      const tri = triangles[ti];
+      const frame = tri.frame || { t: [1, 0, 0], b: [0, 1, 0], n: [0, 1, 0] };
+      const xm = Math.max(0, x - 1), xp = Math.min(texSize - 1, x + 1);
+      const ym = Math.max(0, y - 1), yp = Math.min(texSize - 1, y + 1);
+      const dhdu = (height[y * texSize + xp] - height[y * texSize + xm]) * texSize * 0.5;
+      const dhdv = (height[yp * texSize + x] - height[ym * texSize + x]) * texSize * 0.5;
+      const n = frame.n;
+      const perturbed = vNorm([
+        n[0] - frame.t[0] * dhdu * normalStrength - frame.b[0] * dhdv * normalStrength,
+        n[1] - frame.t[1] * dhdu * normalStrength - frame.b[1] * dhdv * normalStrength,
+        n[2] - frame.t[2] * dhdu * normalStrength - frame.b[2] * dhdv * normalStrength
+      ]);
+      const tx = vDot(perturbed, frame.t);
+      const ty = vDot(perturbed, frame.b);
+      const tz = vDot(perturbed, n);
+      const idx = (y * texSize + x) * 4;
+      normal[idx] = Math.round((clamp(tx, -1, 1) * 0.5 + 0.5) * 255);
+      normal[idx + 1] = Math.round((clamp(ty, -1, 1) * 0.5 + 0.5) * 255);
+      normal[idx + 2] = Math.round((clamp(tz, -1, 1) * 0.5 + 0.5) * 255);
+      normal[idx + 3] = 255;
+    }
+  }
+
+  return {
+    size: texSize,
+    requestedSize: size,
+    cell,
+    cols,
+    rows,
+    baseColor: base,
+    normal,
+    orm,
+    uvsByGroup,
+    groupStats,
+    stats: {
+      triangles: triangles.length,
+      cells: triangles.length,
+      grid: cols + 'x' + rows,
+      cell_px: cell,
+      texture: texSize + 'x' + texSize,
+      procedural_groups: groupStats.filter((g) => g.procedural).length
+    }
+  };
+}
+
+function bakeModelWithUVs(model, atlas) {
+  const groups = [];
+  for (let gi = 0; gi < model.groups.length; gi++) {
+    const g = model.groups[gi];
+    const uvs = atlas.uvsByGroup[gi];
+    if (!g.indices.length || !uvs || !uvs.length) continue;
+    const positions = [], normals = [], indices = [], outUvs = [];
+    let uvAt = 0;
+    for (let t = 0; t < g.indices.length; t += 3) {
+      const base = positions.length / 3;
+      for (let k = 0; k < 3; k++) {
+        const vi = g.indices[t + k] * 3;
+        positions.push(g.positions[vi], g.positions[vi + 1], g.positions[vi + 2]);
+        normals.push(g.normals[vi], g.normals[vi + 1], g.normals[vi + 2]);
+      }
+      outUvs.push(uvs[uvAt], uvs[uvAt + 1], uvs[uvAt + 2], uvs[uvAt + 3], uvs[uvAt + 4], uvs[uvAt + 5]);
+      uvAt += 6;
+      indices.push(base, base + 1, base + 2);
+    }
+    groups.push({
+      name: g.name,
+      color: g.color,
+      metallic: g.metallic,
+      roughness: g.roughness,
+      emissive: g.emissive || 0,
+      alpha: g.alpha == null ? 1 : g.alpha,
+      procedural: g.procedural || null,
+      positions,
+      normals,
+      indices,
+      uvs: outUvs
+    });
+  }
+  return modelStatsFromGroups(model, groups);
+}
+
+function bakeTextures(model, opts) {
+  const atlas = bakeAtlas(model, opts);
+  const bakedModel = bakeModelWithUVs(model, atlas);
+  const baseColorPng = rEncodePNG(atlas.size, atlas.size, atlas.baseColor);
+  const normalPng = rEncodePNG(atlas.size, atlas.size, atlas.normal);
+  const ormPng = rEncodePNG(atlas.size, atlas.size, atlas.orm);
+  return {
+    atlas,
+    model: bakedModel,
+    baseColorPng,
+    normalPng,
+    ormPng,
+    textures: {
+      baseColor: { png: baseColorPng, mimeType: 'image/png' },
+      normal: { png: normalPng, mimeType: 'image/png' },
+      orm: { png: ormPng, mimeType: 'image/png' }
+    },
+    stats: atlas.stats
+  };
+}
+
+/* ===== 32-prompt.js ===== */
+
+/* Prompt Engine 2.0: Hinglish/Hindi understanding and generation plans. */
+
+const HINGLISH_FILLERS = [
+  'banao', 'bana', 'banaao', 'banado', 'banaa', 'mujhe', 'chahiye', 'chaiye',
+  'please', 'plz', 'ek', 'koi', 'thoda', 'zara', 'ke', 'ki', 'ka', 'liye',
+  'mein', 'me', 'par', 'se', 'aur', 'wala', 'wali', 'vala', 'vali'
+];
+
+const HINGLISH_ACTIONS = [
+  ['ghumo', 'spin'], ['ghoom', 'spin'], ['ghumao', 'spin'], ['ghoomta', 'spin'], ['chakkar', 'spin'],
+  ['hilao', 'sway'], ['hilta', 'sway'], ['jhula', 'sway'], ['jhoola', 'sway'],
+  ['uchhal', 'bob'], ['uchhalta', 'bob'], ['daud', 'run'], ['daudta', 'run'],
+  ['udta', 'hover'], ['udti', 'hover'], ['havai', 'hover'],
+  ['dhadkan', 'pulse'], ['dhadakta', 'pulse'], ['girta', 'tumble'], ['ludhakta', 'tumble'],
+  ['upar', 'top'], ['oopar', 'top'], ['saath', 'with'], ['bagal', 'side'], ['paas', 'close'],
+  ['charon', 'around'], ['chaaron', 'around'], ['taraf', 'around']
+];
+
+function isEnglishAlias(alias) {
+  return MODEL_KINDS.includes(alias) || !!NAMED_COLORS[alias];
+}
+
+const PROMPT_ANIMATION_WORDS = [
+  ['spin', /\b(ghumo|ghoom|ghumao|ghoomta|chakkar|spin|rotate|spinning)\b/],
+  ['sway', /\b(hilao|hilta|hilta hua|jhula|jhoola|sway|swing|rocking)\b/],
+  ['bob', /\b(uchhal|uchhalta|uchhalta hua|bob|bounce|bouncing)\b/],
+  ['walk', /\b(chalo|chalta|chalta hua|daud|daudta|walk|walking|run)\b/],
+  ['hover', /\b(udta|udta hua|havai|hover|floating|levitate)\b/],
+  ['pulse', /\b(dhadkan|dhadakta|pulse|heartbeat|throb)\b/],
+  ['tumble', /\b(girta|girta hua|ludhakta|tumble|roll|flip)\b/],
+  ['pop', /\b(pop|reveal|prakat|ubhar)\b/]
+];
+
+const PROMPT_CAMERA_WORDS = [
+  ['turntable', /\b(turntable|turn table|ghoomta camera|ghumta camera)\b/],
+  ['dolly', /\b(dolly|push in|zoom|paas aa|paas aata)\b/],
+  ['crane', /\b(crane|jib|upar uthta|oopar uthta|rise)\b/],
+  ['flythrough', /\b(flythrough|fly through|udta camera|udti camera|fly by)\b/],
+  ['tracking', /\b(tracking|pan|side shot|bagal se|bagal)\b/],
+  ['top', /\b(top down|top-down|overhead|upar se|oopar se|bird eye)\b/],
+  ['isometric', /\b(isometric|iso view|orthographic|3\/4 view)\b/],
+  ['orbit', /\b(orbit|360|circle|charon taraf|chaaron taraf|ghuma)\b/]
+];
+
+function promptAliasWords() {
+  const words = [];
+  for (const [kind, aliases] of HINGLISH_KINDS) {
+    for (const alias of aliases) {
+      if (!/^[\x00-\x7F]+$/.test(alias)) words.push({ alias, english: kind });
+    }
+  }
+  for (const alias of Object.keys(HINGLISH_COLORS)) {
+    if (!/^[\x00-\x7F]+$/.test(alias)) words.push({ alias, english: HINGLISH_COLORS[alias] });
+  }
+  return words;
+}
+
+function hinglishMatches(text) {
+  const raw = String(text || '');
+  const found = [];
+  for (const [kind, aliases] of HINGLISH_KINDS) {
+    for (const alias of aliases) {
+      if (isEnglishAlias(alias)) continue;
+      if (/^[\x00-\x7F]+$/.test(alias)) {
+        if (new RegExp('\\b' + alias.replace(/\s+/g, '\\s+') + '\\b', 'i').test(raw)) found.push({ word: alias, english: kind });
+      } else if (raw.includes(alias)) {
+        found.push({ word: alias, english: kind });
+      }
+    }
+  }
+  for (const alias of Object.keys(HINGLISH_COLORS)) {
+    if (isEnglishAlias(alias)) continue;
+    if (/^[\x00-\x7F]+$/.test(alias)) {
+      if (new RegExp('\\b' + alias + '\\b', 'i').test(raw)) found.push({ word: alias, english: HINGLISH_COLORS[alias] });
+    } else if (raw.includes(alias)) {
+      found.push({ word: alias, english: HINGLISH_COLORS[alias] });
+    }
+  }
+  return found;
+}
+
+function translateHinglishPrompt(text) {
+  let out = ' ' + String(text || '') + ' ';
+  const pairs = [];
+  for (const [kind, aliases] of HINGLISH_KINDS) {
+    for (const alias of aliases) pairs.push([alias, kind]);
+  }
+  for (const alias of Object.keys(HINGLISH_COLORS)) {
+    pairs.push([alias, HINGLISH_COLORS[alias]]);
+  }
+  for (const [alias, english] of HINGLISH_ACTIONS) pairs.push([alias, english]);
+  pairs.sort((a, b) => b[0].length - a[0].length);
+  for (const [alias, english] of pairs) {
+    if (/^[\x00-\x7F]+$/.test(alias)) {
+      out = out.replace(new RegExp('\\b' + alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), english);
+    } else {
+      out = out.split(alias).join(english);
+    }
+  }
+  for (const filler of HINGLISH_FILLERS) {
+    out = out.replace(new RegExp('\\b' + filler + '\\b', 'gi'), ' ');
+  }
+  out = out.replace(/[ \t]+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
+  return out || String(text || '').trim();
+}
+
+function detectPromptCamera(text) {
+  const t = String(text || '').toLowerCase();
+  for (const [camera, re] of PROMPT_CAMERA_WORDS) if (re.test(t)) return camera;
+  return '';
+}
+
+function detectPromptAnimation(text) {
+  const t = String(text || '').toLowerCase();
+  for (const [animation, re] of PROMPT_ANIMATION_WORDS) if (re.test(t)) return animation;
+  for (const preset of ANIMATION_PRESETS) {
+    if (preset.id !== 'none' && new RegExp('\\b' + preset.id + '\\b').test(t)) return preset.id;
+  }
+  return 'none';
+}
+
+function toolPrompt(args) {
+  const a = args || {};
+  const raw = cleanPrompt(a.prompt || a.description || '');
+  if (!raw) throw new Error('Provide a prompt, for example {"prompt":"ek laal gaadi banao"}');
+  const spec = normalizeSpec(Object.assign({}, a, { prompt: raw }));
+  const english = translateHinglishPrompt(raw);
+  const camera = normalizeCamera(a.camera || detectPromptCamera(raw) || 'orbit');
+  const animation = normalizeAnimation(a.animation || detectPromptAnimation(raw));
+  const matches = hinglishMatches(raw);
+  const hinglishDetected = matches.length > 0 || /[\u0900-\u097F]/.test(raw);
+  const modelArgs = {
+    prompt: raw,
+    kind: spec.kind,
+    style: spec.style,
+    color: spec.color,
+    accent_color: spec.accent,
+    scale: spec.scale,
+    camera,
+    animation: animation === 'none' ? undefined : animation
+  };
+  return {
+    success: true,
+    prompt: raw,
+    english_prompt: english,
+    language: hinglishDetected ? 'hinglish' : 'english',
+    spec: {
+      kind: spec.kind,
+      style: spec.style,
+      color: spec.color,
+      accent: spec.accent,
+      scale: spec.scale,
+      name: spec.name
+    },
+    camera,
+    camera_label: cameraLabel(camera),
+    animation,
+    hinglish: {
+      detected: hinglishDetected,
+      matches,
+      note: hinglishDetected
+        ? 'Hindi/Hinglish words were normalised; the suggested call keeps the original prompt so generation is reproducible.'
+        : 'No Hindi/Hinglish words detected; English parsing rules were used.'
+    },
+    suggested_args: modelArgs,
+    suggested_calls: {
+      blender_model: modelArgs,
+      blender_render: { prompt: raw, kind: spec.kind, color: spec.color, view: 'all', format: 'both' },
+      blender_lod: { prompt: raw, kind: spec.kind, color: spec.color, levels: 4, pivot: 'feet' },
+      blender_bake: { prompt: raw, kind: spec.kind, color: spec.color, material: 'original', size: 512 },
+      blender_share: { prompt: raw, kind: spec.kind, color: spec.color, render: true }
+    },
+    tips: [
+      'Use the suggested_args object as-is for blender_model; it already contains the parsed kind, colour and camera.',
+      'Hinglish colour words: laal, neela, hara, peela, kaala, safed, sunehra, gulabi, narangi, baingani.',
+      'Hinglish model words: gaadi, kursi, mez, ghar, ped, talwar, batti, hawai jahaz, insaan.'
+    ]
+  };
 }
 
 /* ===== 35-blender.js ===== */
@@ -4688,6 +5984,410 @@ async function toolBatch(args, io) {
   };
 }
 
+/* ------------------------------------------------------------ LOD / bake / share */
+
+async function readBytesForZip(io, path) {
+  const raw = await io.readFile({ path, encoding: 'base64' });
+  if (typeof raw === 'string') return base64ToBytes(raw);
+  if (raw && raw.data != null) {
+    if (typeof raw.data === 'string') return base64ToBytes(raw.data);
+    return new Uint8Array(raw.data);
+  }
+  if (raw instanceof Uint8Array) return new Uint8Array(raw);
+  if (raw && raw.buffer) return new Uint8Array(raw.buffer, raw.byteOffset || 0, raw.byteLength);
+  return new Uint8Array(0);
+}
+
+function lodReadme(model, set, manifest) {
+  const lines = [
+    'BLENDER FORGE — LOD / GAME EXPORT',
+    '='.repeat(48),
+    '',
+    'Model  : ' + model.name,
+    'Base   : ' + model.triangles + ' triangles, ' + model.vertices + ' vertices',
+    'Pivot  : ' + set.pivot + ' (feet = X/Z centred, base at Y=0)',
+    '',
+    'LEVELS'
+  ];
+  set.levels.forEach((level, i) => {
+    lines.push('  lod' + i + '  ' + String(Math.round(level.ratio * 100)).padStart(3) + '%  ' +
+      String(level.triangles).padStart(5) + ' tris  ' + String(level.vertices).padStart(5) + ' verts  model-lod' + i + '.glb');
+  });
+  if (set.collision) {
+    lines.push('', 'COLLISION', '  collision.glb  ' + set.collision.triangles + ' triangles (box hull per material group)');
+  }
+  lines.push(
+    '',
+    'IMPORT NOTES',
+    '  • LOD0 is the full-detail mesh; LOD1–LOD3 are vertex-clustered reductions.',
+    '  • Each LOD keeps the material groups and the optional BF_* animation clip.',
+    '  • The pivot is already fixed for engines: drop the model at the origin and it stands on the ground.',
+    '  • Use collision.glb as a simple collision shape, or replace it with a custom hull in your engine.',
+    '',
+    'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(),
+    ''
+  );
+  return lines.join('\n');
+}
+
+async function toolLOD(args, io) {
+  const a = args || {};
+  let scene = null, dir = '';
+  if (a.model_path) {
+    const r = await readScene(io, a.model_path);
+    scene = r.scene;
+    dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(a.prompt || a.kind)) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(a);
+  const animation = scene ? animationFromScene(model, scene) : (a.animation ? buildAnimation(model, {
+    animation: a.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop
+  }) : null);
+  const set = buildLODSet(model, {
+    levels: a.levels,
+    ratios: a.ratios,
+    target_tris: a.target_tris,
+    collision: a.collision,
+    pivot: a.pivot || 'feet'
+  });
+  const targetDir = resolveOutDir(a.out_dir, (dir ? dir + '/lod' : FORGE_ROOT + '/' + slugify(model.name) + '-lod'));
+  const format = String(a.format || 'glb').toLowerCase();
+  const files = { levels: [], collision: null };
+  for (let i = 0; i < set.levels.length; i++) {
+    const level = set.levels[i];
+    const entry = {};
+    entry.glb = await writeBinary(io, targetDir + '/model-lod' + i + '.glb', exportGLB(level.model, { animation }));
+    if (format.includes('obj')) {
+      const obj = exportOBJ(level.model);
+      entry.obj = await writeText(io, targetDir + '/model-lod' + i + '.obj', obj.obj);
+      entry.mtl = await writeText(io, targetDir + '/model-lod' + i + '.mtl', obj.mtl);
+    }
+    files.levels.push(entry);
+  }
+  if (set.collision) {
+    files.collision = await writeBinary(io, targetDir + '/collision.glb', exportGLB(set.collision));
+  }
+  const manifest = lodManifest(model, set, {
+    levels: files.levels.map((entry) => entry.glb),
+    collision: files.collision
+  });
+  files.manifest = await writeText(io, targetDir + '/lod.json', JSON.stringify(manifest, null, 2));
+  files.readme = await writeText(io, targetDir + '/README-LOD.txt', lodReadme(model, set, manifest));
+
+  let downloads = null;
+  if (a.export_downloads) {
+    const to = DOWNLOADS_ROOT + '/' + slugify(model.name) + '-lod';
+    const copied = {};
+    for (const entry of files.levels) {
+      for (const [key, path] of Object.entries(entry)) {
+        try {
+          const res = await io.copyFile({ from: path, to: to + '/' + filenameOf(path) });
+          copied[key + '_' + filenameOf(path)] = (res && res.path) || (to + '/' + filenameOf(path));
+        } catch (e) { /* keep going */ }
+      }
+    }
+    if (files.collision) {
+      try {
+        const res = await io.copyFile({ from: files.collision, to: to + '/collision.glb' });
+        copied.collision = (res && res.path) || (to + '/collision.glb');
+      } catch (e) { /* keep going */ }
+    }
+    for (const key of ['manifest', 'readme']) {
+      try {
+        const res = await io.copyFile({ from: files[key], to: to + '/' + filenameOf(files[key]) });
+        copied[key] = (res && res.path) || (to + '/' + filenameOf(files[key]));
+      } catch (e) { /* keep going */ }
+    }
+    downloads = { dir: to, files: copied };
+  }
+
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    lod: {
+      pivot: set.pivot,
+      base_triangles: model.triangles,
+      levels: set.levels.map((level, i) => ({
+        id: level.id,
+        ratio: level.ratio,
+        triangles: level.triangles,
+        vertices: level.vertices,
+        reduction_pct: Math.round(level.reduction * 100),
+        file: files.levels[i].glb
+      })),
+      collision: set.collision ? {
+        triangles: set.collision.triangles,
+        vertices: set.collision.vertices,
+        file: files.collision
+      } : null
+    },
+    files,
+    folder: targetDir,
+    downloads,
+    next_steps: [
+      'Use model-lod0.glb for hero shots and model-lod1/2/3.glb for distance-based switching.',
+      'collision.glb is a simple box hull set; assign it to your physics body or replace it with a custom mesh.',
+      'The pivot is fixed (' + set.pivot + '): the model stands at the origin, ready for Unity, Godot, Unreal or Three.js.'
+    ]
+  };
+}
+
+function bakeReadme(model, baked, files) {
+  const stats = baked.stats;
+  return [
+    'BLENDER FORGE — TEXTURE BAKE',
+    '='.repeat(48),
+    '',
+    'Model    : ' + model.name,
+    'Mesh     : ' + model.triangles + ' triangles, ' + model.vertices + ' vertices, ' + model.groups.length + ' materials',
+    'Atlas    : ' + stats.texture + ' (' + stats.grid + ' cells, ' + stats.cell_px + ' px each)',
+    'Maps     : textures/basecolor.png, textures/normal.png, textures/orm.png',
+    'GLB      : model-baked.glb (TEXCOORD_0 + embedded PNG textures)',
+    '',
+    'MATERIALS',
+    ...baked.atlas.groupStats.map((g) => '  ' + g.name.padEnd(12) + (g.procedural ? g.procedural : 'flat') + '  ' + g.triangles + ' tris'),
+    '',
+    'IMPORT NOTES',
+    '  • Import model-baked.glb into Blender, Godot, Unity, Three.js or any glTF 2.0 viewer.',
+    '  • Basecolor carries the Material Lab pattern; ORM packs occlusion/roughness/metallic.',
+    '  • The normal map is generated from the procedural height field.',
+    '  • The original model.glb is untouched; keep it for editable procedural materials in Blender.',
+    '',
+    'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(),
+    ''
+  ].join('\n');
+}
+
+async function toolBake(args, io) {
+  const a = args || {};
+  let scene = null, dir = '', scenePath = '';
+  if (a.model_path) {
+    const r = await readScene(io, a.model_path);
+    scene = r.scene;
+    scenePath = r.scenePath;
+    dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(a.prompt || a.kind)) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(a);
+  if (a.material || a.preset || a.parts || a.color || a.accent_color) {
+    applyMaterialLab(model, {
+      preset: a.material || a.preset || 'original',
+      color: a.color,
+      accent_color: a.accent_color,
+      parts: a.parts || a.groups
+    });
+  }
+  const animation = scene ? animationFromScene(model, scene) : (a.animation ? buildAnimation(model, {
+    animation: a.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop
+  }) : null);
+  const baked = bakeTextures(model, {
+    size: a.size || a.texture_size || 512,
+    padding: a.padding,
+    normal_strength: a.normal_strength
+  });
+  const targetDir = resolveOutDir(a.out_dir, dir || defaultExportDir(model));
+  const texDir = targetDir + '/textures';
+  const files = {};
+  files.basecolor_png = await writeBinary(io, texDir + '/basecolor.png', baked.baseColorPng);
+  files.normal_png = await writeBinary(io, texDir + '/normal.png', baked.normalPng);
+  files.orm_png = await writeBinary(io, texDir + '/orm.png', baked.ormPng);
+  files.glb = await writeBinary(io, targetDir + '/model-baked.glb', exportGLB(baked.model, {
+    animation,
+    textures: baked.textures
+  }));
+  const bake = {
+    format: 'blender-forge-bake',
+    version: 1,
+    plugin_version: PLUGIN_VERSION,
+    name: model.name,
+    created_at: timestamp(),
+    texture_size: baked.atlas.size,
+    stats: baked.stats,
+    material: model.material_lab || null,
+    groups: baked.atlas.groupStats,
+    animation: animation ? animationSummary(animation) : null,
+    files: {
+      glb: files.glb,
+      basecolor: files.basecolor_png,
+      normal: files.normal_png,
+      orm: files.orm_png
+    }
+  };
+  files.bake_json = await writeText(io, targetDir + '/bake.json', JSON.stringify(bake, null, 2));
+  files.readme = await writeText(io, targetDir + '/README-BAKE.txt', bakeReadme(model, baked, files));
+  if (scenePath) {
+    const nextScene = Object.assign({}, scene, {
+      updated_at: timestamp(),
+      files: Object.assign({}, (scene && scene.files) || {}, {
+        glb_baked: files.glb,
+        bake_json: files.bake_json,
+        basecolor_png: files.basecolor_png,
+        normal_png: files.normal_png,
+        orm_png: files.orm_png
+      })
+    });
+    files.scene_json = await writeText(io, scenePath, JSON.stringify(nextScene, null, 2));
+  }
+
+  let downloads = null;
+  if (a.export_downloads) {
+    const to = DOWNLOADS_ROOT + '/' + slugify(model.name) + '-baked';
+    const copied = {};
+    for (const [key, path] of Object.entries(files)) {
+      try {
+        const res = await io.copyFile({ from: path, to: to + '/' + filenameOf(path) });
+        copied[key] = (res && res.path) || (to + '/' + filenameOf(path));
+      } catch (e) { /* keep going */ }
+    }
+    downloads = { dir: to, files: copied };
+  }
+
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    bake: {
+      texture_size: baked.atlas.size,
+      grid: baked.atlas.stats.grid,
+      cell_px: baked.atlas.stats.cell_px,
+      triangles: baked.atlas.stats.triangles,
+      procedural_groups: baked.atlas.stats.procedural_groups,
+      maps: ['basecolor', 'normal', 'orm'],
+      animation: animation ? animationSummary(animation) : null
+    },
+    files,
+    folder: targetDir,
+    downloads,
+    next_steps: [
+      'Import model-baked.glb — it carries UVs and embedded basecolor, normal and ORM textures.',
+      'Use the separate PNG maps for custom shaders or engine material setups.',
+      'Keep the original model.glb if you want the editable procedural Material Lab nodes in Blender.'
+    ]
+  };
+}
+
+async function toolShare(args, io) {
+  const a = args || {};
+  let scene = null, dir = '';
+  if (a.model_path) {
+    const r = await readScene(io, a.model_path);
+    scene = r.scene;
+    dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(a.prompt || a.kind)) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(a);
+  const animation = scene ? animationFromScene(model, scene) : (a.animation ? buildAnimation(model, {
+    animation: a.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop
+  }) : null);
+  const camera = normalizeCamera(a.camera || (scene && scene.camera) || 'orbit');
+  const duration = animation ? animation.duration : ((a.duration || (scene && scene.duration) || 6));
+  const fps = animation ? animation.fps : ((a.fps || (scene && scene.fps) || 24));
+  const resolution = a.resolution || (scene && scene.resolution) || 1080;
+  const baseDir = dir || defaultExportDir(model);
+  const shareDir = resolveOutDir(a.out_dir, baseDir + '/share');
+
+  const out = await writeModelOutputs(io, model, {
+    dir: shareDir,
+    format: a.format || 'all',
+    camera,
+    duration,
+    fps,
+    resolution,
+    preview: true,
+    blender_python: true,
+    animation,
+    materials: (scene && scene.materials) || model.material_lab || null,
+    export_downloads: false
+  });
+  const files = Object.assign({}, out.files);
+  let thumbPng = null;
+
+  if (a.render !== false) {
+    const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
+    const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
+    const still = rRenderStills(model, {
+      width, height, background: 'studio', shadow: true, views: ['hero'], ss: 2
+    });
+    thumbPng = rEncodePNG(width, height, still.views[0].pixels);
+    files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
+    const card = padShareImage(still.views[0].pixels, width, height, 24, model.color);
+    files.card_png = await writeBinary(io, shareDir + '/card.png', rEncodePNG(card.width, card.height, card.pixels));
+  }
+  if (a.gif) {
+    const gif = rRenderTurntable(model, {
+      width: clamp(Math.round(Number(a.gif_size) || 480), 200, 800),
+      height: clamp(Math.round(Number(a.gif_size) || 480) * 0.75, 140, 800),
+      frames: clamp(Math.round(Number(a.gif_frames) || 24), 6, 48),
+      fps: clamp(Math.round(Number(a.gif_fps) || 12), 4, 30),
+      background: 'studio', shadow: true, ss: 2
+    });
+    files.render_gif = await writeBinary(io, shareDir + '/turntable.gif', gif.gif);
+  }
+
+  // Include a previously baked GLB when it sits next to the scene.
+  if (scene && scene.files && scene.files.glb_baked) {
+    try {
+      const bytes = await readBytesForZip(io, scene.files.glb_baked);
+      if (bytes.length) files.glb_baked = await writeBinary(io, shareDir + '/model-baked.glb', bytes);
+    } catch (e) { /* optional */ }
+  }
+
+  const message = shareText(model, files, scene);
+  files.share_txt = await writeText(io, shareDir + '/share.txt', message);
+  files.share_html = await writeText(io, shareDir + '/share.html', buildShareHtml(model, files, message, thumbPng));
+
+  const entries = [];
+  for (const path of Object.values(files)) {
+    if (!path) continue;
+    try {
+      const bytes = await readBytesForZip(io, path);
+      if (bytes.length) entries.push({ name: filenameOf(path), data: bytes });
+    } catch (e) { /* keep going */ }
+  }
+  const folderName = slugify(model.name);
+  const zipped = zipStore(entries.map((entry) => ({ name: folderName + '/' + entry.name, data: entry.data })));
+  const zipPath = await writeBinary(io, baseDir + '/' + folderName + '-share.zip', zipped);
+  files.share_zip = zipPath;
+
+  let downloads = null;
+  if (a.export_downloads) {
+    const to = DOWNLOADS_ROOT + '/' + folderName + '-share.zip';
+    try {
+      const res = await io.copyFile({ from: zipPath, to });
+      downloads = { zip: (res && res.path) || to };
+    } catch (e) { downloads = null; }
+  }
+
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    share: {
+      folder: shareDir,
+      zip: zipPath,
+      zip_bytes: zipped.length,
+      files: Object.keys(files).filter((k) => files[k]).length,
+      message,
+      camera
+    },
+    files,
+    folder: shareDir,
+    downloads,
+    next_steps: [
+      'Send ' + filenameOf(zipPath) + ' on WhatsApp, Telegram or email — it contains every file.',
+      'Open share.html for a self-contained gallery with the hero render and download links.',
+      'Import model.glb into Blender, Godot, Unity or Three.js; preview.html works in any browser.'
+    ]
+  };
+}
+
 /* Helper: parse scene prompt for multiple objects */
 function parseScenePrompt(prompt) {
   if (!prompt) return null;
@@ -4824,6 +6524,24 @@ function toolCatalog() {
       formats: ['all', 'glb', 'obj', 'stl', 'glb_obj', 'obj_stl'],
       note: 'blender_batch builds a numbered asset pack with pack.json, pack.html and contact-sheet.png.'
     },
+    lod: {
+      levels: [2, 3, 4, 5],
+      pivots: ['feet', 'center', 'none'],
+      note: 'blender_lod writes model-lod0..3.glb, collision.glb, lod.json and a README for game engines.'
+    },
+    bake: {
+      sizes: [256, 512, 1024, 2048],
+      maps: ['basecolor', 'normal', 'orm'],
+      note: 'blender_bake builds a per-triangle UV atlas and embeds basecolor/normal/ORM PNGs in model-baked.glb.'
+    },
+    share: {
+      formats: ['all', 'glb', 'obj', 'stl'],
+      note: 'blender_share renders a hero card, writes share.html/share.txt and packs everything into a WhatsApp-friendly ZIP.'
+    },
+    prompt: {
+      languages: ['english', 'hinglish', 'hindi'],
+      note: 'blender_prompt parses Hindi/Hinglish words and returns a ready-to-use blender_model call.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
@@ -4832,6 +6550,10 @@ function toolCatalog() {
       'Animation: blender_animation {prompt:"a red sports car", animation:"spin"}',
       'Material: blender_paint {model_path:".../scene.json", material:"gold", parts:{wheels:"black"}}',
       'Batch: blender_batch {prompts:["a red sports car","a blue robot","a pine tree"]}',
+      'LOD: blender_lod {prompt:"a red sports car", levels:4, pivot:"feet"}',
+      'Bake: blender_bake {model_path:".../scene.json", material:"wood", size:1024}',
+      'Share: blender_share {model_path:".../scene.json", render:true, gif:true}',
+      'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
       'Android build: blender_android {task:"repackage", config:"full"}'
@@ -4856,6 +6578,10 @@ async function toolSelftest(args, io) {
   const labPaint = labModel.groups.find((g) => g.name === 'paint');
   const labRubber = labModel.groups.find((g) => g.name === 'rubber');
   const batchItems = parseBatchItems({ prompts: ['a red car', 'a blue robot'] });
+  const lodSet = buildLODSet(model, { levels: 3 });
+  const bakeModel = buildModel({ prompt: 'a red cube', kind: 'cube' });
+  const baked = bakeTextures(bakeModel, { size: 256 });
+  const tinyZip = zipStore([{ name: 'hello.txt', data: 'Blender Forge' }]);
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const magic = dv.getUint32(0, true);
   const checks = {
@@ -4876,7 +6602,13 @@ async function toolSelftest(args, io) {
     animation_keys: anim && anim.keys.length > 10,
     material_gold: !!(labPaint && labPaint.metallic === 1 && labPaint.color === '#D4A017'),
     material_part: !!(labRubber && labRubber.color === '#15171C'),
-    batch_parse: batchItems.length === 2
+    batch_parse: batchItems.length === 2,
+    lod_ladder: lodSet.levels.length === 3 && lodSet.levels[2].triangles < lodSet.levels[1].triangles,
+    lod_collision: !!(lodSet.collision && lodSet.collision.triangles > 0),
+    bake_uvs: baked.model.groups.every((g) => g.uvs && g.uvs.length === g.positions.length / 3 * 2),
+    bake_png: baked.baseColorPng[0] === 137 && baked.baseColorPng[1] === 80,
+    zip_magic: tinyZip[0] === 0x50 && tinyZip[1] === 0x4B,
+    hinglish: normalizeSpec({ prompt: 'laal gaadi' }).kind === 'car'
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
   const out = { success: true, checks, model: { name: model.name, triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, bounds: model.bounds } };
@@ -4912,6 +6644,10 @@ async function runTool(name, args, io) {
     case 'blender_animation': return await toolAnimation(input, IO);
     case 'blender_paint': return await toolPaint(input, IO);
     case 'blender_batch': return await toolBatch(input, IO);
+    case 'blender_lod': return await toolLOD(input, IO);
+    case 'blender_bake': return await toolBake(input, IO);
+    case 'blender_share': return await toolShare(input, IO);
+    case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
     case 'blender_selftest': return await toolSelftest(input, IO);
@@ -4960,7 +6696,13 @@ if (typeof module !== 'undefined' && module.exports) {
     ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
     MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
     parseBatchItems, composeContactSheet, buildPackHtml,
+    buildLODSet, decimateModel, buildCollisionModel, applyPivot,
+    groupComponents, decimateComponent, gridDecimateComponent,
+    bakeTextures, bakeAtlas, bakeModelWithUVs,
+    zipStore, zipCrc32, buildShareHtml, shareText,
+    translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
+    toolLOD, toolBake, toolShare,
     toolAndroid, toolCatalog, toolSelftest
   };
 }
