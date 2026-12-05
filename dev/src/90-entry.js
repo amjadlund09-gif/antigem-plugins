@@ -43,8 +43,10 @@ if (typeof module !== 'undefined' && module.exports) {
     zipStore, zipCrc32, buildShareHtml, shareText,
     qrEncode, qrEncodePng, qrDrawOnImage,
     translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
+    parseGLB, parseOBJ, parseSTL, parseImported, importedToModel, modelFromImportedGroups,
+    optimizeImportedModel, impWeldGroup,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
-    toolLOD, toolBake, toolShare,
+    toolLOD, toolBake, toolShare, toolImport,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

@@ -1,6 +1,7 @@
 # Game Dev Pack: LOD, texture bake, share bundles and Hinglish prompts
 
-These four tools turn a Blender Forge model into something you can ship, upload or send in a chat.
+These tools turn a Blender Forge model into something you can ship, upload or send in a chat.
+For bringing an existing mesh in first, see `import-tools` (`blender_import`).
 They all work offline and accept either an existing `model_path` (a folder or `scene.json`) or a new
 `prompt`/`kind`.
 

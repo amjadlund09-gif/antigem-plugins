@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -23,11 +23,11 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 16
-assert meta["toolCount"] == 16
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 17
+assert meta["toolCount"] == 17
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 16
-for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt"]:
+assert len(names) == len(set(names)) == 17
+for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import"]:
     assert required_tool in names, required_tool
 
 skills = PLUGIN / "skills"
@@ -37,9 +37,10 @@ for name in main_skills:
     folder = skills / name
     assert folder.is_dir(), folder
 details = sorted(p.name for p in (skills / "blender-forge").glob("*.md"))
-assert len(details) == 8, details
+assert len(details) == 9, details
 assert "studio-tools.md" in details
 assert "game-tools.md" in details
+assert "import-tools.md" in details
 
 for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
     assert (PLUGIN / required).is_file(), required
@@ -76,6 +77,7 @@ with zipfile.ZipFile(ZIP) as zf:
     assert "skills/blender-forge.md" in names_in_zip
     assert "skills/blender-forge/modeling.md" in names_in_zip
     assert "skills/blender-forge/game-tools.md" in names_in_zip
+    assert "skills/blender-forge/import-tools.md" in names_in_zip
     assert not any(n.startswith("/") or ".." in n.split("/") for n in names_in_zip)
 
 size = ZIP.stat().st_size

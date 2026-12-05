@@ -1,6 +1,6 @@
 ---
 name: Blender Forge — real 3D models & camera moves
-description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, parse Hinglish/Hindi prompts, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, import and optimize existing GLB/OBJ/STL files, parse Hinglish/Hindi prompts, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, import a GLB/OBJ/STL file and clean/decimate/rescale it, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
 ---
 
 # Blender Forge
@@ -34,6 +34,7 @@ for an asset. When in doubt, generate.
 | `blender_bake` | Bakes Material Lab patterns into `basecolor.png`, `normal.png`, `orm.png` and a textured GLB with `TEXCOORD_0`. |
 | `blender_share` | Writes a hero render, social card with a scannable QR, optional GIF, `share.html`, `share.txt` and a WhatsApp-friendly ZIP. |
 | `blender_prompt` | Parses Hinglish/Hindi prompts and returns a ready-to-use `blender_model` call. |
+| `blender_import` | Loads a GLB/OBJ/STL file, welds vertices, rescales/decimates and fixes the pivot; the result feeds paint/LOD/bake/share. |
 | `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
 | `blender_android` | Returns exact commands and traps for building, packaging, installing and debugging the Blender for Android port. |
 | `blender_catalog` | Lists supported model families, car styles, camera presets, render views and formats. |
@@ -121,6 +122,15 @@ with `TEXCOORD_0` and embedded PNG textures. Works with an existing `model_path`
 Writes a hero `render.png`, padded `card.png` with a scannable QR badge, `qr.png`, optional
 `turntable.gif`, `share.html`, `share.txt` and a real ZIP containing every file — ready to send on
 WhatsApp or Telegram. Pass `qr_text` to encode a URL, or `qr: false` to skip the QR.
+
+**Import & optimize an existing file**
+```json
+{"file_path": "~/Download/my-car.glb", "target_tris": 2000, "target_size": 2, "pivot": "feet"}
+```
+Writes the usual Blender Forge scene folder plus `README-IMPORT.txt` and an `import` report
+(before/after triangles, welded vertices, scale factor). `scene.json` stores the imported mesh,
+so `blender_paint`, `blender_lod`, `blender_bake` and `blender_share` work on it directly.
+Use `scale: 0.01` for millimetre STLs and `"up_axis": "z"` for Z-up OBJ/STL exports.
 
 **Hinglish prompt parsing**
 ```json

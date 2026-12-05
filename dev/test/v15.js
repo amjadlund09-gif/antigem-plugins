@@ -236,11 +236,11 @@ function checkZip(file) {
   assert(catalog.share && catalog.share.formats.length >= 3);
   assert(catalog.prompt && catalog.prompt.languages.length === 3);
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.tool_count, 16);
-  assert.equal(manifest.version, '1.5.1');
+  assert.equal(manifest.tool_count, 17);
+  assert.equal(manifest.version, '1.6.0');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_lod', 'blender_bake', 'blender_share', 'blender_prompt']) assert(names.includes(name), name);
-  console.log('OK catalog + manifest ->', catalog.lod.levels.length, 'LODs,', catalog.bake.maps.length, 'maps, 16 tools');
+  console.log('OK catalog + manifest ->', catalog.lod.levels.length, 'LODs,', catalog.bake.maps.length, 'maps, 17 tools');
 
   console.log('ALL v1.5.1 TESTS PASSED');
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

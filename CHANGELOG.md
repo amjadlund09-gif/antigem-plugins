@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.0 — 2026-12-05
+
+Import & Optimize: existing GLB/OBJ/STL files become Blender Forge scenes.
+
+- New `blender_import` tool (17th): parses GLB (nodes/matrices/materials/UVs), OBJ+MTL and
+  binary/ASCII STL in the bare worker VM — no dependencies.
+- Optimize pipeline: vertex welding, degenerate-triangle cleanup, `keep`/`flat`/`smooth`
+  normals, `scale` and `target_size` rescaling, `target_tris` decimation, and `feet`/`center`/
+  `none` pivot fixes.
+- Imported meshes are stored in `scene.json` (`imported_groups`), so `blender_paint`,
+  `blender_lod`, `blender_bake`, `blender_share`, `blender_render` and camera tools reuse the
+  exact imported geometry instead of regenerating a procedural model.
+- `README-IMPORT.txt` with before/after stats; `blender_catalog` documents the import options;
+  `blender_selftest` checks OBJ/GLB/STL round-trips, welding and target-triangle decimation.
+- New `import-tools` skill detail file.
+- 17 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.5.1 — 2026-12-05
 
 Scannable QR codes in share bundles.

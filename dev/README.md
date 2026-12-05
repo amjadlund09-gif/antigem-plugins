@@ -18,6 +18,7 @@ src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
 src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
 src/32-prompt.js     Hinglish/Hindi prompt engine
 src/33-qr.js         dependency-free QR encoder
+src/34-import.js     GLB/OBJ/STL import, weld, optimize and decimate
 src/35-blender.js    Blender Python generation
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
@@ -29,6 +30,7 @@ test/listener.js     MCP envelope and all camera presets
 test/vm.js           bare-VM test without Buffer/module/require
 test/v14.js          animation, material and batch tests
 test/v15.js          LOD, bake, QR, share and Hinglish tests
+test/v16.js          import, weld, optimize and preserve-mesh tests
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -43,6 +45,7 @@ node test/listener.js
 node test/vm.js
 node test/v14.js
 node test/v15.js
+node test/v16.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 
