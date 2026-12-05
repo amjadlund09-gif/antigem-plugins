@@ -1,0 +1,15 @@
+{
+  "name": "Blender Forge Plugins",
+  "plugins": [
+    {
+      "path": "blender-forge",
+      "id": "blender-forge",
+      "name": "Blender Forge · AI 3D Model & Camera Studio",
+      "version": "1.0.0",
+      "description": "Turn a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, and an offline WebGL preview. 16 model families, 5 car styles, 9 camera moves, prompt-aware colours, plus skills for 3D modelling and building/debugging Blender for Android.",
+      "icon": "icon.png",
+      "logo": "icon.png",
+      "toolCount": 7
+    }
+  ]
+}

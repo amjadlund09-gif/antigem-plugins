@@ -1,0 +1,455 @@
+{
+  "author": "amjadlund09-gif",
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x Python scene with materials, lights and an animated camera, and a self-contained WebGL preview. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves (orbit, turntable, dolly, crane, fly-through, tracking, hero, top, isometric), prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
+  "host_permissions": [],
+  "icon": "icon.png",
+  "icons": {
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "id": "blender-forge",
+  "keywords": [
+    "3d",
+    "3d-model",
+    "blender",
+    "bpy",
+    "glb",
+    "gltf",
+    "obj",
+    "stl",
+    "low-poly",
+    "modeling",
+    "camera",
+    "animation",
+    "turntable",
+    "blender-android"
+  ],
+  "license": "GPL-3.0-or-later",
+  "manifest_version": 3,
+  "mcp_tools": [
+    {
+      "description": "REAL 3D MODEL GENERATOR. Call this whenever the user asks to make/create/generate a 3D model, prop, vehicle, character, building, tree, robot, weapon, mug or product shot (for example 'make me a car model'). It generates actual geometry with real vertices and faces and writes model.glb, model.obj+model.mtl, model.stl, scene.py (Blender 4.x/5.x), preview.html (offline WebGL with 9 camera presets), scene.json and README.txt to disk. Never only describe a model: call this tool and report the saved files. Kind and style are inferred from the prompt; colour words and #RRGGBB are understood. Supports 16 model families and 5 car styles.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "description": "What to make, in natural language. Examples: 'a red sports car', 'a low-poly pine tree', 'a friendly blue robot', 'a wooden dining chair'. Colour words and #RRGGBB are parsed.",
+            "type": "string"
+          },
+          "kind": {
+            "default": "auto",
+            "description": "Override the inferred model family.",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "default",
+            "description": "Car style. Ignored for other kinds.",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour name (red, navy, gold…) or hex (#D62828). Overrides the colour found in the prompt.",
+            "type": "string"
+          },
+          "accent_color": {
+            "description": "Secondary colour for stripes, trim, cushions or fins. Defaults to a lighter shade of the main colour.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale multiplier in metres, 0.05–100. Default 1.",
+            "maximum": 100,
+            "minimum": 0.05,
+            "type": "number"
+          },
+          "name": {
+            "description": "Model name used for the folder and file titles. Defaults to colour + style + kind.",
+            "type": "string"
+          },
+          "camera": {
+            "default": "orbit",
+            "description": "Camera move baked into scene.py and playable in preview.html.",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "description": "Camera move length in seconds, 1–60. Default 6.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "number"
+          },
+          "fps": {
+            "description": "Blender frame rate, 12–60. Default 24.",
+            "maximum": 60,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "resolution": {
+            "description": "Square render resolution in pixels, 360–4096. Default 1080.",
+            "maximum": 4096,
+            "minimum": 360,
+            "type": "integer"
+          },
+          "format": {
+            "default": "all",
+            "description": "Mesh formats to write. 'all' writes GLB + OBJ/MTL + STL.",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "type": "string"
+          },
+          "out_dir": {
+            "description": "Output folder. Accepts ~/…, /sdcard/… or /storage/emulated/0/…; a plain name becomes ~/blender-forge/<name>.",
+            "type": "string"
+          },
+          "preview": {
+            "default": true,
+            "description": "Write preview.html (offline WebGL viewer).",
+            "type": "boolean"
+          },
+          "blender_python": {
+            "default": true,
+            "description": "Write scene.py (Blender 4.x/5.x scene with animated camera).",
+            "type": "boolean"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy the generated files to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_model"
+    },
+    {
+      "description": "Change the camera move of an existing Blender Forge model, or create a new model plus camera in one call. Rebuilds the geometry deterministically from scene.json, then rewrites scene.py and preview.html with the chosen move and updates scene.json. The GLB/OBJ/STL are left untouched because the mesh does not change. Pass model_path (a Blender Forge folder or its scene.json) or a prompt/kind.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path, e.g. ~/blender-forge/red-car-20261205-112924.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Model family when building a new model.",
+            "type": "string"
+          },
+          "style": {
+            "description": "Car style when building a new model.",
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "type": "number"
+          },
+          "camera": {
+            "default": "orbit",
+            "description": "Camera move to apply.",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "description": "Move length in seconds, 1–60.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "number"
+          },
+          "fps": {
+            "description": "Frame rate, 12–60.",
+            "maximum": 60,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "resolution": {
+            "description": "Square render resolution, 360–4096.",
+            "maximum": 4096,
+            "minimum": 360,
+            "type": "integer"
+          },
+          "out_dir": {
+            "description": "Write the new scene.py/preview.html here instead of the original folder.",
+            "type": "string"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy the changed files to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_camera"
+    },
+    {
+      "description": "Write only the Blender Python scene (scene.py) for a new or existing model. The script is self-contained: it builds the mesh, PBR materials, three-point lighting, ground, world and an animated 50 mm camera, sets EEVEE and PNG output, and runs in Blender 4.x/5.x (desktop or Android). Use when the user wants Blender code rather than mesh files.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Model family when building a new model.",
+            "type": "string"
+          },
+          "style": {
+            "description": "Car style when building a new model.",
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "type": "number"
+          },
+          "camera": {
+            "default": "orbit",
+            "description": "Camera move baked into the script.",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "description": "Move length in seconds, 1–60.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "number"
+          },
+          "fps": {
+            "description": "Frame rate, 12–60.",
+            "maximum": 60,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "resolution": {
+            "description": "Square render resolution, 360–4096.",
+            "maximum": 4096,
+            "minimum": 360,
+            "type": "integer"
+          },
+          "out_dir": {
+            "description": "Output folder.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_script"
+    },
+    {
+      "description": "Write only the self-contained offline WebGL preview (preview.html) for a new or existing Blender Forge model. The page embeds the mesh and all nine camera presets, works without internet or a CDN, and supports drag-orbit, pinch/wheel zoom, auto camera and reset. Use when the user wants to view a model rather than export it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Model family when building a new model.",
+            "type": "string"
+          },
+          "style": {
+            "description": "Car style when building a new model.",
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "type": "number"
+          },
+          "camera": {
+            "default": "orbit",
+            "description": "Preset selected when the page opens.",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "type": "string"
+          },
+          "out_dir": {
+            "description": "Output folder.",
+            "type": "string"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy preview.html to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_preview"
+    },
+    {
+      "description": "Blender for Android build/debug assistant. Returns exact shell commands, environment values and the project's silent traps for a chosen task: full build, repackage (Python/assets/datafiles), reconfigure (version/DNA/feature flags), dependencies, adb install/run, crash log, screenshot, payload reset, payload push, or source map. Use the bundled blender-android-build skill for the full context. This tool returns commands; it does not execute them.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "task": {
+            "default": "build_full",
+            "description": "What you are doing in the Blender for Android checkout.",
+            "enum": [
+              "build_full",
+              "repackage",
+              "reconfigure",
+              "deps",
+              "install",
+              "run",
+              "crash_log",
+              "screenshot",
+              "clear_payload",
+              "push_payload",
+              "source_map"
+            ],
+            "type": "string"
+          },
+          "config": {
+            "default": "full",
+            "description": "Build flavor.",
+            "enum": [
+              "full",
+              "lite"
+            ],
+            "type": "string"
+          },
+          "serial": {
+            "description": "Optional adb device serial, e.g. emulator-5554.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_android"
+    },
+    {
+      "description": "List everything Blender Forge can generate: 16 model families with example prompts, 5 car styles, 9 camera presets with descriptions, supported mesh formats and ready-to-copy tool workflows. Call when the user asks what the plugin can make or which camera moves exist.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "blender_catalog"
+    },
+    {
+      "description": "Run Blender Forge's built-in exporter self-test. Builds a red sports car in memory and verifies GLB magic/length, OBJ faces, MTL materials, STL size, Blender Python content and WebGL HTML content. Set write_files=true to also save the test outputs under ~/blender-forge/_selftest. Use when generation seems broken or before reporting an exporter bug.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "write_files": {
+            "default": false,
+            "description": "Also write the test model, scene.py and preview.html to ~/blender-forge/_selftest.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_selftest"
+    }
+  ],
+  "name": "Blender Forge · AI 3D Model & Camera Studio",
+  "permissions": [
+    "storage",
+    "antigemFiles"
+  ],
+  "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
+  "skills": "skills",
+  "tool_count": 7,
+  "version": "1.0.0",
+  "worker": "worker.js"
+}

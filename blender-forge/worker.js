@@ -1,0 +1,2306 @@
+/* ===== 00-util.js ===== */
+
+'use strict';
+
+const PLUGIN_ID = 'blender-forge';
+const PLUGIN_VERSION = '1.0.0';
+const FORGE_ROOT = '~/blender-forge';
+const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
+
+const NAMED_COLORS = {
+  black: '#15171C', charcoal: '#2B3038', gray: '#7A828E', grey: '#7A828E',
+  silver: '#C7CDD6', white: '#F2F4F8', ivory: '#F4EEDF', cream: '#F4EEDF',
+  red: '#D62828', crimson: '#B3122E', maroon: '#6E1423', rose: '#E0567A',
+  pink: '#E84A8A', magenta: '#C026D3', purple: '#7C3AED', violet: '#8B5CF6',
+  indigo: '#4F46E5', blue: '#2563EB', navy: '#172554', sky: '#38BDF8',
+  cyan: '#22B8CF', teal: '#14B8A6', turquoise: '#2DD4BF', mint: '#6EE7B7',
+  green: '#2E9E5B', emerald: '#10B981', lime: '#84CC16', olive: '#6B7A2F',
+  yellow: '#F4C430', gold: '#D4A017', amber: '#F59E0B', orange: '#F28C28',
+  peach: '#F7B267', coral: '#F26B5E', brown: '#8B5A2B', tan: '#C8A97E',
+  beige: '#D9C7A7', bronze: '#A97142', copper: '#B87333', wood: '#8B5A2B'
+};
+
+const DEFAULT_COLORS = {
+  car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
+  tree: '#2F9E44', robot: '#9AA7B8', mug: '#F2F4F8', sword: '#C9D1DB',
+  lamp: '#2A2E35', rocket: '#F2F4F8', plane: '#F2F4F8', human: '#2563EB',
+  cube: '#F28C28', sphere: '#2563EB', torus: '#7C3AED', abstract: '#F28C28'
+};
+
+const MODEL_KINDS = [
+  'auto', 'car', 'chair', 'table', 'house', 'tree', 'robot', 'mug', 'sword',
+  'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract'
+];
+
+const CAMERA_PRESETS = [
+  { id: 'orbit', label: 'Orbit 360', description: 'Camera circles the model once; the classic product turntable shot.' },
+  { id: 'turntable', label: 'Turntable', description: 'Camera stays put while the model rotates on a virtual turntable.' },
+  { id: 'dolly', label: 'Dolly', description: 'Camera pushes in from a wide shot to a close-up and back.' },
+  { id: 'crane', label: 'Crane', description: 'Camera rises from a low hero angle to an elevated view.' },
+  { id: 'flythrough', label: 'Fly-through', description: 'Camera glides past the model from front to back.' },
+  { id: 'tracking', label: 'Tracking', description: 'Camera slides sideways while keeping the model framed.' },
+  { id: 'static', label: 'Hero 3/4', description: 'A still three-quarter hero view with a 50 mm lens.' },
+  { id: 'top', label: 'Top-down', description: 'Overhead view, useful for cars, floor plans and props.' },
+  { id: 'isometric', label: 'Isometric', description: 'Orthographic 3/4 view for clean game-style presentation.' }
+];
+
+const CAMERA_ALIASES = {
+  '360': 'orbit', 'orbit360': 'orbit', 'orbit_360': 'orbit', 'circle': 'orbit',
+  'turn': 'turntable', 'rotate': 'turntable', 'rotation': 'turntable',
+  'push': 'dolly', 'push_in': 'dolly', 'dolly_in': 'dolly', 'zoom': 'dolly',
+  'rise': 'crane', 'crane_up': 'crane', 'jib': 'crane', 'boom': 'crane',
+  'fly': 'flythrough', 'fly_through': 'flythrough', 'fly-by': 'flythrough', 'flyby': 'flythrough',
+  'track': 'tracking', 'pan': 'tracking', 'side': 'tracking',
+  'hero': 'static', 'still': 'static', 'three_quarter': 'static', '3/4': 'static',
+  'top_down': 'top', 'topdown': 'top', 'overhead': 'top', 'bird': 'top',
+  'iso': 'isometric', 'ortho': 'isometric', 'orthographic': 'isometric'
+};
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function round(v, digits = 4) { const p = Math.pow(10, digits); return Math.round(v * p) / p; }
+function roundArray(arr, digits = 4) { return arr.map((v) => round(v, digits)); }
+function titleCase(s) {
+  return String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+}
+function slugify(s) {
+  return String(s || 'model').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'model';
+}
+function fmtBytes(n) {
+  if (!Number.isFinite(n)) return '?';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function hexToRgb(hex) {
+  let h = String(hex || '').trim();
+  if (NAMED_COLORS[h.toLowerCase()]) h = NAMED_COLORS[h.toLowerCase()];
+  h = h.replace(/^#/, '');
+  if (h.length === 3 && /^[0-9a-f]{3}$/i.test(h)) h = h.split('').map((c) => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return [0.84, 0.16, 0.16];
+  return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+}
+function rgbToHex(rgb) {
+  const c = (v) => clamp(Math.round(v * 255), 0, 255).toString(16).padStart(2, '0');
+  return '#' + c(rgb[0]) + c(rgb[1]) + c(rgb[2]);
+}
+function shade(hex, amount) {
+  const rgb = hexToRgb(hex);
+  const target = amount < 0 ? [0, 0, 0] : [1, 1, 1];
+  const t = Math.abs(amount);
+  return rgbToHex([lerp(rgb[0], target[0], t), lerp(rgb[1], target[1], t), lerp(rgb[2], target[2], t)]);
+}
+function withAlpha(hex, alpha) { const rgb = hexToRgb(hex); return [rgb[0], rgb[1], rgb[2], alpha]; }
+function detectHexColor(text) {
+  const m = String(text || '').match(/#([0-9a-f]{6}|[0-9a-f]{3})\b/i);
+  if (!m) return null;
+  return m[0].length === 4
+    ? '#' + m[1].split('').map((c) => c + c).join('').toUpperCase()
+    : m[0].toUpperCase();
+}
+function detectColor(text) {
+  const direct = detectHexColor(text);
+  if (direct) return direct;
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const names = Object.keys(NAMED_COLORS).sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    if (new RegExp('\\b' + name + '\\b').test(t)) return NAMED_COLORS[name];
+  }
+  return null;
+}
+function colorName(hex) {
+  const rgb = hexToRgb(hex);
+  let best = 'custom';
+  let bestD = Infinity;
+  for (const [name, value] of Object.entries(NAMED_COLORS)) {
+    if (name === 'grey') continue;
+    const c = hexToRgb(value);
+    const d = (rgb[0] - c[0]) ** 2 + (rgb[1] - c[1]) ** 2 + (rgb[2] - c[2]) ** 2;
+    if (d < bestD) { bestD = d; best = name; }
+  }
+  return bestD < 0.035 ? best : 'custom';
+}
+function normalizeCamera(value) {
+  const v = String(value || 'orbit').trim().toLowerCase();
+  if (CAMERA_PRESETS.some((p) => p.id === v)) return v;
+  if (CAMERA_ALIASES[v]) return CAMERA_ALIASES[v];
+  return 'orbit';
+}
+function cameraLabel(id) {
+  const p = CAMERA_PRESETS.find((x) => x.id === id);
+  return p ? p.label : 'Orbit 360';
+}
+function detectKind(text, explicit) {
+  const e = String(explicit || '').toLowerCase();
+  if (e && e !== 'auto' && MODEL_KINDS.includes(e)) return e;
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const rules = [
+    ['car', /\b(car|vehicle|automobile|sedan|suv|pickup|truck|jeep|taxi|coupe|hatchback|racecar|race car)\b/],
+    ['chair', /\b(chair|seat|stool)\b/],
+    ['table', /\b(table|desk|workbench)\b/],
+    ['house', /\b(house|home|cottage|cabin|building|villa)\b/],
+    ['tree', /\b(tree|pine|plant|forest)\b/],
+    ['robot', /\b(robot|mech|android|droid)\b/],
+    ['mug', /\b(mug|cup|coffee cup|teacup)\b/],
+    ['sword', /\b(sword|blade|katana|dagger)\b/],
+    ['lamp', /\b(lamp|light stand|floor lamp)\b/],
+    ['rocket', /\b(rocket|missile|spacecraft|spaceship)\b/],
+    ['plane', /\b(plane|aircraft|airplane|jet|fighter)\b/],
+    ['human', /\b(human|person|character|hero|figure)\b/],
+    ['torus', /\b(torus|donut|doughnut|ring)\b/],
+    ['sphere', /\b(sphere|ball|orb)\b/],
+    ['cube', /\b(cube|box|block)\b/]
+  ];
+  for (const [kind, re] of rules) if (re.test(t)) return kind;
+  return 'abstract';
+}
+function detectStyle(text, explicit, kind) {
+  const e = String(explicit || '').toLowerCase();
+  const allowed = kind === 'car' ? ['sports', 'sedan', 'suv', 'pickup', 'race'] : ['default'];
+  if (e && allowed.includes(e)) return e;
+  const t = String(text || '').toLowerCase();
+  if (kind !== 'car') return 'default';
+  if (/\b(suv|off[- ]?road|jeep|crossover)\b/.test(t)) return 'suv';
+  if (/\b(pickup|truck|ute)\b/.test(t)) return 'pickup';
+  if (/\b(sedan|saloon|family)\b/.test(t)) return 'sedan';
+  if (/\b(race|racing|track|rally|gt|formula)\b/.test(t)) return 'race';
+  return 'sports';
+}
+function cleanPrompt(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+function safeScale(v) { const n = Number(v); return Number.isFinite(n) ? clamp(n, 0.05, 100) : 1; }
+function timestamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+    p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function sceneStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    NAMED_COLORS, DEFAULT_COLORS, MODEL_KINDS, CAMERA_PRESETS, CAMERA_ALIASES,
+    clamp, lerp, round, roundArray, titleCase, slugify, fmtBytes, escapeHtml,
+    hexToRgb, rgbToHex, shade, withAlpha, detectColor, detectHexColor, colorName,
+    normalizeCamera, cameraLabel, detectKind, detectStyle, cleanPrompt, safeScale, timestamp, sceneStamp
+  };
+}
+
+/* ===== 10-geometry.js ===== */
+
+/* Geometry core. Y-up, right-handed, metres. Blender conversion happens on export. */
+
+function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vMul(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function vDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vCross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function vLen(a) { return Math.sqrt(vDot(a, a)); }
+function vNorm(a) { const l = vLen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+function vAvg(list) {
+  const out = [0, 0, 0];
+  for (const p of list) { out[0] += p[0]; out[1] += p[1]; out[2] += p[2]; }
+  const n = list.length || 1;
+  return [out[0] / n, out[1] / n, out[2] / n];
+}
+function rotatePoint(p, rot) {
+  let x = p[0], y = p[1], z = p[2];
+  const rx = (rot && rot[0]) || 0, ry = (rot && rot[1]) || 0, rz = (rot && rot[2]) || 0;
+  if (rx) { const c = Math.cos(rx), s = Math.sin(rx); const ny = y * c - z * s, nz = y * s + z * c; y = ny; z = nz; }
+  if (ry) { const c = Math.cos(ry), s = Math.sin(ry); const nx = x * c + z * s, nz = -x * s + z * c; x = nx; z = nz; }
+  if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const nx = x * c - y * s, ny = x * s + y * c; x = nx; y = ny; }
+  return [x, y, z];
+}
+
+class Mesh {
+  constructor(material) {
+    this.material = material;
+    this.pos = [];
+    this.nrm = [];
+    this.idx = [];
+  }
+  vert(p, n) {
+    const i = this.pos.length / 3;
+    this.pos.push(round(p[0], 5), round(p[1], 5), round(p[2], 5));
+    this.nrm.push(round(n[0], 5), round(n[1], 5), round(n[2], 5));
+    return i;
+  }
+  triN(a, b, c, na, nb, nc) {
+    const i0 = this.vert(a, na), i1 = this.vert(b, nb), i2 = this.vert(c, nc);
+    this.idx.push(i0, i1, i2);
+  }
+  quadN(a, b, c, d, na, nb, nc, nd) {
+    const i0 = this.vert(a, na), i1 = this.vert(b, nb), i2 = this.vert(c, nc), i3 = this.vert(d, nd);
+    this.idx.push(i0, i1, i2, i0, i2, i3);
+  }
+}
+
+function triFlat(m, a, b, c, normal) {
+  let n = normal;
+  if (!n) {
+    n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+  } else {
+    const fn = vNorm(vCross(vSub(b, a), vSub(c, a)));
+    if (vDot(fn, n) < 0) { const t = b; b = c; c = t; }
+  }
+  m.triN(a, b, c, n, n, n);
+}
+function quadFlat(m, a, b, c, d, normal) {
+  let n = normal;
+  if (!n) {
+    n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+  } else {
+    const fn = vNorm(vCross(vSub(b, a), vSub(c, a)));
+    if (vDot(fn, n) < 0) { const t = b; b = d; d = t; }
+  }
+  m.quadN(a, b, c, d, n, n, n, n);
+  // One quad stores 4 vertices, but normals are flat; triangles reuse them.
+}
+function faceOut(m, pts, inside) {
+  if (pts.length < 3) return;
+  const n = vNorm(vCross(vSub(pts[1], pts[0]), vSub(pts[2], pts[0])));
+  const c = vAvg(pts);
+  const outward = vDot(n, vSub(c, inside)) >= 0 ? n : vMul(n, -1);
+  if (pts.length === 3) {
+    triFlat(m, pts[0], pts[1], pts[2], outward);
+  } else {
+    // Fan triangulation keeps arbitrary polygons simple and closed.
+    for (let i = 1; i < pts.length - 1; i++) triFlat(m, pts[0], pts[i], pts[i + 1], outward);
+  }
+}
+
+class Scene {
+  constructor(spec) {
+    this.spec = spec;
+    this.materials = buildMaterials(spec);
+    this.meshes = new Map();
+  }
+  mesh(key) {
+    const k = this.materials[key] ? key : 'paint';
+    if (!this.meshes.has(k)) this.meshes.set(k, new Mesh(k));
+    return this.meshes.get(k);
+  }
+  box(key, center, size, rot) {
+    addBox(this.mesh(key), center, size, rot);
+  }
+  cylinder(key, center, radius, height, axis, segments, opts) {
+    addCylinder(this.mesh(key), center, radius, height, axis, segments, opts);
+  }
+  sphere(key, center, radius, segments, rings, opts) {
+    addSphere(this.mesh(key), center, radius, segments, rings, opts);
+  }
+  torus(key, center, majorR, minorR, majorSeg, minorSeg, axis) {
+    addTorus(this.mesh(key), center, majorR, minorR, majorSeg, minorSeg, axis);
+  }
+  loft(key, sections) {
+    addLoft(this.mesh(key), sections);
+  }
+  gable(key, center, width, depth, height, rot) {
+    addGable(this.mesh(key), center, width, depth, height, rot);
+  }
+  finish() {
+    const groups = [];
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    let triangles = 0, vertices = 0;
+    const s = this.spec.scale;
+    for (const mesh of this.meshes.values()) {
+      if (!mesh.idx.length) continue;
+      const mat = this.materials[mesh.material] || this.materials.paint;
+      const positions = new Array(mesh.pos.length);
+      for (let i = 0; i < mesh.pos.length; i += 3) {
+        const x = mesh.pos[i] * s, y = mesh.pos[i + 1] * s, z = mesh.pos[i + 2] * s;
+        positions[i] = round(x, 4); positions[i + 1] = round(y, 4); positions[i + 2] = round(z, 4);
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      groups.push({
+        name: mesh.material,
+        color: mat.color,
+        metallic: mat.metallic,
+        roughness: mat.roughness,
+        emissive: mat.emissive || 0,
+        alpha: mat.alpha == null ? 1 : mat.alpha,
+        positions,
+        normals: mesh.nrm.slice(),
+        indices: mesh.idx.slice()
+      });
+      triangles += mesh.idx.length / 3;
+      vertices += mesh.pos.length / 3;
+    }
+    if (!groups.length) {
+      addBox(this.mesh('paint'), [0, 0.5, 0], [1, 1, 1]);
+      return this.finish();
+    }
+    const size = [maxX - minX, maxY - minY, maxZ - minZ];
+    return {
+      name: this.spec.name,
+      kind: this.spec.kind,
+      style: this.spec.style,
+      color: this.spec.color,
+      accent: this.spec.accent,
+      prompt: this.spec.prompt,
+      scale: s,
+      groups,
+      bounds: {
+        min: [round(minX, 4), round(minY, 4), round(minZ, 4)],
+        max: [round(maxX, 4), round(maxY, 4), round(maxZ, 4)],
+        size: [round(size[0], 4), round(size[1], 4), round(size[2], 4)],
+        center: [round((minX + maxX) / 2, 4), round((minY + maxY) / 2, 4), round((minZ + maxZ) / 2, 4)]
+      },
+      triangles: Math.round(triangles),
+      vertices: Math.round(vertices)
+    };
+  }
+}
+
+function buildMaterials(spec) {
+  const base = spec.color;
+  const accent = spec.accent;
+  const pbr = (color, metallic, roughness, extra) => Object.assign({ color, metallic, roughness, emissive: 0, alpha: 1 }, extra || {});
+  return {
+    paint: pbr(base, 0.55, 0.32),
+    accent: pbr(accent, 0.45, 0.35),
+    dark: pbr('#22262D', 0.3, 0.62),
+    rubber: pbr('#111214', 0.0, 0.95),
+    rim: pbr('#C9D1DB', 0.95, 0.2),
+    chrome: pbr('#E2E8F0', 1.0, 0.1),
+    glass: pbr('#142433', 0.1, 0.08, { alpha: 0.7 }),
+    light: pbr('#FFF1C1', 0.0, 0.2, { emissive: 1.6 }),
+    tail: pbr('#FF2D2D', 0.0, 0.2, { emissive: 1.2 }),
+    wood: pbr('#7A4B24', 0.0, 0.8),
+    woodDark: pbr('#4A2C14', 0.0, 0.85),
+    leaf: pbr('#2F9E44', 0.0, 0.78),
+    leafDark: pbr('#1F7A33', 0.0, 0.82),
+    skin: pbr('#E8B48A', 0.0, 0.7),
+    fabric: pbr('#3B4A5A', 0.0, 0.9),
+    ceramic: pbr('#F2F4F8', 0.0, 0.32),
+    metal: pbr('#B8C2CF', 0.9, 0.25),
+    gold: pbr('#D4A017', 0.9, 0.2),
+    roof: pbr(shade(base, -0.38), 0.2, 0.62),
+    wall: pbr(base, 0.0, 0.82),
+    coffee: pbr('#3B1F0F', 0.0, 0.3),
+    screen: pbr('#0B1220', 0.2, 0.15, { emissive: 0.15 })
+  };
+}
+
+function addBox(m, center, size, rot) {
+  const cx = center[0], cy = center[1], cz = center[2];
+  const hx = size[0] / 2, hy = size[1] / 2, hz = size[2] / 2;
+  const local = [
+    [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
+    [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]
+  ];
+  const pts = local.map((p) => {
+    const r = rot ? rotatePoint(p, rot) : p;
+    return [r[0] + cx, r[1] + cy, r[2] + cz];
+  });
+  const faces = [
+    [4, 5, 6, 7], [1, 0, 3, 2], [0, 4, 7, 3],
+    [5, 1, 2, 6], [3, 7, 6, 2], [0, 1, 5, 4]
+  ];
+  for (const f of faces) faceOut(m, [pts[f[0]], pts[f[1]], pts[f[2]], pts[f[3]]], center);
+}
+
+function addCylinder(m, center, radius, height, axis, segments, opts) {
+  const o = opts || {};
+  const seg = Math.max(6, Math.round(segments || 16));
+  const rTop = o.radiusTop == null ? radius : o.radiusTop;
+  const rBot = o.radiusBottom == null ? radius : o.radiusBottom;
+  const h = height;
+  const half = h / 2;
+  const rot = axis === 'z' ? [Math.PI / 2, 0, 0] : axis === 'x' ? [0, 0, -Math.PI / 2] : [0, 0, 0];
+  const P = (x, y, z) => vAdd(rotatePoint([x, y, z], rot), center);
+  const N = (x, y, z) => rotatePoint([x, y, z], rot);
+  const bottom = [], top = [];
+  for (let i = 0; i < seg; i++) {
+    const a = (i / seg) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    bottom.push({ p: P(rBot * ca, -half, rBot * sa), n: N(ca, 0, sa) });
+    top.push({ p: P(rTop * ca, half, rTop * sa), n: N(ca, 0, sa) });
+  }
+  for (let i = 0; i < seg; i++) {
+    const j = (i + 1) % seg;
+    m.quadN(bottom[i].p, bottom[j].p, top[j].p, top[i].p,
+      bottom[i].n, bottom[j].n, top[j].n, top[i].n);
+  }
+  if (o.caps !== false) {
+    const nb = N(0, -1, 0), nt = N(0, 1, 0);
+    const cb = P(0, -half, 0), ct = P(0, half, 0);
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      triFlat(m, cb, bottom[j].p, bottom[i].p, nb);
+      if (rTop > 0.0001) triFlat(m, ct, top[i].p, top[j].p, nt);
+    }
+  }
+}
+
+function addSphere(m, center, radius, segments, rings, opts) {
+  const o = opts || {};
+  const seg = Math.max(8, Math.round(segments || 16));
+  const ring = Math.max(5, Math.round(rings || 10));
+  const ry = o.radiusY == null ? radius : o.radiusY;
+  const grid = [];
+  for (let r = 0; r <= ring; r++) {
+    const phi = (r / ring) * Math.PI;
+    const row = [];
+    for (let s = 0; s <= seg; s++) {
+      const theta = (s / seg) * Math.PI * 2;
+      const x = Math.sin(phi) * Math.cos(theta);
+      const y = Math.cos(phi);
+      const z = Math.sin(phi) * Math.sin(theta);
+      row.push({
+        p: [center[0] + x * radius, center[1] + y * ry, center[2] + z * radius],
+        n: vNorm([x, y * (radius / (ry || 1)), z])
+      });
+    }
+    grid.push(row);
+  }
+  for (let r = 0; r < ring; r++) {
+    for (let s = 0; s < seg; s++) {
+      const a = grid[r][s], b = grid[r][s + 1], c = grid[r + 1][s + 1], d = grid[r + 1][s];
+      m.quadN(a.p, b.p, c.p, d.p, a.n, b.n, c.n, d.n);
+    }
+  }
+}
+
+function addTorus(m, center, majorR, minorR, majorSeg, minorSeg, axis) {
+  const M = Math.max(8, Math.round(majorSeg || 24));
+  const mseg = Math.max(6, Math.round(minorSeg || 10));
+  const rot = axis === 'x' ? [0, 0, -Math.PI / 2] : axis === 'z' ? [Math.PI / 2, 0, 0] : [0, 0, 0];
+  const P = (x, y, z) => vAdd(rotatePoint([x, y, z], rot), center);
+  const N = (x, y, z) => rotatePoint(vNorm([x, y, z]), rot);
+  const grid = [];
+  for (let i = 0; i <= M; i++) {
+    const u = (i / M) * Math.PI * 2;
+    const row = [];
+    for (let j = 0; j <= mseg; j++) {
+      const v = (j / mseg) * Math.PI * 2;
+      const cv = Math.cos(v), sv = Math.sin(v);
+      const x = (majorR + minorR * cv) * Math.cos(u);
+      const y = minorR * sv;
+      const z = (majorR + minorR * cv) * Math.sin(u);
+      row.push({ p: P(x, y, z), n: N(cv * Math.cos(u), sv, cv * Math.sin(u)) });
+    }
+    grid.push(row);
+  }
+  for (let i = 0; i < M; i++) {
+    for (let j = 0; j < mseg; j++) {
+      const a = grid[i][j], b = grid[i + 1][j], c = grid[i + 1][j + 1], d = grid[i][j + 1];
+      m.quadN(a.p, b.p, c.p, d.p, a.n, b.n, c.n, d.n);
+    }
+  }
+}
+
+function addLoft(m, sections) {
+  if (!sections || sections.length < 2) return;
+  const n = sections[0].pts.length;
+  for (let s = 0; s < sections.length - 1; s++) {
+    const a = sections[s], b = sections[s + 1];
+    const inside = [
+      (a.x + b.x) / 2,
+      (vAvg(a.pts.map((p) => [0, p[1], 0]))[1] + vAvg(b.pts.map((p) => [0, p[1], 0]))[1]) / 2,
+      (vAvg(a.pts.map((p) => [0, 0, p[0]]))[2] + vAvg(b.pts.map((p) => [0, 0, p[0]]))[2]) / 2
+    ];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const p0 = [a.x, a.pts[i][1], a.pts[i][0]];
+      const p1 = [a.x, a.pts[j][1], a.pts[j][0]];
+      const p2 = [b.x, b.pts[j][1], b.pts[j][0]];
+      const p3 = [b.x, b.pts[i][1], b.pts[i][0]];
+      faceOut(m, [p0, p1, p2, p3], inside);
+    }
+  }
+  for (const end of [sections[0], sections[sections.length - 1]]) {
+    const pts = end.pts.map((p) => [end.x, p[1], p[0]]);
+    const center = vAvg(pts);
+    const inside = vAdd(center, [end === sections[0] ? 0.15 : -0.15, 0, 0]);
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      faceOut(m, [center, pts[i], pts[j]], inside);
+    }
+  }
+}
+
+function addGable(m, center, width, depth, height, rot) {
+  const w = width / 2, d = depth / 2, h = height;
+  const local = [
+    [-w, 0, -d], [w, 0, -d], [w, 0, d], [-w, 0, d],
+    [-w, h, 0], [w, h, 0]
+  ];
+  const pts = local.map((p) => {
+    const r = rot ? rotatePoint(p, rot) : p;
+    return [r[0] + center[0], r[1] + center[1], r[2] + center[2]];
+  });
+  const inside = vAdd(center, [0, h * 0.3, 0]);
+  faceOut(m, [pts[3], pts[2], pts[5], pts[4]], inside); // +z slope
+  faceOut(m, [pts[0], pts[1], pts[5], pts[4]], inside); // -z slope
+  faceOut(m, [pts[0], pts[4], pts[3]], inside); // -x gable
+  faceOut(m, [pts[1], pts[2], pts[5]], inside); // +x gable
+  faceOut(m, [pts[0], pts[1], pts[2], pts[3]], inside); // bottom
+}
+
+function addDisk(m, center, radius, normal, segments) {
+  const n = vNorm(normal || [0, 1, 0]);
+  const seg = Math.max(8, Math.round(segments || 24));
+  const basis = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const u = vNorm(vCross(basis, n));
+  const v = vNorm(vCross(n, u));
+  const pts = [];
+  for (let i = 0; i < seg; i++) {
+    const a = (i / seg) * Math.PI * 2;
+    pts.push(vAdd(center, vAdd(vMul(u, Math.cos(a) * radius), vMul(v, Math.sin(a) * radius))));
+  }
+  for (let i = 0; i < seg; i++) {
+    triFlat(m, center, pts[i], pts[(i + 1) % seg], n);
+  }
+}
+
+function normalizeSpec(args) {
+  const prompt = cleanPrompt(args.prompt || args.description || '');
+  const kind = detectKind(prompt, args.kind);
+  const style = detectStyle(prompt, args.style, kind);
+  const detected = detectColor(prompt);
+  const color = (args.color && (NAMED_COLORS[String(args.color).toLowerCase()] || detectHexColor(args.color))) || detected || DEFAULT_COLORS[kind] || '#D62828';
+  const accent = (args.accent_color && (NAMED_COLORS[String(args.accent_color).toLowerCase()] || detectHexColor(args.accent_color))) || shade(color, 0.32);
+  const scale = safeScale(args.scale);
+  let name = String(args.name || '').trim();
+  if (!name) {
+    const c = colorName(color);
+    const styleWord = kind === 'car' && style !== 'sports' ? titleCase(style) + ' ' : '';
+    name = titleCase((c !== 'custom' ? c + ' ' : '') + styleWord + kind);
+  }
+  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name };
+}
+
+/* ===== 20-models.js ===== */
+
+/* Procedural low-poly model library. */
+
+function carBodySections(style) {
+  const suv = style === 'suv';
+  const sedan = style === 'sedan';
+  const top = suv ? 1.12 : sedan ? 0.98 : 0.88;
+  const bottom = suv ? 0.46 : 0.32;
+  const hw = suv ? 1.02 : 0.98;
+  const xs = [-2.05, -1.65, -0.8, 0.5, 1.45, 2.05];
+  const widths = [0.78, 0.94, hw, hw, 0.92, 0.78];
+  const tops = [top - 0.06, top + 0.10, top + 0.14, top + 0.12, top + 0.02, top - 0.16];
+  const bottoms = [bottom + 0.04, bottom, bottom, bottom, bottom, bottom + 0.04];
+  return xs.map((x, i) => {
+    const w = widths[i], t = tops[i], b = bottoms[i];
+    return {
+      x,
+      pts: [
+        [-w * 0.72, b], [-w, b + 0.10], [-w, t - 0.10], [-w * 0.80, t],
+        [w * 0.80, t], [w, t - 0.10], [w, b + 0.10], [w * 0.72, b]
+      ]
+    };
+  });
+}
+
+function carCabinSections(style) {
+  const suv = style === 'suv';
+  const sedan = style === 'sedan';
+  const top = suv ? 1.64 : sedan ? 1.46 : 1.38;
+  const bottom = suv ? 1.08 : sedan ? 0.96 : 0.88;
+  const hw = suv ? 0.78 : 0.72;
+  const xs = [-0.95, -0.55, 0.30, 0.85];
+  const tops = [bottom + 0.12, top, top, bottom + 0.18];
+  const widths = [0.62, hw, hw, 0.58];
+  return xs.map((x, i) => ({
+    x,
+    pts: [
+      [-widths[i] * 0.8, bottom], [-widths[i], bottom + 0.06], [-widths[i], tops[i] - 0.06], [-widths[i] * 0.85, tops[i]],
+      [widths[i] * 0.85, tops[i]], [widths[i], tops[i] - 0.06], [widths[i], bottom + 0.06], [widths[i] * 0.8, bottom]
+    ]
+  }));
+}
+
+function buildCar(scene, spec) {
+  const style = spec.style;
+  const suv = style === 'suv';
+  const pickup = style === 'pickup';
+  const race = style === 'race';
+  const hw = suv ? 1.02 : 0.98;
+  const bodyTop = suv ? 1.12 : style === 'sedan' ? 0.98 : 0.88;
+  const wheelR = suv ? 0.50 : pickup ? 0.48 : style === 'sedan' ? 0.44 : 0.42;
+  const wheelX = 1.35;
+  const wheelZ = hw - 0.06;
+
+  scene.loft('paint', carBodySections(style));
+  scene.loft('glass', carCabinSections(style));
+
+  // Roof panel and pillars sit over the glass greenhouse.
+  const cabinTop = suv ? 1.64 : style === 'sedan' ? 1.46 : 1.38;
+  scene.box('paint', [(-0.95 + 0.85) / 2, cabinTop - 0.015, 0], [1.55, 0.05, suv ? 1.28 : 1.16]);
+  for (const side of [-1, 1]) {
+    scene.box('paint', [0.78, cabinTop - 0.17, side * 0.58], [0.07, 0.34, 0.07]);
+    scene.box('paint', [0.05, cabinTop - 0.15, side * 0.66], [0.07, 0.32, 0.06]);
+    scene.box('paint', [-0.86, cabinTop - 0.16, side * 0.58], [0.07, 0.32, 0.07]);
+  }
+
+  // Four wheels, rims, spokes and brake discs.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const wx = sx * wheelX, wz = sz * wheelZ;
+      scene.cylinder('rubber', [wx, wheelR, wz], wheelR, 0.30, 'z', 20);
+      scene.cylinder('dark', [wx, wheelR, wz], wheelR * 0.48, 0.31, 'z', 16);
+      scene.cylinder('rim', [wx, wheelR, wz], wheelR * 0.54, 0.32, 'z', 18);
+      scene.cylinder('chrome', [wx, wheelR, wz], wheelR * 0.10, 0.34, 'z', 12);
+      const faceZ = wz + sz * 0.17;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        scene.box('rim', [wx + Math.cos(a) * wheelR * 0.28, wheelR + Math.sin(a) * wheelR * 0.28, faceZ],
+          [wheelR * 0.42, 0.055, 0.035], [0, 0, a]);
+      }
+      scene.cylinder('dark', [wx, wheelR, wz], wheelR * 0.20, 0.335, 'z', 12);
+    }
+  }
+
+  // Front and rear face details.
+  const lightY = suv ? 0.92 : 0.76;
+  scene.box('dark', [2.06, 0.58, 0], [0.05, 0.19, 1.05]);
+  for (let i = 0; i < 3; i++) scene.box('chrome', [2.085, 0.52 + i * 0.055, 0], [0.025, 0.015, 0.92]);
+  for (const side of [-1, 1]) {
+    scene.box('light', [2.055, lightY, side * 0.60], [0.065, 0.12, 0.34]);
+    scene.box('tail', [-2.055, lightY + 0.04, side * 0.60], [0.065, 0.12, 0.38]);
+    scene.box('accent', [0.22, 0.81, side * 0.985], [0.22, 0.035, 0.025]);
+  }
+  scene.box('dark', [2.02, 0.33, 0], [0.20, 0.07, 1.62]);
+  scene.box('dark', [-2.02, 0.34, 0], [0.20, 0.08, 1.52]);
+  scene.box('dark', [0, 0.34, -0.96], [1.85, 0.08, 0.06]);
+  scene.box('dark', [0, 0.34, 0.96], [1.85, 0.08, 0.06]);
+  scene.box('ceramic', [-2.06, 0.56, 0], [0.025, 0.15, 0.42]);
+
+  // Mirrors, hood vents and exhausts.
+  for (const side of [-1, 1]) {
+    const z = side * (hw + 0.02);
+    scene.box('paint', [0.62, 0.98, z], [0.08, 0.05, 0.09]);
+    scene.box('paint', [0.60, 1.02, z + side * 0.05], [0.18, 0.09, 0.07]);
+    scene.box('glass', [0.60, 1.02, z + side * 0.085], [0.13, 0.055, 0.012]);
+    scene.box('dark', [1.12, bodyTop + 0.02, side * 0.34], [0.46, 0.025, 0.11]);
+  }
+  scene.cylinder('chrome', [-2.06, 0.42, -0.44], 0.06, 0.16, 'x', 10);
+  scene.cylinder('chrome', [-2.06, 0.42, 0.44], 0.06, 0.16, 'x', 10);
+
+  if (style === 'suv') {
+    for (const side of [-1, 1]) {
+      scene.box('dark', [0, cabinTop + 0.03, side * 0.50], [1.30, 0.05, 0.06]);
+    }
+    scene.box('dark', [-0.62, cabinTop + 0.06, 0], [0.05, 0.05, 1.10]);
+    scene.box('dark', [0.62, cabinTop + 0.06, 0], [0.05, 0.05, 1.10]);
+  } else if (style === 'pickup') {
+    scene.box('dark', [-1.32, bodyTop + 0.05, 0], [1.25, 0.03, 1.45]);
+    for (const side of [-1, 1]) scene.box('paint', [-1.32, bodyTop + 0.14, side * 0.70], [1.28, 0.20, 0.07]);
+  } else {
+    scene.box('dark', [-1.92, bodyTop + 0.06, -0.55], [0.08, 0.22, 0.08]);
+    scene.box('dark', [-1.92, bodyTop + 0.06, 0.55], [0.08, 0.22, 0.08]);
+    scene.box('paint', [-1.96, bodyTop + 0.24, 0], [race ? 0.48 : 0.38, 0.05, race ? 1.68 : 1.55]);
+  }
+  if (race) {
+    scene.box('accent', [0, cabinTop + 0.012, 0], [1.52, 0.02, 0.18]);
+    for (const side of [-1, 1]) scene.box('accent', [0.2, 0.64, side * 0.99], [1.6, 0.06, 0.012]);
+  }
+}
+
+function buildChair(s) {
+  s.box('fabric', [0, 0.48, 0], [0.58, 0.09, 0.58]);
+  s.box('fabric', [0, 0.88, -0.25], [0.58, 0.72, 0.09], [-0.08, 0, 0]);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    s.box('wood', [x * 0.23, 0.23, z * 0.23], [0.06, 0.46, 0.06]);
+  }
+  s.box('wood', [0, 0.30, 0.26], [0.46, 0.05, 0.05]);
+  s.box('wood', [0, 0.30, -0.26], [0.46, 0.05, 0.05]);
+  s.box('wood', [0.26, 0.30, 0], [0.05, 0.05, 0.46]);
+  s.box('wood', [-0.26, 0.30, 0], [0.05, 0.05, 0.46]);
+}
+
+function buildTable(s) {
+  s.box('wood', [0, 0.76, 0], [1.45, 0.08, 0.82]);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    s.box('woodDark', [x * 0.62, 0.37, z * 0.33], [0.08, 0.75, 0.08]);
+  }
+  s.box('woodDark', [0, 0.68, 0], [1.15, 0.05, 0.05]);
+}
+
+function buildHouse(s) {
+  s.box('wall', [0, 0.9, 0], [2.5, 1.8, 2.1]);
+  s.gable('roof', [0, 1.8, 0], 2.9, 2.5, 0.85);
+  s.box('woodDark', [0, 0.55, 1.06], [0.38, 1.10, 0.05]);
+  s.box('chrome', [0.12, 0.55, 1.09], [0.04, 0.04, 0.03]);
+  for (const x of [-0.72, 0.72]) {
+    s.box('glass', [x, 1.12, 1.06], [0.42, 0.42, 0.04]);
+    s.box('ceramic', [x, 1.12, 1.08], [0.05, 0.46, 0.02]);
+  }
+  s.box('dark', [0.78, 2.28, 0.55], [0.28, 0.75, 0.28]);
+  s.box('ceramic', [0.78, 2.67, 0.55], [0.34, 0.06, 0.34]);
+}
+
+function buildTree(s, spec) {
+  const pine = /\b(pine|fir|christmas|conifer)\b/i.test(spec.prompt);
+  s.cylinder('wood', [0, 0.85, 0], 0.13, 1.7, 'y', 10);
+  if (pine) {
+    s.cylinder('leafDark', [0, 1.72, 0], 0.95, 1.35, 'y', 12, { radiusTop: 0 });
+    s.cylinder('leaf', [0, 2.35, 0], 0.75, 1.20, 'y', 12, { radiusTop: 0 });
+    s.cylinder('leaf', [0, 2.95, 0], 0.52, 0.95, 'y', 12, { radiusTop: 0 });
+  } else {
+    s.sphere('leaf', [0, 2.05, 0], 0.95, 14, 9);
+    s.sphere('leafDark', [0.45, 1.80, 0.22], 0.60, 12, 8);
+    s.sphere('leaf', [-0.42, 1.88, -0.20], 0.66, 12, 8);
+  }
+}
+
+function buildRobot(s) {
+  s.box('metal', [0, 1.05, 0], [0.72, 0.82, 0.42]);
+  s.box('paint', [0, 1.66, 0], [0.48, 0.42, 0.42]);
+  s.box('screen', [0, 1.68, 0.215], [0.34, 0.18, 0.02]);
+  for (const side of [-1, 1]) {
+    s.box('light', [side * 0.11, 1.70, 0.232], [0.08, 0.06, 0.015]);
+    s.cylinder('dark', [side * 0.47, 1.10, 0], 0.10, 0.62, 'y', 10);
+    s.sphere('metal', [side * 0.47, 0.75, 0], 0.13, 10, 7);
+    s.box('dark', [side * 0.20, 0.36, 0], [0.22, 0.66, 0.24]);
+    s.box('metal', [side * 0.20, 0.06, 0.08], [0.28, 0.12, 0.42]);
+  }
+  s.cylinder('chrome', [0, 1.97, 0], 0.025, 0.30, 'y', 8);
+  s.sphere('light', [0, 2.14, 0], 0.07, 10, 7);
+  s.box('accent', [0, 1.22, 0.225], [0.20, 0.12, 0.02]);
+}
+
+function buildMug(s) {
+  s.cylinder('ceramic', [0, 0.45, 0], 0.32, 0.90, 'y', 20);
+  s.cylinder('coffee', [0, 0.905, 0], 0.285, 0.015, 'y', 20);
+  s.torus('accent', [0.40, 0.45, 0], 0.15, 0.045, 18, 8, 'z');
+}
+
+function buildSword(s) {
+  s.box('metal', [0, 1.15, 0], [0.10, 1.35, 0.025]);
+  s.cylinder('metal', [0, 1.88, 0], 0.06, 0.28, 'y', 8, { radiusTop: 0 });
+  s.box('gold', [0, 0.46, 0], [0.52, 0.07, 0.09]);
+  s.cylinder('woodDark', [0, 0.26, 0], 0.055, 0.36, 'y', 10);
+  s.sphere('gold', [0, 0.04, 0], 0.085, 10, 7);
+  s.box('accent', [0, 1.15, 0.018], [0.035, 1.22, 0.008]);
+}
+
+function buildLamp(s) {
+  s.cylinder('dark', [0, 0.05, 0], 0.30, 0.10, 'y', 16);
+  s.cylinder('chrome', [0, 0.78, 0], 0.035, 1.45, 'y', 10);
+  s.cylinder('paint', [0, 1.55, 0], 0.44, 0.42, 'y', 18, { radiusTop: 0.20 });
+  s.sphere('light', [0, 1.31, 0], 0.13, 12, 8);
+  s.cylinder('accent', [0, 1.765, 0], 0.20, 0.02, 'y', 16);
+}
+
+function buildRocket(s) {
+  s.cylinder('paint', [0, 1.45, 0], 0.36, 2.25, 'y', 18);
+  s.cylinder('accent', [0, 2.92, 0], 0.36, 0.70, 'y', 18, { radiusTop: 0 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    s.box('accent', [Math.cos(a) * 0.52, 0.55, Math.sin(a) * 0.52], [0.52, 0.70, 0.06], [0, -a, 0]);
+  }
+  s.cylinder('glass', [0.30, 1.75, 0], 0.16, 0.04, 'x', 12);
+  s.cylinder('chrome', [0, 0.31, 0], 0.25, 0.16, 'y', 12, { radiusTop: 0.33 });
+  s.box('light', [0, 1.45, 0.362], [0.14, 0.20, 0.03]);
+}
+
+function buildPlane(s) {
+  s.cylinder('paint', [0, 0.82, 0], 0.27, 2.7, 'x', 16);
+  s.cylinder('paint', [1.55, 0.82, 0], 0.27, 0.55, 'x', 16, { radiusTop: 0 });
+  s.box('accent', [0, 0.82, 0], [0.52, 0.06, 3.30]);
+  s.box('accent', [-1.12, 0.82, 0], [0.38, 0.05, 1.25]);
+  s.box('accent', [-1.18, 1.16, 0], [0.40, 0.64, 0.06]);
+  s.box('glass', [0.28, 1.05, 0], [0.62, 0.28, 0.28]);
+  s.cylinder('dark', [0.15, 0.78, 1.28], 0.16, 0.10, 'y', 12);
+  s.cylinder('dark', [0.15, 0.78, -1.28], 0.16, 0.10, 'y', 12);
+}
+
+function buildHuman(s) {
+  s.sphere('skin', [0, 1.70, 0], 0.17, 14, 9);
+  s.cylinder('skin', [0, 1.51, 0], 0.06, 0.18, 'y', 10);
+  s.box('paint', [0, 1.18, 0], [0.42, 0.58, 0.24]);
+  for (const side of [-1, 1]) {
+    s.cylinder('paint', [side * 0.30, 1.22, 0], 0.07, 0.58, 'y', 10);
+    s.sphere('skin', [side * 0.30, 0.91, 0], 0.075, 10, 7);
+    s.cylinder('dark', [side * 0.12, 0.46, 0], 0.085, 0.72, 'y', 10);
+    s.box('dark', [side * 0.12, 0.06, 0.05], [0.18, 0.12, 0.30]);
+  }
+  s.box('accent', [0, 1.20, 0.13], [0.22, 0.26, 0.02]);
+}
+
+function buildPrimitive(s, spec) {
+  if (spec.kind === 'sphere') s.sphere('paint', [0, 1.0, 0], 1.0, 24, 16);
+  else if (spec.kind === 'torus') s.torus('paint', [0, 1.0, 0], 0.8, 0.28, 28, 14, 'y');
+  else s.box('paint', [0, 1.0, 0], [1.6, 1.6, 1.6]);
+}
+
+function buildAbstract(s) {
+  s.box('paint', [0, 0.45, 0], [1.2, 0.9, 1.2]);
+  s.sphere('accent', [0, 1.35, 0], 0.55, 16, 10);
+  s.torus('chrome', [0, 1.35, 0], 0.80, 0.09, 24, 10, 'x');
+  s.cylinder('dark', [0, 0.04, 0], 0.95, 0.08, 'y', 24);
+}
+
+function buildModel(args) {
+  const spec = normalizeSpec(args || {});
+  const scene = new Scene(spec);
+  switch (spec.kind) {
+    case 'car': buildCar(scene, spec); break;
+    case 'chair': buildChair(scene); break;
+    case 'table': buildTable(scene); break;
+    case 'house': buildHouse(scene); break;
+    case 'tree': buildTree(scene, spec); break;
+    case 'robot': buildRobot(scene); break;
+    case 'mug': buildMug(scene); break;
+    case 'sword': buildSword(scene); break;
+    case 'lamp': buildLamp(scene); break;
+    case 'rocket': buildRocket(scene); break;
+    case 'plane': buildPlane(scene); break;
+    case 'human': buildHuman(scene); break;
+    case 'sphere': case 'torus': case 'cube': buildPrimitive(scene, spec); break;
+    default: buildAbstract(scene); break;
+  }
+  const model = scene.finish();
+  model.spec = spec;
+  return model;
+}
+
+/* ===== 30-export.js ===== */
+
+/* GLB / OBJ / STL exporters. */
+
+function pad4(n) { return (n + 3) & ~3; }
+function bytesOf(typedArray) { return new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength); }
+function concatBytes(parts) {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+function uint32LE(n) {
+  return new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]);
+}
+function float32LE(values) { return new Float32Array(values); }
+
+function exportGLB(model) {
+  const json = {
+    asset: { version: '2.0', generator: 'Blender Forge ' + PLUGIN_VERSION },
+    scene: 0,
+    scenes: [{ name: model.name, nodes: [0] }],
+    nodes: [{ name: model.name, mesh: 0 }],
+    meshes: [{ name: model.name, primitives: [] }],
+    materials: [],
+    buffers: [{ byteLength: 0 }],
+    bufferViews: [],
+    accessors: []
+  };
+  const chunks = [];
+  let byteOffset = 0;
+  const addView = (typedArray, target) => {
+    const bytes = bytesOf(typedArray);
+    const pad = pad4(byteOffset) - byteOffset;
+    if (pad) { chunks.push(new Uint8Array(pad)); byteOffset += pad; }
+    const view = { buffer: 0, byteOffset, byteLength: bytes.byteLength };
+    if (target) view.target = target;
+    json.bufferViews.push(view);
+    chunks.push(bytes);
+    byteOffset += bytes.byteLength;
+    return json.bufferViews.length - 1;
+  };
+  const addAccessor = (viewIndex, componentType, count, type, min, max) => {
+    const a = { bufferView: viewIndex, componentType, count, type };
+    if (min) a.min = min;
+    if (max) a.max = max;
+    json.accessors.push(a);
+    return json.accessors.length - 1;
+  };
+
+  for (const group of model.groups) {
+    if (!group.indices.length) continue;
+    const mat = {
+      name: 'BF_' + group.name,
+      doubleSided: false,
+      pbrMetallicRoughness: {
+        baseColorFactor: withAlpha(group.color, group.alpha == null ? 1 : group.alpha),
+        metallicFactor: clamp(group.metallic || 0, 0, 1),
+        roughnessFactor: clamp(group.roughness == null ? 0.5 : group.roughness, 0, 1)
+      }
+    };
+    if (group.alpha != null && group.alpha < 1) mat.alphaMode = 'BLEND';
+    if (group.emissive) {
+      const rgb = hexToRgb(group.color);
+      mat.emissiveFactor = [Math.min(1, rgb[0] * group.emissive), Math.min(1, rgb[1] * group.emissive), Math.min(1, rgb[2] * group.emissive)];
+      mat.extensions = { KHR_materials_emissive_strength: { emissiveStrength: group.emissive } };
+    }
+    json.materials.push(mat);
+    const matIndex = json.materials.length - 1;
+
+    const pos = new Float32Array(group.positions);
+    const nrm = new Float32Array(group.normals);
+    const idx = new Uint32Array(group.indices);
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        if (pos[i + k] < min[k]) min[k] = pos[i + k];
+        if (pos[i + k] > max[k]) max[k] = pos[i + k];
+      }
+    }
+    const posView = addView(pos, 34962);
+    const nrmView = addView(nrm, 34962);
+    const idxView = addView(idx, 34963);
+    const posAcc = addAccessor(posView, 5126, pos.length / 3, 'VEC3', min, max);
+    const nrmAcc = addAccessor(nrmView, 5126, nrm.length / 3, 'VEC3');
+    const idxAcc = addAccessor(idxView, 5125, idx.length, 'SCALAR');
+    json.meshes[0].primitives.push({ attributes: { POSITION: posAcc, NORMAL: nrmAcc }, indices: idxAcc, material: matIndex, mode: 4 });
+  }
+
+  if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');
+  json.buffers[0].byteLength = byteOffset;
+
+  const jsonText = JSON.stringify(json);
+  const encoder = new TextEncoder();
+  let jsonBytes = encoder.encode(jsonText);
+  const jsonPad = pad4(jsonBytes.length) - jsonBytes.length;
+  if (jsonPad) jsonBytes = concatBytes([jsonBytes, new Uint8Array(jsonPad).fill(0x20)]);
+  let binBytes = concatBytes(chunks);
+  const binPad = pad4(binBytes.length) - binBytes.length;
+  if (binPad) binBytes = concatBytes([binBytes, new Uint8Array(binPad)]);
+
+  const total = 12 + 8 + jsonBytes.length + 8 + binBytes.length;
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546C67, true);
+  dv.setUint32(4, 2, true);
+  dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonBytes.length, true);
+  dv.setUint32(16, 0x4E4F534A, true);
+  out.set(jsonBytes, 20);
+  const binHeader = 20 + jsonBytes.length;
+  dv.setUint32(binHeader, binBytes.length, true);
+  dv.setUint32(binHeader + 4, 0x004E4942, true);
+  out.set(binBytes, binHeader + 8);
+  return out;
+}
+
+function exportOBJ(model) {
+  const lines = ['# Blender Forge ' + PLUGIN_VERSION + ' - ' + model.name, '# ' + model.triangles + ' triangles', 'mtllib model.mtl'];
+  const mtl = ['# Blender Forge materials', ''];
+  let offset = 1;
+  for (const group of model.groups) {
+    if (!group.indices.length) continue;
+    const name = group.name.replace(/[^A-Za-z0-9_]/g, '_');
+    lines.push('o ' + name);
+    lines.push('usemtl ' + name);
+    for (let i = 0; i < group.positions.length; i += 3) {
+      lines.push('v ' + round(group.positions[i], 5) + ' ' + round(group.positions[i + 1], 5) + ' ' + round(group.positions[i + 2], 5));
+    }
+    for (let i = 0; i < group.normals.length; i += 3) {
+      lines.push('vn ' + round(group.normals[i], 5) + ' ' + round(group.normals[i + 1], 5) + ' ' + round(group.normals[i + 2], 5));
+    }
+    for (let i = 0; i < group.indices.length; i += 3) {
+      const a = offset + group.indices[i], b = offset + group.indices[i + 1], c = offset + group.indices[i + 2];
+      lines.push('f ' + a + '//' + a + ' ' + b + '//' + b + ' ' + c + '//' + c);
+    }
+    offset += group.positions.length / 3;
+    const rgb = hexToRgb(group.color);
+    const ns = Math.round((1 - clamp(group.roughness == null ? 0.5 : group.roughness, 0, 1)) * 900 + 10);
+    mtl.push('newmtl ' + name);
+    mtl.push('Kd ' + round(rgb[0], 4) + ' ' + round(rgb[1], 4) + ' ' + round(rgb[2], 4));
+    mtl.push('Ka 0.05 0.05 0.05');
+    mtl.push('Ks 0.5 0.5 0.5');
+    mtl.push('Ns ' + ns);
+    mtl.push('d ' + round(group.alpha == null ? 1 : group.alpha, 3));
+    if (group.emissive) mtl.push('Ke ' + round(rgb[0], 4) + ' ' + round(rgb[1], 4) + ' ' + round(rgb[2], 4));
+    mtl.push('');
+  }
+  return { obj: lines.join('\n') + '\n', mtl: mtl.join('\n') + '\n' };
+}
+
+function exportSTL(model) {
+  let count = 0;
+  for (const g of model.groups) count += g.indices.length / 3;
+  const out = new Uint8Array(84 + count * 50);
+  const dv = new DataView(out.buffer);
+  const header = 'Blender Forge ' + PLUGIN_VERSION + ' ' + model.name;
+  for (let i = 0; i < Math.min(79, header.length); i++) out[i] = header.charCodeAt(i) & 255;
+  dv.setUint32(80, count, true);
+  let at = 84;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.indices.length; i += 3) {
+      const ia = g.indices[i] * 3, ib = g.indices[i + 1] * 3, ic = g.indices[i + 2] * 3;
+      const a = [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]];
+      const b = [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]];
+      const c = [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]];
+      const n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+      for (const v of [n, a, b, c]) {
+        dv.setFloat32(at, v[0], true); dv.setFloat32(at + 4, v[1], true); dv.setFloat32(at + 8, v[2], true);
+        at += 12;
+      }
+      dv.setUint16(at, 0, true); at += 2;
+    }
+  }
+  return out;
+}
+
+/* ===== 35-blender.js ===== */
+
+/* Blender Python scene generator. Converts Y-up model data to Blender Z-up. */
+
+function toBlenderPoint(p) { return [p[0], -p[2], p[1]]; }
+function toBlenderPositions(flat) {
+  const out = new Array(flat.length);
+  for (let i = 0; i < flat.length; i += 3) {
+    out[i] = round(flat[i], 4);
+    out[i + 1] = round(-flat[i + 2], 4);
+    out[i + 2] = round(flat[i + 1], 4);
+  }
+  return out;
+}
+
+function exportBlenderPython(model, opts) {
+  const o = opts || {};
+  const camera = normalizeCamera(o.camera || 'orbit');
+  const duration = clamp(Number(o.duration) || 6, 1, 60);
+  const fps = clamp(Math.round(Number(o.fps) || 24), 12, 60);
+  const resolution = clamp(Math.round(Number(o.resolution) || 1080), 360, 4096);
+  const bmin = toBlenderPoint(model.bounds.min);
+  const bmax = toBlenderPoint(model.bounds.max);
+  const bsize = [bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]];
+  const bcenter = [(bmin[0] + bmax[0]) / 2, (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2];
+  const payload = {
+    name: model.name,
+    kind: model.kind,
+    style: model.style,
+    camera,
+    duration,
+    fps,
+    resolution,
+    triangles: model.triangles,
+    color: model.color,
+    accent: model.accent,
+    bounds: {
+      min: bmin.map((v) => round(v, 4)),
+      max: bmax.map((v) => round(v, 4)),
+      size: bsize.map((v) => round(v, 4)),
+      center: bcenter.map((v) => round(v, 4))
+    },
+    groups: model.groups.map((g) => ({
+      name: g.name,
+      color: hexToRgb(g.color).map((v) => round(v, 4)),
+      metallic: round(g.metallic || 0, 3),
+      roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
+      emissive: round(g.emissive || 0, 3),
+      alpha: round(g.alpha == null ? 1 : g.alpha, 3),
+      positions: toBlenderPositions(g.positions),
+      indices: g.indices
+    }))
+  };
+  const payloadJson = JSON.stringify(payload);
+  const py = `# Blender Forge ${PLUGIN_VERSION} - generated Blender scene
+# ${model.name} | ${model.triangles} triangles | camera: ${camera}
+#
+# HOW TO RUN
+#   Desktop / Android Blender: Scripting workspace -> Open -> select this file -> Run Script (Alt+P).
+#   The script clears the current scene, builds the model, materials, lights and an animated camera.
+#   Nothing is saved automatically. Save the .blend yourself when you are happy with it.
+#
+# Generated from the prompt: ${JSON.stringify(model.prompt || '').replace(/\\/g, '\\\\').replace(/"/g, "'").slice(0, 180)}
+
+import bpy
+import math
+import json
+
+DATA = json.loads(r"""${payloadJson}""")
+
+# ---------------------------------------------------------------- cleanup
+for obj in list(bpy.data.objects):
+    bpy.data.objects.remove(obj, do_unlink=True)
+for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.cameras, bpy.data.lights, bpy.data.curves, bpy.data.images):
+    for block in list(coll):
+        try:
+            if block.users == 0:
+                coll.remove(block)
+        except Exception:
+            pass
+
+scene = bpy.context.scene
+scene.unit_settings.system = 'METRIC'
+scene.unit_settings.scale_length = 1.0
+scene.frame_start = 1
+scene.frame_end = max(2, int(round(DATA["duration"] * DATA["fps"])))
+scene.render.fps = DATA["fps"]
+scene.render.resolution_x = DATA["resolution"]
+scene.render.resolution_y = DATA["resolution"]
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = 'PNG'
+scene.render.filepath = '//blender-forge-render/frame_'
+scene.render.film_transparent = False
+try:
+    scene.render.engine = 'BLENDER_EEVEE_NEXT'
+except Exception:
+    try:
+        scene.render.engine = 'BLENDER_EEVEE'
+    except Exception:
+        pass
+try:
+    scene.eevee.taa_render_samples = 64
+except Exception:
+    pass
+
+# ---------------------------------------------------------------- materials
+def set_input(bsdf, name, value):
+    if bsdf is None:
+        return
+    if name in bsdf.inputs:
+        try:
+            bsdf.inputs[name].default_value = value
+        except Exception:
+            pass
+
+def make_material(key, m):
+    mat = bpy.data.materials.new(name="BF_" + key)
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF") if nt else None
+    if bsdf is None and nt:
+        for n in nt.nodes:
+            if n.type == 'BSDF_PRINCIPLED':
+                bsdf = n
+                break
+    if bsdf is not None:
+        r, g, b = m["color"]
+        set_input(bsdf, "Base Color", (r, g, b, 1.0))
+        set_input(bsdf, "Metallic", m["metallic"])
+        set_input(bsdf, "Roughness", m["roughness"])
+        if m["alpha"] < 1.0:
+            set_input(bsdf, "Alpha", m["alpha"])
+            try:
+                mat.blend_method = 'BLEND'
+            except Exception:
+                pass
+            try:
+                mat.surface_render_method = 'DITHERED'
+            except Exception:
+                pass
+        if m["emissive"]:
+            if "Emission Color" in bsdf.inputs:
+                set_input(bsdf, "Emission Color", (r, g, b, 1.0))
+            elif "Emission" in bsdf.inputs:
+                set_input(bsdf, "Emission", (r, g, b, 1.0))
+            set_input(bsdf, "Emission Strength", m["emissive"])
+    return mat
+
+# ---------------------------------------------------------------- model
+root = bpy.data.objects.new("BlenderForge_Root", None)
+bpy.context.collection.objects.link(root)
+for g in DATA["groups"]:
+    verts = [(g["positions"][i], g["positions"][i + 1], g["positions"][i + 2]) for i in range(0, len(g["positions"]), 3)]
+    faces = [(g["indices"][i], g["indices"][i + 1], g["indices"][i + 2]) for i in range(0, len(g["indices"]), 3)]
+    mesh = bpy.data.meshes.new("BF_" + g["name"])
+    mesh.from_pydata(verts, [], faces)
+    mesh.validate(verbose=False)
+    mesh.update()
+    obj = bpy.data.objects.new("BF_" + g["name"], mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = root
+    obj.data.materials.append(make_material(g["name"], g))
+
+b = DATA["bounds"]
+minz = b["min"][2] - 0.002
+ground_mesh = bpy.data.meshes.new("BF_Ground")
+ground_mesh.from_pydata([(-14, -14, minz), (14, -14, minz), (14, 14, minz), (-14, 14, minz)], [], [(0, 1, 2, 3)])
+ground_mesh.validate(verbose=False)
+ground_mesh.update()
+ground = bpy.data.objects.new("BF_Ground", ground_mesh)
+bpy.context.collection.objects.link(ground)
+ground.data.materials.append(make_material("ground", {"color": [0.035, 0.045, 0.065], "metallic": 0.0, "roughness": 0.92, "emissive": 0.0, "alpha": 1.0}))
+
+# ---------------------------------------------------------------- world + lights
+world = bpy.data.worlds.get("World") or bpy.data.worlds.new("World")
+scene.world = world
+world.use_nodes = True
+bg = world.node_tree.nodes.get("Background") if world.node_tree else None
+if bg:
+    bg.inputs[0].default_value = (0.012, 0.018, 0.032, 1.0)
+    bg.inputs[1].default_value = 0.45
+
+center = b["center"]
+S = max(b["size"]) if max(b["size"]) > 0.01 else 1.0
+light_target = bpy.data.objects.new("BF_LightTarget", None)
+bpy.context.collection.objects.link(light_target)
+light_target.location = center
+
+def add_area(name, loc, energy, size, color):
+    data = bpy.data.lights.new(name, type='AREA')
+    data.energy = energy
+    data.shape = 'DISK'
+    data.size = size
+    data.color = color
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    con = obj.constraints.new(type='TRACK_TO')
+    con.target = light_target
+    con.track_axis = 'TRACK_NEGATIVE_Z'
+    con.up_axis = 'UP_Y'
+    return obj
+
+add_area("BF_Key", (center[0] + S * 1.8, center[1] - S * 2.0, center[2] + S * 1.9), 900.0, S * 4.0, (1.0, 0.92, 0.82))
+add_area("BF_Fill", (center[0] - S * 2.3, center[1] - S * 1.4, center[2] + S * 1.2), 420.0, S * 5.0, (0.65, 0.78, 1.0))
+add_area("BF_Rim", (center[0] + S * 0.4, center[1] + S * 2.6, center[2] + S * 2.2), 650.0, S * 4.0, (1.0, 0.72, 0.45))
+
+sun_data = bpy.data.lights.new("BF_Sun", type='SUN')
+sun_data.energy = 2.4
+sun_data.angle = math.radians(8)
+sun = bpy.data.objects.new("BF_Sun", sun_data)
+bpy.context.collection.objects.link(sun)
+sun.rotation_euler = (math.radians(52), 0, math.radians(38))
+
+# ---------------------------------------------------------------- camera + animation
+cam_data = bpy.data.cameras.new("BF_Camera")
+cam = bpy.data.objects.new("BF_Camera", cam_data)
+bpy.context.collection.objects.link(cam)
+scene.camera = cam
+cam.data.lens = 50
+cam.data.sensor_width = 36
+if DATA["camera"] == 'isometric':
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = S * 2.3
+
+cam_target = bpy.data.objects.new("BF_CameraTarget", None)
+bpy.context.collection.objects.link(cam_target)
+con = cam.constraints.new(type='TRACK_TO')
+con.target = cam_target
+con.track_axis = 'TRACK_NEGATIVE_Z'
+con.up_axis = 'UP_Y'
+
+cx, cy, cz = center[0], center[1], center[2]
+preset = DATA["camera"]
+
+def camera_path(t):
+    t = max(0.0, min(1.0, t))
+    if preset == 'turntable':
+        return (cx + S * 1.15, cy - S * 1.45, cz + S * 0.70), (cx, cy, cz + S * 0.08)
+    if preset == 'dolly':
+        k = 1.0 + 0.72 * (1.0 - math.sin(t * math.pi * 0.5))
+        return (cx + S * 1.10 * k, cy - S * 1.55 * k, cz + S * 0.55 * k), (cx, cy, cz)
+    if preset == 'crane':
+        h = 0.25 + 1.15 * (0.5 - 0.5 * math.cos(t * math.pi))
+        return (cx + S * 1.35, cy - S * 1.70, cz + S * h), (cx, cy, cz)
+    if preset == 'flythrough':
+        x = cx - S * 1.55 + t * S * 3.10
+        return (x, cy - S * 1.25, cz + S * 0.16), (cx, cy, cz + S * 0.08)
+    if preset == 'tracking':
+        x = cx - S * 1.25 + t * S * 2.50
+        return (x, cy - S * 1.75, cz + S * 0.48), (cx, cy, cz)
+    if preset == 'top':
+        return (cx, cy - 0.001, cz + S * 2.45), (cx, cy, cz)
+    if preset == 'isometric':
+        return (cx + S * 1.85, cy - S * 1.85, cz + S * 1.85), (cx, cy, cz)
+    if preset == 'static':
+        return (cx + S * 1.30, cy - S * 1.65, cz + S * 0.72), (cx, cy, cz)
+    # orbit
+    a = t * math.tau
+    return (cx + math.cos(a) * S * 1.70, cy + math.sin(a) * S * 1.70, cz + S * 0.36), (cx, cy, cz)
+
+n = scene.frame_end
+frames = list(range(1, n + 1, max(1, n // 24)))
+if frames[-1] != n:
+    frames.append(n)
+
+if preset == 'turntable':
+    for f in frames:
+        t = (f - 1) / max(1, n - 1)
+        root.rotation_euler[2] = t * math.tau
+        root.keyframe_insert(data_path="rotation_euler", index=2, frame=f)
+else:
+    first_p, first_look = camera_path(0.0)
+    cam.location = first_p
+    cam_target.location = first_look
+    if preset not in ('static', 'top', 'isometric'):
+        for f in frames:
+            t = (f - 1) / max(1, n - 1)
+            p, look = camera_path(t)
+            cam.location = p
+            cam_target.location = look
+            cam.keyframe_insert(data_path="location", frame=f)
+            cam_target.keyframe_insert(data_path="location", frame=f)
+
+try:
+    for obj in (cam, cam_target, root):
+        ad = obj.animation_data
+        if not ad or not ad.action:
+            continue
+        for fc in ad.action.fcurves:
+            for kp in fc.keyframe_points:
+                kp.interpolation = 'LINEAR' if preset in ('flythrough', 'tracking') else 'BEZIER'
+except Exception:
+    pass
+
+# ---------------------------------------------------------------- notes
+notes = bpy.data.texts.new("README_BlenderForge")
+notes.write("Blender Forge ${PLUGIN_VERSION}\\n")
+notes.write("Model: " + DATA["name"] + "\\n")
+notes.write("Triangles: " + str(DATA.get("triangles", 0)) + "\\n")
+notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n\\n")
+notes.write("Play the timeline to see the camera move.\\n")
+notes.write("Render > Render Animation writes PNG frames to //blender-forge-render/.\\n")
+notes.write("Switch the camera preset by regenerating from the Blender Forge plugin.\\n")
+
+scene.frame_set(1)
+bpy.context.view_layer.update()
+print("Blender Forge: built " + DATA["name"] + " with " + str(DATA.get("triangles", 0)) + " triangles")
+`;
+  return py;
+}
+
+/* ===== 40-preview.js ===== */
+
+/* Self-contained WebGL preview. No CDN, no network, works from a local file. */
+
+const PREVIEW_TEMPLATE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>__TITLE__ - Blender Forge</title>
+<style>
+  :root { color-scheme: dark; --ink:#f4f7fb; --muted:#93a4bb; --line:rgba(148,180,220,.18); --accent:#ff9d4d; --accent2:#5cc8ff; }
+  * { box-sizing: border-box; }
+  html { background-color:#070a0f; }
+  body { margin:0; height:100%; overflow:hidden; background-color:#070a0f; background-image:
+    radial-gradient(circle at 50% 30%, #1b2637 0%, #0d121b 52%, #070a0f 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); }
+  #view { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+  #view:active { cursor:grabbing; }
+  .hud { position:fixed; top:18px; left:18px; pointer-events:none; max-width:72vw; }
+  .eyebrow { font-size:10px; font-weight:800; letter-spacing:.18em; color:var(--accent); text-transform:uppercase; }
+  h1 { margin:6px 0 4px; font-size:22px; line-height:1.1; font-weight:750; letter-spacing:-.02em; }
+  .sub { color:var(--muted); font-size:12px; line-height:1.45; }
+  .badges { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .badge { border:1px solid var(--line); background:rgba(10,18,29,.55); backdrop-filter:blur(8px); border-radius:999px; padding:4px 8px; font-size:10px; color:#cfe0f4; letter-spacing:.04em; }
+  .stats { position:fixed; top:18px; right:18px; text-align:right; pointer-events:none; }
+  .stats b { display:block; font-size:13px; font-weight:700; }
+  .stats span { display:block; color:var(--muted); font-size:10px; letter-spacing:.06em; margin-top:3px; }
+  .reset { pointer-events:auto; margin-top:10px; border:1px solid var(--line); background:rgba(12,20,32,.72); color:#dbe8f7; border-radius:999px; padding:7px 12px; font-size:11px; cursor:pointer; backdrop-filter:blur(8px); }
+  .dock { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(940px, calc(100vw - 24px)); border:1px solid var(--line);
+    background:rgba(9,15,24,.72); backdrop-filter:blur(14px); border-radius:16px; padding:10px; box-shadow:0 18px 60px rgba(0,0,0,.45); }
+  .presets { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+  .presets::-webkit-scrollbar { display:none; }
+  .preset { flex:0 0 auto; border:1px solid transparent; background:rgba(255,255,255,.045); color:#b9cbe0; border-radius:10px; padding:8px 11px; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .preset:hover { background:rgba(255,255,255,.08); color:#fff; }
+  .preset.active { background:linear-gradient(135deg, rgba(255,157,77,.24), rgba(92,200,255,.14)); border-color:rgba(255,157,77,.55); color:#fff; }
+  .foot { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-top:8px; padding:0 3px; color:var(--muted); font-size:10px; }
+  .auto { pointer-events:auto; border:1px solid var(--line); background:rgba(255,255,255,.04); color:#cfe0f4; border-radius:999px; padding:5px 9px; font-size:10px; cursor:pointer; }
+  .auto.off { opacity:.55; }
+  #fallback { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:30px; background:rgba(7,10,15,.9); }
+  #fallback div { max-width:420px; }
+  #fallback h2 { font-size:18px; margin:0 0 8px; }
+  #fallback p { color:var(--muted); font-size:13px; line-height:1.6; }
+  @media (max-width:640px) {
+    h1 { font-size:18px; } .sub { font-size:11px; } .stats { display:none; }
+    .hud { top:14px; left:14px; } .dock { bottom:10px; border-radius:14px; padding:8px; }
+    .preset { padding:7px 9px; font-size:10px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="hud">
+  <div class="eyebrow">Blender Forge · Low-poly studio</div>
+  <h1>__TITLE__</h1>
+  <div class="sub">__SUBTITLE__</div>
+  <div class="badges">
+    <span class="badge">GLB</span><span class="badge">OBJ</span><span class="badge">STL</span><span class="badge">BLENDER .PY</span>
+  </div>
+</div>
+<div class="stats">
+  <b>__TRIS__ tris</b>
+  <span>__VERTS__ vertices</span>
+  <span>__MATS__ materials</span>
+  <button class="reset" id="reset">Reset view</button>
+</div>
+<div class="dock">
+  <div class="presets" id="presets"></div>
+  <div class="foot">
+    <span>Drag to orbit · Pinch / wheel to zoom</span>
+    <button class="auto" id="auto">Auto camera: ON</button>
+  </div>
+</div>
+<div id="fallback"><div>
+  <h2>WebGL is not available</h2>
+  <p>Open <b>model.glb</b> in Blender, or open <b>scene.py</b> inside Blender's Scripting workspace to build the full scene.</p>
+</div></div>
+<script>
+const MODEL = __DATA__;
+
+(function () {
+  const canvas = document.getElementById('view');
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false });
+  if (!gl) { document.getElementById('fallback').style.display = 'grid'; return; }
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    canvas.style.display = 'none';
+    var fb = document.getElementById('fallback');
+    fb.style.display = 'grid';
+    var h = fb.querySelector('h2'), p = fb.querySelector('p');
+    if (h) h.textContent = 'The 3D preview stopped';
+    if (p) p.innerHTML = "The graphics context was lost. Open <b>model.glb</b> in Blender or another glTF viewer, or open <b>scene.py</b> in Blender's Scripting workspace.";
+  }, false);
+
+  function sh(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  const modelProg = program(
+    'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uProj, uView, uModel; uniform mat3 uNormal; varying vec3 vNormal; varying vec3 vWorld;' +
+    'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; vNormal = normalize(uNormal * aNormal); gl_Position = uProj * uView * wp; }',
+    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive;' +
+    'void main(){ vec3 N = normalize(vNormal); vec3 V = normalize(uCam - vWorld);' +
+    ' vec3 L1 = normalize(vec3(0.55, 0.95, 0.70)); vec3 L2 = normalize(vec3(-0.80, 0.35, -0.55));' +
+    ' float d1 = max(dot(N, L1), 0.0), d2 = max(dot(N, L2), 0.0);' +
+    ' float amb = 0.34 + 0.22 * max(N.y, 0.0);' +
+    ' vec3 col = uColor * (amb + 0.78 * d1 + 0.22 * d2);' +
+    ' float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 28.0) * 0.45;' +
+    ' col += vec3(spec); col += uColor * uEmissive * 1.6;' +
+    ' col = pow(col, vec3(0.4545)); gl_FragColor = vec4(col, uAlpha); }'
+  );
+  const gridProg = program(
+    'attribute vec3 aPos; uniform mat4 uProj, uView; void main(){ gl_Position = uProj * uView * vec4(aPos, 1.0); }',
+    'precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor = uColor; }'
+  );
+  const shadowProg = program(
+    'attribute vec3 aPos; attribute float aAlpha; uniform mat4 uProj, uView; varying float vA; void main(){ vA = aAlpha; gl_Position = uProj * uView * vec4(aPos, 1.0); }',
+    'precision mediump float; varying float vA; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, vA); }'
+  );
+
+  const U = {
+    proj: gl.getUniformLocation(modelProg, 'uProj'), view: gl.getUniformLocation(modelProg, 'uView'),
+    model: gl.getUniformLocation(modelProg, 'uModel'), normal: gl.getUniformLocation(modelProg, 'uNormal'),
+    color: gl.getUniformLocation(modelProg, 'uColor'), cam: gl.getUniformLocation(modelProg, 'uCam'),
+    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive')
+  };
+  const G = { proj: gl.getUniformLocation(gridProg, 'uProj'), view: gl.getUniformLocation(gridProg, 'uView'), color: gl.getUniformLocation(gridProg, 'uColor') };
+  const S = { proj: gl.getUniformLocation(shadowProg, 'uProj'), view: gl.getUniformLocation(shadowProg, 'uView') };
+
+  const B = MODEL.bounds;
+  const size = Math.max(B.size[0], B.size[1], B.size[2]) || 1;
+  const center = B.center.slice();
+
+  function buildGroup(g) {
+    const pos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
+    const nrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
+    const idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.indices), gl.STATIC_DRAW);
+    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0 };
+  }
+  const groups = MODEL.groups.map(buildGroup).sort(function (a, b) { return a.alpha - b.alpha; });
+
+  // Grid lines
+  const gridVertices = [];
+  const extent = Math.max(10, size * 3.2);
+  let step = 1;
+  if (size > 12) step = 5; else if (size > 5) step = 2; else if (size < 1.2) step = 0.2;
+  for (let v = -extent; v <= extent + 0.001; v += step) {
+    gridVertices.push(-extent, 0, v, extent, 0, v, v, 0, -extent, v, 0, extent);
+  }
+  const gridBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridVertices), gl.STATIC_DRAW);
+
+  // Soft contact shadow
+  const shadowPos = [], shadowAlpha = [];
+  const shadowR = Math.max(B.size[0], B.size[2]) * 0.55;
+  const shadowY = B.min[1] + 0.003;
+  for (let i = 0; i < 48; i++) {
+    const a0 = (i / 48) * Math.PI * 2, a1 = ((i + 1) / 48) * Math.PI * 2;
+    shadowPos.push(center[0], shadowY, center[2]);
+    shadowPos.push(center[0] + Math.cos(a0) * shadowR, shadowY, center[2] + Math.sin(a0) * shadowR);
+    shadowPos.push(center[0] + Math.cos(a1) * shadowR, shadowY, center[2] + Math.sin(a1) * shadowR);
+    shadowAlpha.push(0.30, 0.0, 0.0);
+  }
+  const shadowBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowPos), gl.STATIC_DRAW);
+  const shadowAlphaBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, shadowAlphaBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowAlpha), gl.STATIC_DRAW);
+
+  // matrices
+  function identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); }
+  function perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2);
+    return new Float32Array([f / aspect,0,0,0, 0,f,0,0, 0,0,(far + near) / (near - far),-1, 0,0,(2 * far * near) / (near - far),0]);
+  }
+  function lookAt(eye, target, up) {
+    const z = norm(sub(eye, target));
+    const x = norm(cross(up, z));
+    const y = cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+    ]);
+  }
+  function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
+  function normalFromModel(m) { return new Float32Array([m[0],m[1],m[2], m[4],m[5],m[6], m[8],m[9],m[10]]); }
+  function sub(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
+  function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+  function norm(a){ const l=Math.sqrt(dot(a,a))||1; return [a[0]/l,a[1]/l,a[2]/l]; }
+
+  let yaw = 0.82, pitch = 0.24, dist = size * 2.35;
+  let preset = MODEL.camera || 'orbit';
+  let auto = true;
+  let clock = 0, last = performance.now() / 1000;
+
+  function freeEye() {
+    const cp = Math.cos(pitch);
+    return [center[0] + Math.cos(yaw) * dist * cp, center[1] + Math.sin(pitch) * dist, center[2] + Math.sin(yaw) * dist * cp];
+  }
+  function presetView(t) {
+    const d = size;
+    if (preset === 'turntable') return { eye: [center[0] + d * 1.05, center[1] + d * 0.48, center[2] + d * 1.45], target: [center[0], center[1], center[2]], spin: t * 0.65 };
+    if (preset === 'dolly') { const k = 1.0 + 0.48 * (1 - 0.5 + 0.5 * Math.cos(t * 0.55)); return { eye: [center[0] + d * 1.12 * k, center[1] + d * 0.52, center[2] + d * 1.55 * k], target: center, spin: 0 }; }
+    if (preset === 'crane') { const h = 0.28 + 0.95 * (0.5 - 0.5 * Math.cos(t * 0.55)); return { eye: [center[0] + d * 1.28, center[1] + d * h, center[2] + d * 1.62], target: center, spin: 0 }; }
+    if (preset === 'flythrough') { const x = center[0] - d * 1.45 + (t * 0.18 % 1) * d * 2.9; return { eye: [x, center[1] + d * 0.14, center[2] + d * 0.95], target: [center[0], center[1], center[2]], spin: 0 }; }
+    if (preset === 'tracking') { const x = center[0] + Math.sin(t * 0.55) * d * 0.95; return { eye: [x, center[1] + d * 0.48, center[2] + d * 1.62], target: [center[0], center[1], center[2]], spin: 0 }; }
+    if (preset === 'top') return { eye: [center[0], center[1] + d * 2.45, center[2] + 0.001], target: [center[0], center[1], center[2]], spin: 0 };
+    if (preset === 'isometric') return { eye: [center[0] + d * 1.75, center[1] + d * 1.45, center[2] + d * 1.75], target: center, spin: 0 };
+    if (preset === 'static') return { eye: [center[0] + d * 1.25, center[1] + d * 0.52, center[2] + d * 1.55], target: center, spin: 0 };
+    const a = t * 0.50;
+    return { eye: [center[0] + Math.cos(a) * d * 1.62, center[1] + d * 0.52 + Math.sin(a * 0.7) * d * 0.12, center[2] + Math.sin(a) * d * 1.62], target: center, spin: 0 };
+  }
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const presetsEl = document.getElementById('presets');
+  MODEL.cameras.forEach(function (c) {
+    const b = document.createElement('button');
+    b.className = 'preset' + (c.id === preset ? ' active' : '');
+    b.textContent = c.label;
+    b.addEventListener('click', function () {
+      preset = c.id; auto = true; clock = 0;
+      Array.from(presetsEl.children).forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      document.getElementById('auto').textContent = 'Auto camera: ON';
+      document.getElementById('auto').classList.remove('off');
+    });
+    presetsEl.appendChild(b);
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    preset = 'orbit'; auto = true; clock = 0; yaw = 0.82; pitch = 0.24; dist = size * 2.35;
+    Array.from(presetsEl.children).forEach(function (x, i) { x.classList.toggle('active', i === 0); });
+  });
+  document.getElementById('auto').addEventListener('click', function () {
+    auto = !auto;
+    this.textContent = 'Auto camera: ' + (auto ? 'ON' : 'OFF');
+    this.classList.toggle('off', !auto);
+  });
+
+  // Touch / mouse controls
+  const pointers = new Map();
+  let pinchStart = 0, distStart = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 2) { const p = Array.from(pointers.values()); pinchStart = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); distStart = dist; }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size >= 2) {
+      const list = Array.from(pointers.values());
+      const d = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+      if (pinchStart > 0) dist = Math.max(size * 0.45, Math.min(size * 9, distStart * (pinchStart / Math.max(1, d))));
+    } else {
+      yaw -= dx * 0.008; pitch = Math.max(-1.15, Math.min(1.30, pitch + dy * 0.006));
+      auto = false;
+      document.getElementById('auto').textContent = 'Auto camera: OFF';
+      document.getElementById('auto').classList.add('off');
+    }
+  });
+  function endPointer(e) { pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = 0; }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    dist = Math.max(size * 0.45, Math.min(size * 9, dist * Math.exp(e.deltaY * 0.0012)));
+  }, { passive: false });
+
+  function draw(now) {
+    resize();
+    const dt = Math.min(0.05, Math.max(0, now / 1000 - last));
+    last = now / 1000;
+    if (auto) clock += dt;
+    const view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    const proj = perspective(42 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), Math.max(0.01, size * 0.01), Math.max(100, size * 30));
+    const vmat = lookAt(view.eye, view.target, [0, 1, 0]);
+    const mmat = rotY(view.spin || 0);
+    const nmat = normalFromModel(mmat);
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // grid
+    gl.useProgram(gridProg);
+    gl.uniformMatrix4fv(G.proj, false, proj);
+    gl.uniformMatrix4fv(G.view, false, vmat);
+    gl.uniform4f(G.color, 0.45, 0.60, 0.78, 0.16);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+    const gpos = gl.getAttribLocation(gridProg, 'aPos');
+    gl.enableVertexAttribArray(gpos); gl.vertexAttribPointer(gpos, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, gridVertices.length / 3);
+
+    // contact shadow
+    gl.useProgram(shadowProg);
+    gl.uniformMatrix4fv(S.proj, false, proj);
+    gl.uniformMatrix4fv(S.view, false, vmat);
+    gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+    const spos = gl.getAttribLocation(shadowProg, 'aPos');
+    gl.enableVertexAttribArray(spos); gl.vertexAttribPointer(spos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadowAlphaBuf);
+    const salpha = gl.getAttribLocation(shadowProg, 'aAlpha');
+    gl.enableVertexAttribArray(salpha); gl.vertexAttribPointer(salpha, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, shadowPos.length / 3);
+    gl.depthMask(true);
+
+    // model
+    gl.useProgram(modelProg);
+    gl.uniformMatrix4fv(U.proj, false, proj);
+    gl.uniformMatrix4fv(U.view, false, vmat);
+    gl.uniformMatrix4fv(U.model, false, mmat);
+    gl.uniformMatrix3fv(U.normal, false, nmat);
+    gl.uniform3fv(U.cam, new Float32Array(view.eye));
+    for (const g of groups) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.pos);
+      const apos = gl.getAttribLocation(modelProg, 'aPos');
+      gl.enableVertexAttribArray(apos); gl.vertexAttribPointer(apos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.nrm);
+      const anrm = gl.getAttribLocation(modelProg, 'aNormal');
+      gl.enableVertexAttribArray(anrm); gl.vertexAttribPointer(anrm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idx);
+      gl.uniform3fv(U.color, new Float32Array(hex(g.color)));
+      gl.uniform1f(U.alpha, g.alpha);
+      gl.uniform1f(U.emissive, g.emissive);
+      gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function hex(h) {
+    const s = String(h || '#ff8844').replace('#', '');
+    return [parseInt(s.slice(0,2),16)/255, parseInt(s.slice(2,4),16)/255, parseInt(s.slice(4,6),16)/255];
+  }
+
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>`;
+
+function buildPreviewHtml(model, opts) {
+  const o = opts || {};
+  const camera = normalizeCamera(o.camera || 'orbit');
+  const title = model.name || 'Blender Forge model';
+  const subtitle = titleCase(model.kind) + (model.style && model.style !== 'default' ? ' · ' + titleCase(model.style) : '') +
+    ' · generated from "' + (model.prompt || 'a prompt') + '"';
+  const data = {
+    title,
+    subtitle,
+    kind: model.kind,
+    camera,
+    bounds: model.bounds,
+    triangles: model.triangles,
+    vertices: model.vertices,
+    materials: model.groups.length,
+    cameras: CAMERA_PRESETS.map((p) => ({ id: p.id, label: p.label })),
+    groups: model.groups.map((g) => ({
+      color: g.color,
+      alpha: g.alpha == null ? 1 : g.alpha,
+      emissive: g.emissive || 0,
+      positions: g.positions,
+      normals: g.normals,
+      indices: g.indices
+    }))
+  };
+  let html = PREVIEW_TEMPLATE;
+  html = html.replace('__DATA__', function () { return JSON.stringify(data); });
+  html = html.replace(/__TITLE__/g, function () { return escapeHtml(title); });
+  html = html.replace('__SUBTITLE__', function () { return escapeHtml(subtitle); });
+  html = html.replace('__TRIS__', function () { return String(model.triangles); });
+  html = html.replace('__VERTS__', function () { return String(model.vertices); });
+  html = html.replace('__MATS__', function () { return String(model.groups.length); });
+  return html;
+}
+
+/* ===== 50-tools.js ===== */
+
+/* Tool implementations, file output and the Blender-for-Android knowledge base. */
+
+function defaultIO() {
+  return {
+    writeFile: (a) => chrome.antigem.writeFile(a),
+    readFile: (a) => chrome.antigem.readFile(a),
+    copyFile: (a) => chrome.antigem.copyFile(a),
+    stat: (a) => chrome.antigem.stat(a)
+  };
+}
+
+function bytesToBase64(bytes) {
+  if (typeof btoa === 'function') {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+  const table = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const out = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const n = (a << 16) | (b << 8) | c;
+    out.push(table[(n >> 18) & 63], table[(n >> 12) & 63]);
+    out.push(i + 1 < bytes.length ? table[(n >> 6) & 63] : '=');
+    out.push(i + 2 < bytes.length ? table[n & 63] : '=');
+  }
+  return out.join('');
+}
+async function writeText(io, path, text) {
+  const res = await io.writeFile({ path, data: String(text), encoding: 'utf8' });
+  return (res && res.path) || path;
+}
+async function writeBinary(io, path, bytes) {
+  const res = await io.writeFile({ path, data: bytesToBase64(bytes), encoding: 'base64' });
+  return (res && res.path) || path;
+}
+function dirnameOf(path) {
+  const p = String(path || '').replace(/\/+$/, '');
+  const i = p.lastIndexOf('/');
+  return i <= 0 ? p : p.slice(0, i);
+}
+function resolveOutDir(outDir, fallback) {
+  const d = String(outDir || '').trim();
+  if (!d) return fallback;
+  if (d.startsWith('~/') || d.startsWith('/sdcard/') || d.startsWith('/storage/emulated/0/')) return d.replace(/\/+$/, '');
+  return FORGE_ROOT + '/' + slugify(d);
+}
+function resolveScenePath(path) {
+  let p = String(path || '').trim();
+  if (!p) return '';
+  if (p.startsWith('~/')) p = p;
+  if (/\.json$/i.test(p)) return p;
+  if (/\.(glb|obj|stl|mtl|py|html|txt)$/i.test(p)) return dirnameOf(p) + '/scene.json';
+  return p.replace(/\/+$/, '') + '/scene.json';
+}
+function filenameOf(path) { return String(path || '').split('/').pop(); }
+function defaultExportDir(model) { return FORGE_ROOT + '/' + slugify(model.name) + '-' + sceneStamp(); }
+
+function readmeText(model, files, camera) {
+  return [
+    'BLENDER FORGE - ' + model.name,
+    '='.repeat(48),
+    '',
+    'Prompt : ' + (model.prompt || '(none)'),
+    'Kind   : ' + model.kind + (model.style && model.style !== 'default' ? ' / ' + model.style : ''),
+    'Size   : ' + model.bounds.size.map((v) => v.toFixed(2) + 'm').join(' x '),
+    'Mesh   : ' + model.triangles + ' triangles, ' + model.vertices + ' vertices, ' + model.groups.length + ' materials',
+    'Camera : ' + cameraLabel(camera),
+    '',
+    'FILES',
+    '  model.glb      Import into Blender, Godot, Unity, Three.js or any glTF viewer.',
+    '  model.obj      Universal OBJ mesh (materials in model.mtl).',
+    '  model.stl      Binary STL for 3D printing / slicers.',
+    '  scene.py       Run inside Blender: Scripting > Open > Run Script (Alt+P).',
+    '  preview.html   Self-contained WebGL viewer with camera presets; no internet needed.',
+    '  scene.json     Remembers the prompt, colours and camera so Blender Forge can regenerate.',
+    '',
+    'OPEN IN BLENDER',
+    '  1. File > Import > glTF 2.0 (.glb), or',
+    '  2. Scripting workspace > Open scene.py > Run Script (Alt+P).',
+    '  3. Press Space to play the camera animation; Render > Render Animation for frames.',
+    '',
+    'OPEN IN A BROWSER',
+    '  Tap preview.html. Drag to orbit, pinch/wheel to zoom, pick a camera preset at the bottom.',
+    '',
+    'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(),
+    ''
+  ].join('\n');
+}
+
+async function exportDownloads(io, files, model) {
+  const dir = DOWNLOADS_ROOT + '/' + slugify(model.name);
+  const out = {};
+  for (const [key, path] of Object.entries(files)) {
+    if (!path) continue;
+    try {
+      const res = await io.copyFile({ from: path, to: dir + '/' + filenameOf(path) });
+      out[key] = (res && res.path) || (dir + '/' + filenameOf(path));
+    } catch (e) {
+      out[key] = null;
+    }
+  }
+  return { dir, files: out, ok: Object.values(out).some(Boolean) };
+}
+
+async function writeModelOutputs(io, model, opts) {
+  const o = opts || {};
+  const dir = o.dir;
+  const format = String(o.format || 'all').toLowerCase();
+  const camera = normalizeCamera(o.camera || 'orbit');
+  const duration = clamp(Number(o.duration) || 6, 1, 60);
+  const fps = clamp(Math.round(Number(o.fps) || 24), 12, 60);
+  const resolution = clamp(Math.round(Number(o.resolution) || 1080), 360, 4096);
+  const files = {};
+
+  const wantGLB = format === 'all' || format === 'glb' || format === 'glb_obj';
+  const wantOBJ = format === 'all' || format === 'obj' || format === 'glb_obj';
+  const wantSTL = format === 'all' || format === 'stl' || format === 'obj_stl';
+  const wantPy = o.blender_python !== false;
+  const wantPreview = o.preview !== false;
+
+  if (wantGLB) {
+    const bytes = exportGLB(model);
+    files.glb = await writeBinary(io, dir + '/model.glb', bytes);
+  }
+  if (wantOBJ) {
+    const obj = exportOBJ(model);
+    files.obj = await writeText(io, dir + '/model.obj', obj.obj);
+    files.mtl = await writeText(io, dir + '/model.mtl', obj.mtl);
+  }
+  if (wantSTL) {
+    const bytes = exportSTL(model);
+    files.stl = await writeBinary(io, dir + '/model.stl', bytes);
+  }
+  if (wantPy) {
+    const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+    files.blender_python = await writeText(io, dir + '/scene.py', py);
+  }
+  if (wantPreview) {
+    const html = buildPreviewHtml(model, { camera, duration, fps, resolution });
+    files.preview_html = await writeText(io, dir + '/preview.html', html);
+  }
+
+  const scene = {
+    format: 'blender-forge-scene',
+    version: 1,
+    name: model.name,
+    kind: model.kind,
+    style: model.style,
+    prompt: model.prompt,
+    color: model.color,
+    accent: model.accent,
+    scale: model.scale,
+    camera,
+    duration,
+    fps,
+    resolution,
+    created_at: timestamp(),
+    bounds: model.bounds,
+    triangles: model.triangles,
+    files
+  };
+  files.scene_json = await writeText(io, dir + '/scene.json', JSON.stringify(scene, null, 2));
+  files.readme = await writeText(io, dir + '/README.txt', readmeText(model, files, camera));
+
+  let downloads = null;
+  if (o.export_downloads !== false) {
+    downloads = await exportDownloads(io, files, model);
+  }
+  return { dir, files, scene, downloads };
+}
+
+function modelSummary(model, out, camera) {
+  return {
+    success: true,
+    model: {
+      name: model.name,
+      kind: model.kind,
+      style: model.style,
+      prompt: model.prompt,
+      color: model.color,
+      accent: model.accent,
+      triangles: model.triangles,
+      vertices: model.vertices,
+      materials: model.groups.length,
+      size_m: model.bounds.size.map((v) => round(v, 2)),
+      bounds: model.bounds
+    },
+    camera: camera,
+    camera_label: cameraLabel(camera),
+    files: out.files,
+    folder: out.dir,
+    downloads: out.downloads,
+    next_steps: [
+      'Open preview.html for an instant WebGL preview with camera presets.',
+      'Import model.glb into Blender (File > Import > glTF 2.0) or open scene.py in the Scripting workspace and press Alt+P.',
+      'Ask for a camera move to regenerate scene.py and preview.html: orbit, turntable, dolly, crane, flythrough, tracking, top, isometric or hero.',
+      'For Blender for Android build/deploy help call blender_android.'
+    ]
+  };
+}
+
+async function toolModel(args, io) {
+  const model = buildModel(args || {});
+  const dir = resolveOutDir(args && args.out_dir, defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir,
+    format: (args && args.format) || 'all',
+    camera: (args && args.camera) || 'orbit',
+    duration: args && args.duration,
+    fps: args && args.fps,
+    resolution: args && args.resolution,
+    preview: args && args.preview,
+    blender_python: args && args.blender_python,
+    export_downloads: args && args.export_downloads
+  });
+  return modelSummary(model, out, normalizeCamera((args && args.camera) || 'orbit'));
+}
+
+async function readScene(io, modelPath) {
+  const scenePath = resolveScenePath(modelPath);
+  if (!scenePath) throw new Error('model_path is required when no prompt/kind is given');
+  const raw = await io.readFile({ path: scenePath, encoding: 'utf8' });
+  const text = typeof raw === 'string' ? raw : raw.data;
+  const scene = JSON.parse(text);
+  if (!scene || scene.format !== 'blender-forge-scene') throw new Error('Not a Blender Forge scene.json: ' + scenePath);
+  return { scene, scenePath };
+}
+
+function modelFromScene(scene) {
+  return buildModel({
+    prompt: scene.prompt,
+    kind: scene.kind,
+    style: scene.style,
+    color: scene.color,
+    accent_color: scene.accent,
+    scale: scene.scale,
+    name: scene.name
+  });
+}
+
+async function toolCamera(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) {
+    throw new Error('Provide model_path (a Blender Forge folder or scene.json), or a prompt/kind to build a new model.');
+  }
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const duration = (args && args.duration) || (scene && scene.duration) || 6;
+  const fps = (args && args.fps) || (scene && scene.fps) || 24;
+  const resolution = (args && args.resolution) || (scene && scene.resolution) || 1080;
+  const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+  const html = buildPreviewHtml(model, { camera, duration, fps, resolution });
+  const files = {
+    blender_python: await writeText(io, targetDir + '/scene.py', py),
+    preview_html: await writeText(io, targetDir + '/preview.html', html)
+  };
+  const newScene = Object.assign({}, scene || {
+    format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: model.style,
+    prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
+    created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
+  }, {
+    camera, duration, fps, resolution, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files)
+  });
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, files, camera));
+  let downloads = null;
+  if (!args || args.export_downloads !== false) downloads = await exportDownloads(io, files, model);
+  return {
+    success: true,
+    model: { name: model.name, kind: model.kind, style: model.style, triangles: model.triangles },
+    camera,
+    camera_label: cameraLabel(camera),
+    duration_seconds: Number(duration),
+    fps: Number(fps),
+    resolution: Number(resolution),
+    files,
+    folder: targetDir,
+    downloads,
+    next_steps: [
+      'Open preview.html and press the ' + cameraLabel(camera) + ' preset to watch the move.',
+      'Open scene.py in Blender Scripting and press Alt+P; press Space to play the animation.',
+      'Render > Render Animation writes PNG frames to //blender-forge-render/.'
+    ]
+  };
+}
+
+async function toolScript(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const duration = (args && args.duration) || (scene && scene.duration) || 6;
+  const fps = (args && args.fps) || (scene && scene.fps) || 24;
+  const resolution = (args && args.resolution) || (scene && scene.resolution) || 1080;
+  const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py) };
+  const newScene = Object.assign({}, scene || {
+    format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: model.style,
+    prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
+    created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
+  }, { camera, duration, fps, resolution, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files) });
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, files, camera));
+  return { success: true, model: { name: model.name, triangles: model.triangles }, camera, files, folder: targetDir,
+    next_steps: ['Open scene.py in Blender Scripting and press Alt+P.', 'Press Space to play the camera animation.'] };
+}
+
+async function toolPreview(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const html = buildPreviewHtml(model, { camera });
+  const files = { preview_html: await writeText(io, targetDir + '/preview.html', html) };
+  const newScene = Object.assign({}, scene || {
+    format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: model.style,
+    prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
+    created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
+  }, { camera, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files) });
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  let downloads = null;
+  if (!args || args.export_downloads !== false) downloads = await exportDownloads(io, files, model);
+  return { success: true, model: { name: model.name, triangles: model.triangles }, camera, files, folder: targetDir, downloads };
+}
+
+/* ------------------------------------------------------------ Blender Android */
+
+const ANDROID_GUIDE = {
+  repo: 'https://github.com/amjadlund09-gif/blender_for_android',
+  upstream: 'https://github.com/simfeo/blender/releases/tag/android-alpha-1',
+  credits: 'Blender for Android port by Wanderson M. Pimenta, continuing Simfeo\'s alpha port. Blender by the Blender Foundation.',
+  package: 'org.blender.blender',
+  activity: '.BlenderActivity',
+  min_android: 'Android 12 (API 31)',
+  build_base: '/root/blender_android_deps',
+  apk: '$BUILD_BASE/apk/blender-full-latest.apk'
+};
+
+function androidCommand(task, config, serial) {
+  const cfg = config === 'lite' ? 'lite' : 'full';
+  const adb = serial ? 'adb -s ' + serial : 'adb';
+  const commands = {
+    build_full: ['cd /root/blender-android-fast', 'python3 build_files/android/build.py ' + cfg],
+    repackage: ['cd /root/blender-android-fast', 'python3 build_files/android/build.py ' + cfg + ' --repackage'],
+    reconfigure: ['cd /root/blender-android-fast', 'python3 build_files/android/build.py ' + cfg + ' --reconfigure'],
+    deps: ['cd /root/blender-android-fast', 'build_files/android/deps/build.sh'],
+    install: [adb + ' install -r "$BUILD_BASE/apk/blender-' + cfg + '-latest.apk"'],
+    run: [adb + ' shell am start -n ' + ANDROID_GUIDE.package + '/' + ANDROID_GUIDE.activity],
+    crash_log: [adb + ' logcat -d -b crash'],
+    screenshot: [adb + ' exec-out screencap -p > shot.png'],
+    clear_payload: [adb + ' shell pm clear ' + ANDROID_GUIDE.package],
+    push_payload: ['unzip -p "$BUILD_BASE/android_apk_stage_' + cfg + '/assets/blender_runtime.zip" scripts/path/to/file.py']
+  };
+  return commands[task] || commands.build_full;
+}
+
+function toolAndroid(args) {
+  const task = String((args && args.task) || 'build_full').toLowerCase();
+  const config = String((args && args.config) || 'full').toLowerCase() === 'lite' ? 'lite' : 'full';
+  const serial = String((args && args.serial) || '').trim();
+  const commands = androidCommand(task, config, serial);
+  const notes = [];
+  if (task === 'build_full') {
+    notes.push('A full build is 20+ minutes; an incremental C++ change is about 5 minutes. Run it in the background and grep the log for success.');
+    notes.push('Fast path only swaps libblender.so. A change under scripts/, assets/ or release/datafiles needs --repackage.');
+    notes.push('A version or DNA change needs --reconfigure; otherwise the app installs but dies before the first log line.');
+    notes.push('BUILD_BASE is not exported by the login shell; build.py auto-detects /root/blender_android_deps but you can pass --build-base.');
+    notes.push('Exit codes through wsl.exe are unreliable; grep the log for "archive]" or "error:" instead.');
+  }
+  if (task === 'repackage') notes.push('Use this for Python, keymap, datafile, asset or manifest changes.');
+  if (task === 'reconfigure') notes.push('Use after a DNA/version change or a feature-flag change.');
+  if (task === 'install' || task === 'run') notes.push('Confirm the process survived startup: adb shell "for i in 1 2 3 4 5 6; do sleep 2; pidof org.blender.blender; done".');
+  if (task === 'clear_payload') notes.push('WARNING: pm clear erases user preferences and the extracted Blender runtime. Ask the user before running it.');
+  if (task === 'crash_log') notes.push('Android keeps native crashes in a separate buffer; logcat -d alone will not show them.');
+  if (task === 'screenshot') notes.push('Check mCurrentFocus first so you know which window the screenshot contains.');
+  return {
+    success: true,
+    task,
+    config,
+    package: ANDROID_GUIDE.package,
+    activity: ANDROID_GUIDE.activity,
+    commands,
+    notes,
+    source_map: task === 'source_map' ? {
+      guide: 'ANDROID_AI_GUIDE.md',
+      build: 'build_files/android/build.py',
+      env: 'build_files/android/env.sh',
+      features: ['build_files/android/android_features_common.cmake', 'build_files/android/android_features_full.cmake', 'build_files/android/android_features_lite.cmake'],
+      apk: 'build_files/android/apk/app',
+      tests: 'build_files/android/tests/README.md',
+      skills: ['.claude/skills/android-build/SKILL.md', '.claude/skills/android-crash-debug/SKILL.md']
+    } : undefined,
+    guide: ANDROID_GUIDE,
+    skill: 'blender-android-build',
+    detail_file: 'ANDROID_AI_GUIDE.md',
+    next: task === 'source_map' ? 'Read the bundled skill detail files for the full guide.' : 'Run the commands in the Blender for Android checkout. The full guide is in the blender-android-build skill.'
+  };
+}
+
+function toolCatalog() {
+  return {
+    success: true,
+    models: MODEL_KINDS.filter((k) => k !== 'auto').map((id) => ({ id, label: titleCase(id), example: ({
+      car: 'a red sports car', chair: 'a wooden dining chair', table: 'a long oak table', house: 'a small cottage',
+      tree: 'a low-poly pine tree', robot: 'a friendly blue robot', mug: 'a white coffee mug', sword: 'a fantasy sword',
+      lamp: 'a floor lamp', rocket: 'a retro rocket', plane: 'a small propeller plane', human: 'a low-poly character',
+      cube: 'a glowing cube', sphere: 'a faceted sphere', torus: 'a chrome torus', abstract: 'an abstract sculpture'
+    })[id] })),
+    cameras: CAMERA_PRESETS,
+    formats: ['glb', 'obj', 'stl', 'all'],
+    workflows: [
+      'Model: blender_model {prompt:"red sports car"}',
+      'Camera: blender_camera {model_path:"~/blender-forge/red-sports-car-...", camera:"orbit"}',
+      'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
+      'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
+      'Android build: blender_android {task:"repackage", config:"full"}'
+    ]
+  };
+}
+
+async function toolSelftest(args, io) {
+  const model = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', camera: 'orbit' });
+  const glb = exportGLB(model);
+  const obj = exportOBJ(model);
+  const stl = exportSTL(model);
+  const py = exportBlenderPython(model, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
+  const html = buildPreviewHtml(model, { camera: 'orbit' });
+  const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const magic = dv.getUint32(0, true);
+  const checks = {
+    glb_magic: magic === 0x46546C67,
+    glb_size: glb.byteLength,
+    glb_triangles: model.triangles,
+    obj_has_faces: /\nf \d+\/\/\d+/.test(obj.obj),
+    mtl_has_material: /newmtl /.test(obj.mtl),
+    stl_size: stl.byteLength,
+    python_has_bpy: /import bpy/.test(py) && /from_pydata/.test(py),
+    python_has_camera: /camera_path/.test(py),
+    html_has_webgl: /getContext\('webgl'/.test(html) && html.length > 10000
+  };
+  checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
+  const out = { success: true, checks, model: { name: model.name, triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, bounds: model.bounds } };
+  if (args && args.write_files) {
+    const dir = FORGE_ROOT + '/_selftest';
+    out.files = {
+      glb: await writeBinary(io, dir + '/model.glb', glb),
+      obj: await writeText(io, dir + '/model.obj', obj.obj),
+      mtl: await writeText(io, dir + '/model.mtl', obj.mtl),
+      stl: await writeBinary(io, dir + '/model.stl', stl),
+      blender_python: await writeText(io, dir + '/scene.py', py),
+      preview_html: await writeText(io, dir + '/preview.html', html)
+    };
+    out.folder = dir;
+  }
+  return out;
+}
+
+async function runTool(name, args, io) {
+  const input = args || {};
+  const IO = io || defaultIO();
+  switch (name) {
+    case 'blender_model': return await toolModel(input, IO);
+    case 'blender_camera': return await toolCamera(input, IO);
+    case 'blender_script': return await toolScript(input, IO);
+    case 'blender_preview': return await toolPreview(input, IO);
+    case 'blender_android': return toolAndroid(input);
+    case 'blender_catalog': return toolCatalog(input);
+    case 'blender_selftest': return await toolSelftest(input, IO);
+    default: throw new Error('Unknown MCP tool: ' + name);
+  }
+}
+
+/* ===== 90-entry.js ===== */
+
+/* MCP entry point. */
+
+if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!message || message.type !== 'mcp_tool_call') return false;
+    (async () => {
+      return await runTool(message.tool, message.args || {}, defaultIO());
+    })()
+      .then((result) => sendResponse({
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+        isError: false,
+        ...(result && typeof result === 'object' ? result : { value: result })
+      }))
+      .catch((err) => sendResponse({
+        isError: true,
+        error: err && err.message ? err.message : String(err),
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            success: false,
+            stop_loop: true,
+            error: err && err.message ? err.message : String(err)
+          }, null, 2)
+        }]
+      }));
+    return true;
+  });
+  console.log('[' + PLUGIN_ID + '] worker ready v' + PLUGIN_VERSION);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
+    exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
+    toolModel, toolCamera, toolScript, toolPreview, toolAndroid, toolCatalog, toolSelftest
+  };
+}

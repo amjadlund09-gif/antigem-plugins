@@ -1,0 +1,144 @@
+# Blender Forge · AI 3D Model & Camera Studio
+
+An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
+low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
+
+- **Plugin id:** `blender-forge`
+- **Version:** 1.0.0
+- **Tools:** 7
+- **Skills:** 7 guides (1 main + 6 detail files) + upstream reference material
+- **Licence:** GPL-3.0-or-later
+
+## Install
+
+**From the repository (recommended)**
+
+1. AntiGem → **Custom AntiGem Plugins** → **Repositories**.
+2. Add `https://github.com/amjadlund09-gif/antigem-plugins`.
+3. Open the repository and install **Blender Forge · AI 3D Model & Camera Studio**.
+4. Refresh/restart AntiGem if the tools do not appear immediately.
+
+**From a ZIP**
+
+1. Download `blender-forge-1.0.0.zip` from the repository's **Releases** page.
+2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
+3. Enable the plugin and start a new chat.
+
+## What it can make
+
+| Family | Examples | Car styles |
+| --- | --- | --- |
+| Vehicles | car, plane, rocket | `sports`, `sedan`, `suv`, `pickup`, `race` |
+| Props | chair, table, mug, sword, lamp, tree, house, robot | — |
+| Characters | stylised human | — |
+| Primitives | cube, sphere, torus, abstract sculpture | — |
+
+Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and hex (`#7C3AED`).
+`scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
+any time.
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `blender_model` | Generate the model and all files. **Start here.** |
+| `blender_camera` | Change the camera move on an existing scene, or build a new model with a move. |
+| `blender_script` | Write only the Blender Python scene. |
+| `blender_preview` | Write only the offline WebGL viewer. |
+| `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
+| `blender_catalog` | List model families, car styles, camera presets and formats. |
+| `blender_selftest` | Check the exporters with a built-in test car. |
+
+### Example calls
+
+```json
+{"tool":"blender_model","args":{"prompt":"a red sports car","camera":"turntable"}}
+{"tool":"blender_model","args":{"prompt":"a low-poly pine tree","camera":"crane","resolution":1440}}
+{"tool":"blender_model","args":{"prompt":"a friendly blue robot","camera":"orbit","duration":8}}
+{"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
+{"tool":"blender_android","args":{"task":"repackage","config":"full"}}
+```
+
+## Files
+
+Default folder: `~/blender-forge/<slug>-<timestamp>/`, with a phone copy in
+`/sdcard/Download/BlenderForge/<slug>/`.
+
+| File | Use |
+| --- | --- |
+| `model.glb` | glTF 2.0 binary — Blender, Godot, Unity, Three.js, any viewer |
+| `model.obj` + `model.mtl` | Universal mesh and materials |
+| `model.stl` | Binary STL for 3D printing |
+| `scene.py` | Blender 4.x/5.x: mesh, materials, lights, ground, animated camera |
+| `preview.html` | Offline WebGL viewer with 9 camera presets, no CDN or network |
+| `scene.json` | Prompt, colours, scale, camera and paths for regeneration |
+| `README.txt` | Human-readable summary and open instructions |
+
+## Camera presets
+
+`orbit` · `turntable` · `dolly` · `crane` · `flythrough` · `tracking` · `static` (hero 3/4) ·
+`top` · `isometric`
+
+`duration` (1–60 s), `fps` (12–60) and `resolution` (360–4096) control the Blender animation and
+render setup. The preview plays the same moves in real time.
+
+## Skills included
+
+- `blender-forge` — main workflow and tool map
+- `modeling` — prompt patterns, car styles, scale, materials, extending the library
+- `cameras` — choosing and tuning camera moves
+- `blender-scene` — `scene.py` internals, axis conversion, rendering, troubleshooting
+- `blender-android` — build, package, deploy and crash-debug the Blender for Android port
+- `3d-model-animation` — low-poly, GLB, engine and animation conventions
+- `files-and-paths` — output layout, `scene.json`, sharing and cleanup
+- `reference/` — the upstream Blender for Android guides (GPL, attribution inside)
+
+## Requirements
+
+- AntiGem with plugin support (`manifest_version: 3`).
+- Permissions: `storage`, `antigemFiles` (write generated files).
+- No network access is used. Everything is generated on the phone.
+- Blender is optional: the GLB/OBJ/STL work in any 3D app, and `scene.py` needs Blender 4.x/5.x to
+  run. The preview needs only a WebGL-capable browser/WebView.
+
+## Development
+
+The plugin is built from small source files:
+
+```
+src/00-util.js       constants, colours, prompt parsing
+src/10-geometry.js   mesh helpers and Scene
+src/20-models.js     model family builders
+src/30-export.js     GLB / OBJ / STL
+src/35-blender.js    Blender Python generation
+src/40-preview.js    offline WebGL viewer
+src/50-tools.js      tool handlers, file output, Android knowledge base
+src/90-entry.js      MCP listener
+build.py             concatenates src/*.js -> worker.js
+test/test.js         exporter and tool tests
+test/render.js       CPU rasterizer for visual checks
+```
+
+```bash
+python3 build.py
+node --check worker.js
+node test/test.js
+node test/render.js
+```
+
+## Privacy
+
+The plugin does not make network requests and does not collect telemetry. It reads only the paths
+you pass to it and writes only under `~/blender-forge` and `/sdcard/Download/BlenderForge` unless
+you give an explicit `out_dir`.
+
+## Credits and licence
+
+- **Blender for Android** port by **Wanderson M. Pimenta**, continuing **Simfeo**'s alpha port.
+  Source guides are bundled under `skills/blender-forge/reference/` with attribution.
+- **Blender** © Blender Foundation, GPL-3.0-or-later — <https://www.blender.org>.
+- The `3d-model-animation` guide is adapted from the user's own OpenCode skill collection.
+- Blender Forge is an independent project, not affiliated with or endorsed by the Blender
+  Foundation.
+
+Licensed under the **GNU General Public License v3.0 or later**. See `LICENSE`.

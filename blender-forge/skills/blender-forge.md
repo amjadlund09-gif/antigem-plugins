@@ -1,0 +1,133 @@
+---
+name: Blender Forge — real 3D models & camera moves
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+---
+
+# Blender Forge
+
+Blender Forge turns a sentence into **real geometry on disk**: a glTF binary (`.glb`), OBJ + MTL,
+binary STL, a ready-to-run Blender Python scene, a self-contained WebGL preview and a `scene.json`
+that remembers everything.
+
+## Golden rule
+
+When the user asks for a model — "make me a car model", " ek red sports car banao", "create a
+wooden chair" — **call `blender_model` immediately**. Never answer with a description, a code
+snippet or an offer to generate it later. Generate it, then report the saved files and folder.
+
+The only exception is when the user is clearly asking a question *about* 3D work rather than asking
+for an asset. When in doubt, generate.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `blender_model` | Builds a model and writes GLB, OBJ+MTL, STL, `scene.py`, `preview.html`, `scene.json`, `README.txt`. Start here. |
+| `blender_camera` | Rebuilds an existing model from `scene.json` and rewrites `scene.py` + `preview.html` with another camera move. |
+| `blender_script` | Writes only the Blender Python scene (`scene.py`) for an existing or new model. |
+| `blender_preview` | Writes only the offline WebGL viewer (`preview.html`). |
+| `blender_android` | Returns exact commands and traps for building, packaging, installing and debugging the Blender for Android port. |
+| `blender_catalog` | Lists supported model families, car styles, camera presets and formats. |
+| `blender_selftest` | Builds a test car in memory and checks GLB/OBJ/STL/Python/HTML output. Run it if something looks broken. |
+
+## Quick workflows
+
+**A model**
+```json
+{"prompt": "a red sports car", "camera": "orbit"}
+```
+`blender_model` picks the kind and style from the prompt. Pass `kind`, `style`, `color` or
+`accent_color` to override an inference. Prompt colour words and `#RRGGBB` values are understood.
+
+**A camera change on an existing model**
+```json
+{"model_path": "~/blender-forge/red-car-20261205-112924/scene.json", "camera": "turntable", "duration": 8}
+```
+A folder also works. The tool rebuilds the same geometry deterministically and rewrites the scene.
+
+**A model plus a camera move in one call**
+```json
+{"prompt": "a friendly blue robot", "camera": "crane", "duration": 6, "resolution": 1080}
+```
+
+**Blender Python only**
+```json
+{"prompt": "a wooden dining chair", "camera": "dolly"}
+```
+
+**Blender for Android help**
+```json
+{"task": "repackage", "config": "full", "serial": "emulator-5554"}
+```
+
+## Model families
+
+`car` (styles: `sports`, `sedan`, `suv`, `pickup`, `race`), `chair`, `table`, `house`, `tree`
+(broadleaf or pine), `robot`, `mug`, `sword`, `lamp`, `rocket`, `plane`, `human`, `cube`,
+`sphere`, `torus`, `abstract`. `auto` infers the kind from the prompt.
+
+Aim for 200–5,000 triangles per prop; the library currently produces roughly 12–2,200 triangles.
+Pass `scale` (0.05–100) to resize in metres.
+
+## Camera presets
+
+`orbit` (default), `turntable`, `dolly`, `crane`, `flythrough`, `tracking`, `static` (hero 3/4),
+`top`, `isometric`. Aliases such as `360`, `push in`, `fly by`, `overhead`, `iso` are accepted.
+`duration` is seconds (1–60, default 6), `fps` 12–60 (default 24), `resolution` 360–4096 (default 1080).
+
+## Files and folders
+
+Default output: `~/blender-forge/<slug>-<YYYYMMDD-HHMMSS>/`
+Default phone copy: `/sdcard/Download/BlenderForge/<slug>/`
+
+Every generated folder contains:
+
+| File | Purpose |
+| --- | --- |
+| `model.glb` | glTF 2.0 binary — Blender, Godot, Unity, Three.js, any glTF viewer |
+| `model.obj` / `model.mtl` | Universal mesh + materials for older tools and slicers |
+| `model.stl` | Binary STL for 3D printing |
+| `scene.py` | Blender 4.x/5.x Python: mesh, materials, lights, ground, animated camera |
+| `preview.html` | Offline WebGL viewer with all nine camera presets; no internet needed |
+| `scene.json` | Prompt, colours, scale, camera and file paths for regeneration |
+| `README.txt` | Human-readable summary and open instructions |
+
+`out_dir` accepts `~/…`, `/sdcard/…` or `/storage/emulated/0/…`; any other value becomes a folder
+under `~/blender-forge/`. Set `export_downloads: false` to skip the `/sdcard/Download` copy.
+
+## Reporting to the user
+
+After a call, report in the user's language:
+
+1. what was generated (kind/style, triangle count, size in metres);
+2. the folder path and the key files;
+3. the one-line next step — tap `preview.html` to see it, or open `scene.py` in Blender and press
+   **Alt+P**, then **Space** to play the camera move.
+
+Do not paste the whole `scene.py` or base64 data. Do not claim a file exists unless the tool result
+contains its path.
+
+## Detail files
+
+Read the matching file when the task needs more than the quick path:
+
+| File | When |
+| --- | --- |
+| `modeling.md` | Prompt patterns, styles, colours, scale, material palette, quality checks, extending the library |
+| `cameras.md` | Choosing and tuning camera moves, preview controls, animation and render settings |
+| `blender-scene.md` | How `scene.py` works, axis conversion, materials/lights, EEVEE, rendering, importing GLB |
+| `blender-android.md` | Building, packaging, installing and crash-debugging Blender for Android |
+| `3d-model-animation.md` | Low-poly modelling conventions, GLB/Three.js/Bpy animation guidance |
+| `files-and-paths.md` | Output layout, paths, scene.json editing, cleanup and sharing |
+
+Reference material copied from the Blender for Android source is in `reference/`; see
+`reference/README.md` for attribution and licence notes.
+
+## Failure behaviour
+
+- If a tool returns `isError: true`, read `error`, fix the arguments and retry once.
+- `Provide model_path (…)` means the camera/script/preview tool had neither an existing scene nor a
+  prompt/kind. Pass one.
+- `Not a Blender Forge scene.json` means the path is wrong or the JSON was edited. Run
+  `blender_model` again for a fresh scene.
+- If exports look corrupt, call `blender_selftest` and report the failing check.
