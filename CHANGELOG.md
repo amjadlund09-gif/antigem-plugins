@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — 2026-12-05
+
+Scene Composer.
+
+- New `blender_sceneComposer` tool: combines multiple models into one scene.
+- Parse prompts like "a red car and a blue tree".
+- Generates combined scene.py and scene.json.
+- 9 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.2.0 — 2026-12-05
 
 Render Studio.

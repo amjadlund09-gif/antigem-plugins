@@ -3307,6 +3307,167 @@ async function toolStyle(args, io) {
     next_steps: ['Style preset applied. Open scene.py in Blender to edit materials.'] };
 }
 
+async function toolSceneComposer(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  // Parse prompt for multiple objects
+  const prompt = String(args && args.prompt || '');
+  const objects = parseScenePrompt(prompt);
+  if (!objects || objects.length === 0) throw new Error('Could not parse objects from prompt. Use format: "a red car and a blue tree"');
+  // Build model for first object
+  let firstModel = buildModel({prompt: objects[0].prompt, kind: objects[0].kind, style: objects[0].style, color: objects[0].color});
+  // Apply styles/colors from other objects
+  for (let i = 1; i < objects.length; i++) {
+    const obj = objects[i];
+    const m = buildModel({prompt: obj.prompt, kind: obj.kind, style: obj.style, color: obj.color});
+    // Merge geometries and materials
+    firstModel = mergeModels(firstModel, m, obj.position, obj.rotation, obj.scale);
+  }
+  // Use first model's prompt/kind for directory naming
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(firstModel));
+  const py = exportBlenderPython(firstModel, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
+  const html = buildPreviewHtml(firstModel, { camera: 'orbit' });
+  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
+    preview_html: await writeText(io, targetDir + '/preview.html', html) };
+  // Create combined scene.json
+  const combinedScene = {
+    format: 'blender-forge-scene', version: 1, name: firstModel.name,
+    kind: firstModel.kind, style: firstModel.style,
+    prompt: firstModel.prompt,
+    color: firstModel.color, accent: firstModel.accent, scale: firstModel.scale,
+    created_at: timestamp(), bounds: firstModel.bounds, triangles: firstModel.triangles,
+    objects: objects.map((o, idx) => ({
+      name: o.name || `object-${idx}`,
+      kind: o.kind, style: o.style, color: o.color,
+      position: o.position || [0, 0, 0],
+      rotation: o.rotation || [0, 0, 0],
+      scale: o.scale !== undefined ? o.scale : 1
+    })),
+    updated_at: timestamp(),
+    files: Object.assign({}, files)
+  };
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(combinedScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(firstModel, combinedScene.files, firstModel.camera || 'orbit'));
+  return {
+    success: true,
+    model: {
+      name: firstModel.name, kind: firstModel.kind, style: firstModel.style,
+      triangles: firstModel.triangles, vertices: firstModel.vertices, materials: firstModel.groups.length
+    },
+    objects: combinedScene.objects,
+    files,
+    folder: targetDir,
+    next_steps: [
+      'Open scene.py in Blender to adjust positions and play the animation.',
+      'Use the combined scene for a complete environment setup.'
+    ]
+  };
+}
+
+/* Helper: parse scene prompt for multiple objects */
+function parseScenePrompt(prompt) {
+  if (!prompt) return null;
+  const t = prompt.toLowerCase();
+  const objects = [];
+  // Simple parsing: split by "and" or look for known patterns
+  const parts = t.split(/and|&/);
+  for (const part of parts) {
+    const p = part.trim();
+    if (!p) continue;
+    // Try to detect kind
+    let kind = 'abstract';
+    let style = 'default';
+    let color = null;
+    // Check known kinds
+    const kindPatterns = [
+      ['car', /\b(car|vehicle|automobile)/],
+      ['chair', /\b(chair|seat)/],
+      ['table', /\b(table|desk)/],
+      ['house', /\b(house|home|cottage)/],
+      ['tree', /\b(tree|pine)/],
+      ['robot', /\b(robot|mech)/],
+      ['mug', /\b(mug|cup)/],
+      ['sword', /\b(sword|blade)/],
+      ['lamp', /\b(lamp|light)/],
+      ['rocket', /\b(rocket|plane)/],
+    ];
+    for (const [k, re] of kindPatterns) {
+      if (re.test(t)) { kind = k; break; }
+    }
+    // Check color
+    const detectedColor = detectColor(p);
+    if (detectedColor) color = detectedColor;
+    objects.push({prompt: p, kind, style, color});
+  }
+  return objects.length > 0 ? objects : null;
+}
+
+/* Helper: merge two models with positions */
+function mergeModels(baseModel, additionalModel, pos, rot, scale) {
+  // Simple position offset merge
+  const posArr = Array.isArray(pos) ? pos : [0, 0, 0];
+  const rotArr = Array.isArray(rot) ? rot : [0, 0, 0];
+  const scaleVal = scale !== undefined ? scale : 1;
+  
+  const merged = buildModel({
+    prompt: `${baseModel.prompt} + ${additionalModel.prompt}`,
+    kind: baseModel.kind,
+    style: baseModel.style,
+    color: baseModel.color,
+    scale: baseModel.scale * scaleVal
+  });
+  
+  // Add additional model's meshes with position offset
+  for (const g of additionalModel.groups) {
+    const newGroup = {
+      name: g.name,
+      color: g.color,
+      metallic: g.metallic,
+      roughness: g.roughness,
+      emissive: g.emissive,
+      positions: g.positions.map((p, i) => {
+        // Apply simple translation
+        return [p[0] + posArr[0], p[1] + posArr[1], p[2] + posArr[2]];
+      }),
+      normals: g.normals,
+      indices: g.indices
+    };
+    merged.groups.push(newGroup);
+  }
+  
+  // Recalculate bounds
+  merged.bounds = {
+    min: [
+      Math.min(baseModel.bounds.min[0], additionalModel.bounds.min[0] + posArr[0]),
+      Math.min(baseModel.bounds.min[1], additionalModel.bounds.min[1] + posArr[1]),
+      Math.min(baseModel.bounds.min[2], additionalModel.bounds.min[2] + posArr[2])
+    ],
+    max: [
+      Math.max(baseModel.bounds.max[0], additionalModel.bounds.max[0] + posArr[0]),
+      Math.max(baseModel.bounds.max[1], additionalModel.bounds.max[1] + posArr[1]),
+      Math.max(baseModel.bounds.max[2], additionalModel.bounds.max[2] + posArr[2])
+    ],
+    size: [
+      Math.max(baseModel.bounds.size[0], additionalModel.bounds.size[0]),
+      Math.max(baseModel.bounds.size[1], additionalModel.bounds.size[1]),
+      Math.max(baseModel.bounds.size[2], additionalModel.bounds.size[2])
+    ],
+    center: [
+      (merged.bounds.min[0] + merged.bounds.max[0]) / 2,
+      (merged.bounds.min[1] + merged.bounds.max[1]) / 2,
+      (merged.bounds.min[2] + merged.bounds.max[2]) / 2
+    ]
+  };
+  merged.triangles = baseModel.triangles + additionalModel.triangles;
+  merged.vertices = baseModel.vertices + additionalModel.vertices;
+  
+  return merged;
+}
+
 function toolCatalog() {
   return {
     success: true,
@@ -3404,6 +3565,7 @@ async function runTool(name, args, io) {
     case 'blender_preview': return await toolPreview(input, IO);
     case 'blender_render': return await toolRender(input, IO);
     case 'blender_style': return await toolStyle(input, IO);
+    case 'blender_sceneComposer': return await toolSceneComposer(input, IO);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
     case 'blender_selftest': return await toolSelftest(input, IO);
