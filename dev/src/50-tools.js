@@ -31,6 +31,16 @@ function bytesToBase64(bytes) {
   }
   return out.join('');
 }
+function bytesIncludeAscii(bytes, text) {
+  const n = text.length;
+  outer: for (let i = 0; i <= bytes.length - n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (bytes[i + j] !== text.charCodeAt(j)) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
 async function writeText(io, path, text) {
   const res = await io.writeFile({ path, data: String(text), encoding: 'utf8' });
   return (res && res.path) || path;
@@ -87,6 +97,23 @@ function readmeText(model, files, camera) {
       lines.push('  ' + filenameOf(files[key]).padEnd(17) + (key === 'render_gif' ? 'Animated 360-degree turntable; share it in any chat app.' : 'PNG still rendered on the CPU; no WebGL needed.'));
     }
   }
+  if (files && files.animation_json) {
+    lines.push(
+      '',
+      'ANIMATION',
+      '  animation.json   Keyframe times, rotations, translations and scale.',
+      '  model.glb        Includes the animation clip; play it in any glTF viewer.',
+      '  scene.py         Keyframes the BlenderForge_AnimRoot empty; press Space to play.'
+    );
+  }
+  if (model && model.material_lab && model.material_lab.preset && model.material_lab.preset !== 'original') {
+    lines.push('', 'MATERIAL LAB');
+    lines.push('  Preset: ' + model.material_lab.label + ' — ' + model.material_lab.description);
+    if (model.material_lab.parts && model.material_lab.parts.length) {
+      lines.push('  Parts : ' + model.material_lab.parts.map((p) => p.part + '=' + p.color).join(', '));
+    }
+    lines.push('  Blender scene.py adds procedural wood/marble/rust/carbon/holo/ice/lava/concrete nodes where supported.');
+  }
   lines.push(
     '',
     'OPEN IN BLENDER',
@@ -126,6 +153,8 @@ async function writeModelOutputs(io, model, opts) {
   const duration = clamp(Number(o.duration) || 6, 1, 60);
   const fps = clamp(Math.round(Number(o.fps) || 24), 12, 60);
   const resolution = clamp(Math.round(Number(o.resolution) || 1080), 360, 4096);
+  const animation = o.animation || null;
+  const materials = o.materials || model.material_lab || null;
   const files = {};
 
   const wantGLB = format === 'all' || format === 'glb' || format === 'glb_obj';
@@ -135,7 +164,7 @@ async function writeModelOutputs(io, model, opts) {
   const wantPreview = o.preview !== false;
 
   if (wantGLB) {
-    const bytes = exportGLB(model);
+    const bytes = exportGLB(model, { animation });
     files.glb = await writeBinary(io, dir + '/model.glb', bytes);
   }
   if (wantOBJ) {
@@ -148,12 +177,28 @@ async function writeModelOutputs(io, model, opts) {
     files.stl = await writeBinary(io, dir + '/model.stl', bytes);
   }
   if (wantPy) {
-    const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+    const py = exportBlenderPython(model, { camera, duration, fps, resolution, animation });
     files.blender_python = await writeText(io, dir + '/scene.py', py);
   }
   if (wantPreview) {
-    const html = buildPreviewHtml(model, { camera, duration, fps, resolution });
+    const html = buildPreviewHtml(model, { camera, duration, fps, resolution, animation });
     files.preview_html = await writeText(io, dir + '/preview.html', html);
+  }
+  if (animation) {
+    files.animation_json = await writeText(io, dir + '/animation.json', JSON.stringify({
+      format: 'blender-forge-animation',
+      version: 1,
+      name: animation.name,
+      label: animation.label,
+      description: animation.description,
+      duration: animation.duration,
+      fps: animation.fps,
+      loop: animation.loop,
+      amplitude: animation.amplitude,
+      tracks: animation.tracks,
+      interpolation: animation.interpolation,
+      keys: animation.keys
+    }, null, 2));
   }
 
   const scene = {
@@ -170,6 +215,8 @@ async function writeModelOutputs(io, model, opts) {
     duration,
     fps,
     resolution,
+    animation: animation ? animationSummary(animation) : null,
+    materials: materials || null,
     created_at: timestamp(),
     bounds: model.bounds,
     triangles: model.triangles,
@@ -243,7 +290,7 @@ async function readScene(io, modelPath) {
 }
 
 function modelFromScene(scene) {
-  return buildModel({
+  const model = buildModel({
     prompt: scene.prompt,
     kind: scene.kind,
     style: scene.style,
@@ -252,6 +299,13 @@ function modelFromScene(scene) {
     scale: scene.scale,
     name: scene.name
   });
+  if (scene && scene.materials) applyMaterialLab(model, scene.materials);
+  return model;
+}
+
+function animationFromScene(model, scene) {
+  if (!scene || !scene.animation) return null;
+  return buildAnimation(model, scene.animation);
 }
 
 async function toolCamera(args, io) {
@@ -583,6 +637,393 @@ async function toolSceneComposer(args, io) {
   };
 }
 
+/* ------------------------------------------------------------ animation / material / batch */
+
+async function toolAnimation(args, io) {
+  let scene = null, dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const requested = String((args && (args.animation || args.preset)) || (scene && scene.animation && scene.animation.name) || 'spin').toLowerCase();
+  const animation = buildAnimation(model, {
+    animation: requested,
+    duration: (args && args.duration) || (scene && scene.duration),
+    fps: (args && args.fps) || (scene && scene.fps),
+    amplitude: (args && args.amplitude) || (scene && scene.animation && scene.animation.amplitude),
+    loop: args && args.loop
+  });
+  if (!animation && normalizeAnimation(requested) !== 'none') {
+    throw new Error('Unknown animation "' + requested + '". Use one of: ' + ANIMATION_PRESETS.map((p) => p.id).join(', '));
+  }
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir: targetDir,
+    format: (args && args.format) || 'all',
+    camera,
+    duration: animation ? animation.duration : ((args && args.duration) || (scene && scene.duration) || 6),
+    fps: animation ? animation.fps : ((args && args.fps) || (scene && scene.fps) || 24),
+    resolution: (args && args.resolution) || (scene && scene.resolution) || 1080,
+    preview: args && args.preview,
+    blender_python: args && args.blender_python,
+    animation,
+    materials: (scene && scene.materials) || null,
+    export_downloads: args && args.export_downloads
+  });
+  const mergedFiles = Object.assign({}, (scene && scene.files) || {}, out.files);
+  if (!animation) delete mergedFiles.animation_json;
+  const newScene = Object.assign({}, out.scene, {
+    files: mergedFiles,
+    animation: animation ? animationSummary(animation) : null,
+    materials: (scene && scene.materials) || out.scene.materials || null,
+    updated_at: timestamp()
+  });
+  out.files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  out.files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, mergedFiles, camera));
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    animation: animation ? animationSummary(animation) : null,
+    camera,
+    camera_label: cameraLabel(camera),
+    files: out.files,
+    folder: targetDir,
+    downloads: out.downloads,
+    next_steps: animation ? [
+      'Open preview.html — the model now plays the "' + animation.label + '" animation in real time.',
+      'Import model.glb into Blender, Godot, Unity or Three.js; the clip is named BF_' + animation.name + '.',
+      'Open scene.py in Blender and press Space to play both the model animation and the camera move.'
+    ] : [
+      'Animation removed. preview.html and scene.py are now static.',
+      'Call blender_animation again with a preset such as spin, hover or walk.'
+    ]
+  };
+}
+
+async function toolPaint(args, io) {
+  let scene = null, dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const preset = String((args && (args.material || args.preset || args.finish)) || 'original').toLowerCase();
+  const parts = args && (args.parts || args.groups);
+  const lab = applyMaterialLab(model, {
+    preset,
+    color: args && args.color,
+    accent_color: args && args.accent_color,
+    parts
+  });
+  const animation = scene ? animationFromScene(model, scene) : ((args && args.animation) ? buildAnimation(model, {
+    animation: args.animation,
+    duration: args.duration,
+    fps: args.fps,
+    amplitude: args.amplitude,
+    loop: args.loop
+  }) : null);
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const materials = {
+    preset: lab.preset,
+    label: lab.label,
+    description: lab.description,
+    parts: lab.parts,
+    unresolved: lab.unresolved
+  };
+  const out = await writeModelOutputs(io, model, {
+    dir: targetDir,
+    format: (args && args.format) || 'all',
+    camera,
+    duration: animation ? animation.duration : ((args && args.duration) || (scene && scene.duration) || 6),
+    fps: animation ? animation.fps : ((args && args.fps) || (scene && scene.fps) || 24),
+    resolution: (args && args.resolution) || (scene && scene.resolution) || 1080,
+    preview: args && args.preview,
+    blender_python: args && args.blender_python,
+    animation,
+    materials,
+    export_downloads: args && args.export_downloads
+  });
+  const mergedFiles = Object.assign({}, (scene && scene.files) || {}, out.files);
+  const newScene = Object.assign({}, out.scene, {
+    files: mergedFiles,
+    materials,
+    animation: animation ? animationSummary(animation) : null,
+    updated_at: timestamp()
+  });
+  out.files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  out.files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, mergedFiles, camera));
+  const note = (lab.preset === 'original' && !lab.parts.length && !(args && (args.color || args.accent_color)))
+    ? 'No preset, colour or part override was supplied, so the files were rewritten unchanged.'
+    : null;
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    material: materials,
+    note,
+    animation: animation ? animationSummary(animation) : null,
+    camera,
+    camera_label: cameraLabel(camera),
+    files: out.files,
+    folder: targetDir,
+    downloads: out.downloads,
+    next_steps: [
+      'Open preview.html to inspect the new material palette in the WebGL viewer.',
+      'Open scene.py in Blender: procedural wood, marble, rust, carbon, holo, ice, lava and concrete nodes are added where supported.',
+      'The GLB/OBJ/MTL carry the PBR factors and per-part colours; procedural textures live in the Blender scene.'
+    ]
+  };
+}
+
+async function exportPackDownloads(io, pack, extras) {
+  const dest = DOWNLOADS_ROOT + '/' + slugify(pack.name);
+  const out = {};
+  for (const item of pack.items) {
+    for (const [key, path] of Object.entries(item.files || {})) {
+      if (!path) continue;
+      const to = dest + '/' + item.dirName + '/' + filenameOf(path);
+      try {
+        const res = await io.copyFile({ from: path, to });
+        out[item.dirName + '/' + key] = (res && res.path) || to;
+      } catch (e) { /* keep going */ }
+    }
+  }
+  for (const [key, path] of Object.entries(extras || {})) {
+    if (!path) continue;
+    const to = dest + '/' + filenameOf(path);
+    try {
+      const res = await io.copyFile({ from: path, to });
+      out[key] = (res && res.path) || to;
+    } catch (e) { /* keep going */ }
+  }
+  return { dir: dest, files: out, ok: Object.keys(out).length > 0 };
+}
+
+async function toolBatch(args, io) {
+  const a = args || {};
+  const items = parseBatchItems(a);
+  const packName = String(a.name || ('asset-pack-' + sceneStamp()));
+  const baseDir = resolveOutDir(a.out_dir, FORGE_ROOT + '/' + slugify(packName));
+  const camera = normalizeCamera(a.camera || 'orbit');
+  const format = String(a.format || 'all').toLowerCase();
+  const globalMaterial = a.material || a.preset || null;
+  const globalAnimation = a.animation || null;
+  const background = a.background || 'studio';
+  const renderThumbs = a.render_thumbnails !== false;
+  const thumbW = clamp(Math.round(Number(a.thumb_width) || 320), 160, 640);
+  const thumbH = clamp(Math.round(Number(a.thumb_height) || 240), 120, 480);
+  const pack = { name: packName, created_at: timestamp(), items: [], errors: [] };
+  const thumbs = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    try {
+      if (!item.prompt && !item.kind) throw new Error('prompt is required');
+      const model = buildModel(item);
+      const itemMaterial = item.material || item.preset || globalMaterial;
+      if (itemMaterial) {
+        applyMaterialLab(model, {
+          preset: itemMaterial,
+          color: item.color,
+          accent_color: item.accent_color,
+          parts: item.parts || item.groups
+        });
+      }
+      const itemAnimationName = item.animation || globalAnimation;
+      const animation = itemAnimationName ? buildAnimation(model, {
+        animation: itemAnimationName,
+        duration: item.duration || a.duration,
+        fps: item.fps || a.fps,
+        amplitude: item.amplitude || a.amplitude,
+        loop: item.loop
+      }) : null;
+      const itemCamera = normalizeCamera(item.camera || camera);
+      const dirName = String(i + 1).padStart(2, '0') + '-' + slugify(model.name);
+      const itemDir = baseDir + '/' + dirName;
+      const out = await writeModelOutputs(io, model, {
+        dir: itemDir,
+        format: String(item.format || format).toLowerCase(),
+        camera: itemCamera,
+        duration: animation ? animation.duration : (item.duration || a.duration),
+        fps: animation ? animation.fps : (item.fps || a.fps),
+        resolution: item.resolution || a.resolution,
+        preview: item.preview != null ? item.preview : a.preview,
+        blender_python: item.blender_python != null ? item.blender_python : a.blender_python,
+        animation,
+        materials: itemMaterial ? model.material_lab : null,
+        export_downloads: false
+      });
+      let thumbPng = null;
+      if (renderThumbs) {
+        try {
+          const still = rRenderStills(model, {
+            width: thumbW, height: thumbH, background, shadow: true, views: ['hero'], ss: 1
+          });
+          thumbPng = rEncodePNG(thumbW, thumbH, still.views[0].pixels);
+          out.files.thumb_png = await writeBinary(io, itemDir + '/thumb.png', thumbPng);
+          thumbs.push({ width: thumbW, height: thumbH, pixels: still.views[0].pixels, color: model.color });
+        } catch (e) { /* thumbnail is optional */ }
+      }
+      if (a.gif) {
+        try {
+          const gif = rRenderTurntable(model, {
+            width: clamp(Math.round(Number(a.gif_size) || 320), 200, 800),
+            height: clamp(Math.round(Number(a.gif_size) || 320) * 0.75, 140, 800),
+            frames: clamp(Math.round(Number(a.gif_frames) || 12), 6, 48),
+            fps: clamp(Math.round(Number(a.gif_fps) || 8), 4, 30),
+            background, shadow: true, ss: 1
+          });
+          out.files.render_gif = await writeBinary(io, itemDir + '/turntable.gif', gif.gif);
+        } catch (e) { /* GIF is optional */ }
+      }
+      const mergedFiles = out.files;
+      const newScene = Object.assign({}, out.scene, {
+        files: mergedFiles,
+        thumb: mergedFiles.thumb_png || null,
+        animation: animation ? animationSummary(animation) : null,
+        materials: itemMaterial ? model.material_lab : null,
+        updated_at: timestamp()
+      });
+      out.files.scene_json = await writeText(io, itemDir + '/scene.json', JSON.stringify(newScene, null, 2));
+      out.files.readme = await writeText(io, itemDir + '/README.txt', readmeText(model, mergedFiles, itemCamera));
+      pack.items.push({
+        index: i,
+        name: model.name,
+        prompt: model.prompt,
+        kind: model.kind,
+        style: model.style,
+        color: model.color,
+        triangles: model.triangles,
+        vertices: model.vertices,
+        materials: model.groups.length,
+        size_m: model.bounds.size.map((v) => round(v, 2)),
+        dirName,
+        folder: itemDir,
+        files: out.files,
+        thumbPng,
+        animation: animation ? animationSummary(animation) : null,
+        material: itemMaterial ? model.material_lab : null
+      });
+    } catch (e) {
+      pack.errors.push({ index: i, prompt: item.prompt || '', error: e && e.message ? e.message : String(e) });
+    }
+  }
+
+  if (!pack.items.length) {
+    throw new Error('Every batch item failed: ' + pack.errors.map((e) => e.error).join('; '));
+  }
+
+  let contactSheet = null;
+  if (renderThumbs && thumbs.length) {
+    const sheet = composeContactSheet(thumbs, {
+      thumbWidth: thumbW, thumbHeight: thumbH, cols: Math.min(4, Math.max(1, thumbs.length))
+    });
+    const png = rEncodePNG(sheet.width, sheet.height, sheet.pixels);
+    contactSheet = await writeBinary(io, baseDir + '/contact-sheet.png', png);
+  }
+
+  const totalTriangles = pack.items.reduce((n, it) => n + it.triangles, 0);
+  const manifestItems = pack.items.map((it) => ({
+    index: it.index,
+    name: it.name,
+    prompt: it.prompt,
+    kind: it.kind,
+    style: it.style,
+    color: it.color,
+    triangles: it.triangles,
+    vertices: it.vertices,
+    materials: it.materials,
+    size_m: it.size_m,
+    folder: it.dirName,
+    files: it.files,
+    thumb: it.files.thumb_png || null,
+    animation: it.animation,
+    material: it.material
+  }));
+  const manifest = {
+    format: 'blender-forge-pack',
+    version: 1,
+    name: packName,
+    created_at: pack.created_at,
+    plugin_version: PLUGIN_VERSION,
+    requested: items.length,
+    created: pack.items.length,
+    failed: pack.errors.length,
+    total_triangles: totalTriangles,
+    camera,
+    format,
+    material: globalMaterial,
+    animation: globalAnimation,
+    items: manifestItems,
+    errors: pack.errors
+  };
+  const manifestPath = await writeText(io, baseDir + '/pack.json', JSON.stringify(manifest, null, 2));
+  const subtitle = pack.items.length + ' models from ' + items.length + ' prompts' +
+    (globalMaterial ? ' · material: ' + globalMaterial : '') +
+    (globalAnimation ? ' · animation: ' + globalAnimation : '') +
+    (pack.errors.length ? ' · ' + pack.errors.length + ' failed' : '');
+  const gallery = buildPackHtml({
+    name: packName,
+    subtitle,
+    created_at: pack.created_at,
+    plugin_version: PLUGIN_VERSION,
+    total_triangles: totalTriangles,
+    items: pack.items
+  });
+  const galleryPath = await writeText(io, baseDir + '/pack.html', gallery);
+
+  let downloads = null;
+  if (a.export_downloads) {
+    downloads = await exportPackDownloads(io, pack, {
+      contact_sheet: contactSheet, manifest: manifestPath, gallery: galleryPath
+    });
+  }
+
+  return {
+    success: true,
+    pack: {
+      name: packName,
+      folder: baseDir,
+      requested: items.length,
+      created: pack.items.length,
+      failed: pack.errors.length,
+      total_triangles: totalTriangles
+    },
+    files: {
+      contact_sheet: contactSheet,
+      manifest: manifestPath,
+      gallery: galleryPath
+    },
+    items: pack.items.map((it) => ({
+      index: it.index,
+      name: it.name,
+      prompt: it.prompt,
+      folder: it.folder,
+      triangles: it.triangles,
+      files: it.files,
+      animation: it.animation,
+      material: it.material ? it.material.label : null
+    })),
+    errors: pack.errors,
+    downloads,
+    next_steps: [
+      'Open pack.html for the full labelled gallery, or contact-sheet.png for a single shareable grid.',
+      'Each numbered folder contains model.glb, OBJ/MTL, STL, scene.py, preview.html, scene.json and README.txt.',
+      'Import the whole pack into Blender, Godot, Unity or Three.js, or share the ZIP of the pack folder.'
+    ]
+  };
+}
+
 /* Helper: parse scene prompt for multiple objects */
 function parseScenePrompt(prompt) {
   if (!prompt) return null;
@@ -627,7 +1068,7 @@ function mergeModels(baseModel, additionalModel, pos, rot, scale) {
   const posArr = Array.isArray(pos) ? pos : [0, 0, 0];
   const rotArr = Array.isArray(rot) ? rot : [0, 0, 0];
   const scaleVal = scale !== undefined ? scale : 1;
-  
+
   const merged = buildModel({
     prompt: `${baseModel.prompt} + ${additionalModel.prompt}`,
     kind: baseModel.kind,
@@ -635,7 +1076,7 @@ function mergeModels(baseModel, additionalModel, pos, rot, scale) {
     color: baseModel.color,
     scale: baseModel.scale * scaleVal
   });
-  
+
   // Add additional model's meshes with position offset
   for (const g of additionalModel.groups) {
     const newGroup = {
@@ -653,7 +1094,7 @@ function mergeModels(baseModel, additionalModel, pos, rot, scale) {
     };
     merged.groups.push(newGroup);
   }
-  
+
   // Recalculate bounds
   merged.bounds = {
     min: [
@@ -679,7 +1120,7 @@ function mergeModels(baseModel, additionalModel, pos, rot, scale) {
   };
   merged.triangles = baseModel.triangles + additionalModel.triangles;
   merged.vertices = baseModel.vertices + additionalModel.vertices;
-  
+
   return merged;
 }
 
@@ -712,11 +1153,21 @@ function toolCatalog() {
       { id: 'marble', label: 'Marble', description: 'White marble texture' },
       { id: 'wood', label: 'Wood', description: 'Wood grain finish' }
     ],
+    animations: animationCatalog(),
+    materials: materialLabCatalog(),
+    batch: {
+      max_items: 30,
+      formats: ['all', 'glb', 'obj', 'stl', 'glb_obj', 'obj_stl'],
+      note: 'blender_batch builds a numbered asset pack with pack.json, pack.html and contact-sheet.png.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
       'Render: blender_render {prompt:"red sports car", view:"all", format:"both"}',
       'Camera: blender_camera {model_path:"~/blender-forge/red-sports-car-...", camera:"orbit"}',
+      'Animation: blender_animation {prompt:"a red sports car", animation:"spin"}',
+      'Material: blender_paint {model_path:".../scene.json", material:"gold", parts:{wheels:"black"}}',
+      'Batch: blender_batch {prompts:["a red sports car","a blue robot","a pine tree"]}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
       'Android build: blender_android {task:"repackage", config:"full"}'
@@ -734,6 +1185,13 @@ async function toolSelftest(args, io) {
   const still = rRenderStills(model, { width: 320, height: 240, background: 'studio', shadow: true, views: ['hero'], ss: 1 });
   const png = rEncodePNG(320, 240, still.views[0].pixels);
   const gif = rRenderTurntable(model, { width: 240, height: 180, frames: 6, fps: 8, background: 'studio', shadow: true, ss: 1 }).gif;
+  const anim = buildAnimation(model, { animation: 'spin', duration: 2, fps: 12 });
+  const glbAnim = exportGLB(model, { animation: anim });
+  const labModel = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports' });
+  applyMaterialLab(labModel, { preset: 'gold', parts: { wheels: 'black' } });
+  const labPaint = labModel.groups.find((g) => g.name === 'paint');
+  const labRubber = labModel.groups.find((g) => g.name === 'rubber');
+  const batchItems = parseBatchItems({ prompts: ['a red car', 'a blue robot'] });
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const magic = dv.getUint32(0, true);
   const checks = {
@@ -749,7 +1207,12 @@ async function toolSelftest(args, io) {
     png_magic: png[0] === 137 && png[1] === 80 && png[2] === 78 && png[3] === 71,
     png_size: png.byteLength,
     gif_magic: String.fromCharCode(gif[0], gif[1], gif[2], gif[3], gif[4], gif[5]) === 'GIF89a',
-    gif_size: gif.byteLength
+    gif_size: gif.byteLength,
+    glb_animation: bytesIncludeAscii(glbAnim, '"animations"') && bytesIncludeAscii(glbAnim, 'BF_spin'),
+    animation_keys: anim && anim.keys.length > 10,
+    material_gold: !!(labPaint && labPaint.metallic === 1 && labPaint.color === '#D4A017'),
+    material_part: !!(labRubber && labRubber.color === '#15171C'),
+    batch_parse: batchItems.length === 2
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
   const out = { success: true, checks, model: { name: model.name, triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, bounds: model.bounds } };
@@ -763,7 +1226,8 @@ async function toolSelftest(args, io) {
       blender_python: await writeText(io, dir + '/scene.py', py),
       preview_html: await writeText(io, dir + '/preview.html', html),
       render_png: await writeBinary(io, dir + '/render.png', png),
-      render_gif: await writeBinary(io, dir + '/turntable.gif', gif)
+      render_gif: await writeBinary(io, dir + '/turntable.gif', gif),
+      animation_glb: await writeBinary(io, dir + '/model-animated.glb', glbAnim)
     };
     out.folder = dir;
   }
@@ -781,6 +1245,9 @@ async function runTool(name, args, io) {
     case 'blender_render': return await toolRender(input, IO);
     case 'blender_style': return await toolStyle(input, IO);
     case 'blender_sceneComposer': return await toolSceneComposer(input, IO);
+    case 'blender_animation': return await toolAnimation(input, IO);
+    case 'blender_paint': return await toolPaint(input, IO);
+    case 'blender_batch': return await toolBatch(input, IO);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
     case 'blender_selftest': return await toolSelftest(input, IO);

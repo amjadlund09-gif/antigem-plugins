@@ -4,9 +4,9 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 1.2.0
-- **Tools:** 8
-- **Skills:** 7 guides (1 main + 6 detail files) + upstream reference material
+- **Version:** 1.4.0
+- **Tools:** 12
+- **Skills:** 8 guides (1 main + 7 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-1.2.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-1.4.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -46,9 +46,13 @@ any time.
 | `blender_script` | Write only the Blender Python scene. |
 | `blender_preview` | Write only the offline WebGL viewer. |
 | `blender_render` | Render PNG stills (6 views) and a 360° turntable GIF on the CPU. |
+| `blender_animation` | Add a keyframe clip (spin, hover, walk, drive…) — animated GLB, `animation.json`, keyed `scene.py`, playing preview. |
+| `blender_paint` | Apply 17 procedural PBR presets and per-part colours; preserves existing animation. |
+| `blender_batch` | Build up to 30 models with numbered folders, `pack.json`, `pack.html` and `contact-sheet.png`. |
+| `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
-| `blender_catalog` | List model families, car styles, camera presets, render views and formats. |
-| `blender_selftest` | Check the exporters and PNG/GIF renderer with a built-in test car. |
+| `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
+| `blender_selftest` | Check the exporters, renderer, animation, materials and batch helpers with a built-in test car. |
 
 ### Example calls
 
@@ -57,6 +61,9 @@ any time.
 {"tool":"blender_model","args":{"prompt":"a low-poly pine tree","camera":"crane","resolution":1440}}
 {"tool":"blender_model","args":{"prompt":"a friendly blue robot","camera":"orbit","duration":8}}
 {"tool":"blender_render","args":{"prompt":"a red sports car","view":"all","format":"both"}}
+{"tool":"blender_animation","args":{"prompt":"a red sports car","animation":"spin","duration":4}}
+{"tool":"blender_paint","args":{"model_path":"~/blender-forge/red-car-20261205-112924","material":"gold","parts":{"wheels":"black"}}}
+{"tool":"blender_batch","args":{"prompts":["a red sports car","a friendly blue robot","a pine tree"],"name":"pack"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
 {"tool":"blender_android","args":{"task":"repackage","config":"full"}}
 ```
@@ -72,8 +79,9 @@ Default folder: `~/blender-forge/<slug>-<timestamp>/`, with a phone copy in
 | `model.obj` + `model.mtl` | Universal mesh and materials |
 | `model.stl` | Binary STL for 3D printing |
 | `scene.py` | Blender 4.x/5.x: mesh, materials, lights, ground, animated camera |
-| `preview.html` | Offline WebGL viewer with 9 camera presets, no CDN or network |
-| `scene.json` | Prompt, colours, scale, camera and paths for regeneration |
+| `preview.html` | Offline WebGL viewer with 9 camera presets and model animation, no CDN or network |
+| `animation.json` | Keyframe times, translations, rotations and scale for the animated model |
+| `scene.json` | Prompt, colours, scale, camera, materials, animation and paths for regeneration |
 | `README.txt` | Human-readable summary and open instructions |
 
 ## Camera presets
@@ -89,6 +97,7 @@ render setup. The preview plays the same moves in real time.
 - `blender-forge` — main workflow and tool map
 - `modeling` — prompt patterns, car styles, scale, materials, extending the library
 - `cameras` — choosing and tuning camera moves
+- `studio-tools` — animation presets, Material Lab presets and per-part colours, batch packs
 - `blender-scene` — `scene.py` internals, axis conversion, rendering, troubleshooting
 - `blender-android` — build, package, deploy and crash-debug the Blender for Android port
 - `3d-model-animation` — low-poly, GLB, engine and animation conventions
@@ -111,6 +120,9 @@ The plugin is built from small source files:
 src/00-util.js       constants, colours, prompt parsing
 src/10-geometry.js   mesh helpers and Scene
 src/20-models.js     model family builders
+src/25-materials.js  Material Lab presets and per-part colours
+src/27-animation.js  animation presets and keyframe sampler
+src/28-batch.js      contact sheet and pack gallery
 src/30-export.js     GLB / OBJ / STL
 src/35-blender.js    Blender Python generation
 src/40-preview.js    offline WebGL viewer
@@ -118,6 +130,7 @@ src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
 build.py             concatenates src/*.js -> worker.js
 test/test.js         exporter and tool tests
+test/v14.js          animation, material and batch tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

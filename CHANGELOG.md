@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.4.0 — 2026-12-05
+
+Studio Pack: animation, materials and batch assets.
+
+- New `blender_animation` tool: 10 keyframe presets (spin, hover, bob, pulse, tumble, sway, drive,
+  walk, float, pop) plus `none`. Writes an animated GLB clip (`BF_<preset>`), `animation.json`,
+  keyframes on `BlenderForge_AnimRoot` in `scene.py`, and a `preview.html` that plays the clip.
+- New `blender_paint` tool (Material Lab): 17 procedural PBR presets (wood, marble, rust, chrome,
+  gold, copper, carbon, glass, ceramic, rubber, neon, holographic, ice, lava, concrete, obsidian,
+  original), per-part colour overrides, and procedural Blender node networks in `scene.py`.
+- New `blender_batch` tool: up to 30 models per call with numbered folders, per-item `thumb.png`,
+  `pack.json`, a portable `pack.html` gallery and a `contact-sheet.png`.
+- GLB exporter writes glTF animation channels and samplers on the root node.
+- Blender generator adds an animated root empty and procedural material nodes.
+- WebGL preview plays model animation in real time with an animation badge.
+- `scene.json` now stores `materials` and `animation`, so later tools preserve both.
+- `blender_catalog` lists animation and material presets; `blender_selftest` checks the new systems.
+- New `studio-tools` skill detail file.
+- 12 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.3.0 — 2026-12-05
 
 Scene Composer.

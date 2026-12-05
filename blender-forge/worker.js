@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '1.0.0';
+const PLUGIN_VERSION = '1.4.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -171,6 +171,32 @@ function detectStyle(text, explicit, kind) {
   if (/\b(sedan|saloon|family)\b/.test(t)) return 'sedan';
   if (/\b(race|racing|track|rally|gt|formula)\b/.test(t)) return 'race';
   return 'sports';
+}
+function stylePreset(kind, style, color, accent) {
+  const base = detectColor(color) || { r: 0.84, g: 0.16, b: 0.16 };
+  const a = accent ? detectColor(accent) || { r: 0.7, g: 0.7, b: 0.7 } : base;
+  const presets = {
+    chrome: { metallic: 1.0, roughness: 0.1, emissive: 0 },
+    matte: { metallic: 0.0, roughness: 0.9, emissive: 0 },
+    carbon: { metallic: 0.8, roughness: 0.3, emissive: 0 },
+    copper: { metallic: 0.6, roughness: 0.4, emissive: 0 },
+    gold: { metallic: 0.9, roughness: 0.2, emissive: 0.2 },
+    neon: { metallic: 0.0, roughness: 0.3, emissive: 1.0 },
+    toon: { metallic: 0.0, roughness: 0.95, emissive: 0 },
+    camo: { metallic: 0.2, roughness: 0.7, emissive: 0 },
+    marble: { metallic: 0.0, roughness: 0.5, emissive: 0 },
+    wood: { metallic: 0.0, roughness: 0.8, emissive: 0 },
+    silver: { metallic: 0.9, roughness: 0.2, emissive: 0 },
+    aluminum: { metallic: 0.85, roughness: 0.25, emissive: 0 },
+    pearl: { metallic: 0.3, roughness: 0.4, emissive: 0 },
+    obsidian: { metallic: 0.5, roughness: 0.3, emissive: 0.1 },
+    ice: { metallic: 0.0, roughness: 0.1, emissive: 0 },
+    fire: { metallic: 0.4, roughness: 0.3, emissive: 0.5 },
+    seafoam: { metallic: 0.0, roughness: 0.6, emissive: 0 },
+    sunset: { metallic: 0.2, roughness: 0.4, emissive: 0.15 },
+    midnight: { metallic: 0.1, roughness: 0.3, emissive: 0.05 },
+  };
+  return presets[String(style).toLowerCase()] || { metallic: 0.55, roughness: 0.32, emissive: 0 };
 }
 function cleanPrompt(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
@@ -877,6 +903,573 @@ function buildModel(args) {
   return model;
 }
 
+/* ===== 25-materials.js ===== */
+
+/* Material Lab: procedural PBR presets and per-part colour overrides. */
+
+const MATERIAL_PRESETS = [
+  {
+    id: 'original', label: 'Original', description: 'Keep the generated palette and PBR values.',
+    metallic: null, roughness: null, color: null, procedural: null
+  },
+  {
+    id: 'wood', label: 'Wood', description: 'Warm timber with a procedural grain and soft roughness.',
+    metallic: 0.0, roughness: 0.78, color: '#8B5A2B', procedural: 'wood'
+  },
+  {
+    id: 'marble', label: 'Marble', description: 'Pale stone with a procedural vein pattern.',
+    metallic: 0.0, roughness: 0.34, color: '#E7E3DC', procedural: 'marble'
+  },
+  {
+    id: 'rust', label: 'Rust', description: 'Weathered iron with orange corrosion and a rough surface.',
+    metallic: 0.18, roughness: 0.92, color: '#A9552B', procedural: 'rust'
+  },
+  {
+    id: 'chrome', label: 'Chrome', description: 'Mirror-polished metal with a near-zero roughness.',
+    metallic: 1.0, roughness: 0.05, color: null, procedural: null
+  },
+  {
+    id: 'gold', label: 'Gold', description: 'Warm polished gold with a soft metallic sheen.',
+    metallic: 1.0, roughness: 0.18, color: '#D4A017', procedural: null
+  },
+  {
+    id: 'copper', label: 'Copper', description: 'Brushed copper with a reddish metallic glow.',
+    metallic: 1.0, roughness: 0.28, color: '#B87333', procedural: null
+  },
+  {
+    id: 'carbon', label: 'Carbon Fibre', description: 'Dark woven composite with a subtle checker weave.',
+    metallic: 0.65, roughness: 0.35, color: '#1B1D22', procedural: 'carbon'
+  },
+  {
+    id: 'glass', label: 'Glass', description: 'Transparent body panels with sharp reflections.',
+    metallic: 0.0, roughness: 0.05, color: null, alpha: 0.35, procedural: 'glass'
+  },
+  {
+    id: 'ceramic', label: 'Ceramic', description: 'Glossy porcelain with a clean, soft finish.',
+    metallic: 0.0, roughness: 0.18, color: '#F2F4F8', procedural: null
+  },
+  {
+    id: 'rubber', label: 'Rubber', description: 'Matte industrial rubber with almost no reflection.',
+    metallic: 0.0, roughness: 0.95, color: '#141518', procedural: null
+  },
+  {
+    id: 'neon', label: 'Neon', description: 'Emissive body and accent glow for cyberpunk shots.',
+    metallic: 0.0, roughness: 0.30, color: null, emissive: 1.1, procedural: null
+  },
+  {
+    id: 'holographic', label: 'Holographic', description: 'Iridescent metal that shifts through rainbow hues.',
+    metallic: 1.0, roughness: 0.12, color: null, procedural: 'holo'
+  },
+  {
+    id: 'ice', label: 'Ice', description: 'Frosted translucent blue with a cold, glossy surface.',
+    metallic: 0.0, roughness: 0.08, color: '#BFE8FF', alpha: 0.72, procedural: 'ice'
+  },
+  {
+    id: 'lava', label: 'Lava', description: 'Cracked volcanic rock with glowing orange seams.',
+    metallic: 0.1, roughness: 0.70, color: '#2A0E08', emissive: 1.2, procedural: 'lava'
+  },
+  {
+    id: 'concrete', label: 'Concrete', description: 'Rough cast concrete with subtle mottling.',
+    metallic: 0.0, roughness: 0.90, color: '#9A9A94', procedural: 'concrete'
+  },
+  {
+    id: 'obsidian', label: 'Obsidian', description: 'Dark volcanic glass with a sharp glossy reflection.',
+    metallic: 0.6, roughness: 0.15, color: '#0B0B12', procedural: null
+  }
+];
+
+const MATERIAL_ALIASES = {
+  original: 'original', default: 'original', none: 'original', keep: 'original',
+  wood: 'wood', wooden: 'wood', timber: 'wood',
+  marble: 'marble', stone: 'marble',
+  rust: 'rust', rusty: 'rust', corroded: 'rust',
+  chrome: 'chrome', silver: 'chrome', mirror: 'chrome',
+  gold: 'gold', golden: 'gold',
+  copper: 'copper', bronze: 'copper',
+  carbon: 'carbon', 'carbon-fibre': 'carbon', 'carbon-fiber': 'carbon',
+  glass: 'glass', transparent: 'glass',
+  ceramic: 'ceramic', porcelain: 'ceramic',
+  rubber: 'rubber', matte: 'rubber',
+  neon: 'neon', glow: 'neon', emissive: 'neon',
+  holographic: 'holographic', holo: 'holographic', iridescent: 'holographic',
+  ice: 'ice', frosted: 'ice',
+  lava: 'lava', magma: 'lava', volcanic: 'lava',
+  concrete: 'concrete', cement: 'concrete',
+  obsidian: 'obsidian', volcanicglass: 'obsidian'
+};
+
+const MATERIAL_KEEP_GROUPS = new Set([
+  'glass', 'light', 'tail', 'screen', 'rubber', 'rim', 'chrome',
+  'coffee', 'skin', 'leaf', 'leafDark', 'dark'
+]);
+
+const MATERIAL_PART_ALIASES = {
+  body: ['paint'],
+  paint: ['paint'],
+  shell: ['paint'],
+  accent: ['accent'],
+  trim: ['chrome', 'accent'],
+  chrome: ['chrome'],
+  wheels: ['rubber'],
+  wheel: ['rubber'],
+  tires: ['rubber'],
+  tyres: ['rubber'],
+  rubber: ['rubber'],
+  rims: ['rim'],
+  rim: ['rim'],
+  windows: ['glass'],
+  window: ['glass'],
+  windshield: ['glass'],
+  glass: ['glass'],
+  lights: ['light'],
+  headlights: ['light'],
+  light: ['light'],
+  taillights: ['tail'],
+  tail: ['tail'],
+  roof: ['roof'],
+  leaves: ['leaf', 'leafDark'],
+  leaf: ['leaf'],
+  foliage: ['leaf', 'leafDark'],
+  trunk: ['wood', 'woodDark'],
+  wood: ['wood', 'woodDark'],
+  handle: ['accent', 'chrome'],
+  screen: ['screen'],
+  display: ['screen'],
+  fabric: ['fabric'],
+  seat: ['fabric'],
+  cushion: ['fabric'],
+  skin: ['skin'],
+  metal: ['metal'],
+  ceramic: ['ceramic'],
+  gold: ['gold'],
+  dark: ['dark']
+};
+
+function normalizeMaterialPreset(value) {
+  const v = String(value || '').trim().toLowerCase().replace(/\s+/g, '-');
+  return MATERIAL_ALIASES[v] || (MATERIAL_PRESETS.some((p) => p.id === v) ? v : 'original');
+}
+
+function isBodyMaterialGroup(name) {
+  return !MATERIAL_KEEP_GROUPS.has(String(name || ''));
+}
+
+function parsePartOverrides(parts) {
+  const out = [];
+  if (!parts) return out;
+  if (Array.isArray(parts)) {
+    for (const p of parts) {
+      if (p && p.color && (p.group || p.part)) out.push({ key: p.group || p.part, value: p.color });
+    }
+    return out;
+  }
+  if (typeof parts === 'string') {
+    const chunks = parts.split(/[,;\n]+/);
+    for (const chunk of chunks) {
+      const m = chunk.match(/^\s*([a-zA-Z0-9_ -]+?)\s*[:=]\s*(.+?)\s*$/);
+      if (m) out.push({ key: m[1].trim(), value: m[2].trim() });
+    }
+    return out;
+  }
+  if (typeof parts === 'object') {
+    for (const [key, value] of Object.entries(parts)) {
+      if (value != null) out.push({ key, value: String(value) });
+    }
+  }
+  return out;
+}
+
+function resolvePartGroups(model, key) {
+  const names = model.groups.map((g) => g.name);
+  const exact = names.find((n) => n.toLowerCase() === String(key).toLowerCase());
+  if (exact) return [exact];
+  const aliases = MATERIAL_PART_ALIASES[String(key).toLowerCase()] || [];
+  return aliases.filter((n) => names.includes(n));
+}
+
+function applyMaterialLab(model, spec) {
+  const s = spec || {};
+  const presetId = normalizeMaterialPreset(s.preset || s.material || s.finish || 'original');
+  const preset = MATERIAL_PRESETS.find((p) => p.id === presetId) || MATERIAL_PRESETS[0];
+  const mainColor = s.color ? (detectColor(s.color) || null) : null;
+  const accentColor = s.accent_color ? (detectColor(s.accent_color) || null) : null;
+  const overrides = parsePartOverrides(s.parts || s.groups);
+  const resolvedParts = [];
+  const unresolvedParts = [];
+
+  for (const g of model.groups) {
+    const body = isBodyMaterialGroup(g.name);
+    if (preset.id !== 'original' && body) {
+      if (preset.metallic != null) g.metallic = preset.metallic;
+      if (preset.roughness != null) g.roughness = preset.roughness;
+      if (preset.emissive != null) g.emissive = preset.emissive;
+      if (preset.alpha != null) g.alpha = preset.alpha;
+      g.procedural = preset.procedural || null;
+      if (preset.color) g.color = /accent|woodDark|roof/i.test(g.name) ? shade(preset.color, -0.16) : preset.color;
+      if (preset.id === 'neon') {
+        g.emissive = g.name === 'accent' ? 2.2 : 1.1;
+        if (!mainColor && !preset.color) g.color = g.color || '#F28C28';
+      }
+    } else if (preset.id !== 'original' && !body) {
+      g.procedural = null;
+    }
+    if (mainColor && body) g.color = mainColor;
+    if (accentColor && g.name === 'accent') g.color = accentColor;
+  }
+
+  for (const override of overrides) {
+    const color = detectColor(override.value);
+    if (!color) {
+      unresolvedParts.push(override.key);
+      continue;
+    }
+    const groups = resolvePartGroups(model, override.key);
+    if (!groups.length) {
+      unresolvedParts.push(override.key);
+      continue;
+    }
+    for (const name of groups) {
+      const g = model.groups.find((x) => x.name === name);
+      if (g) {
+        g.color = color;
+        resolvedParts.push({ part: override.key, group: name, color });
+      }
+    }
+  }
+
+  model.material_lab = {
+    preset: preset.id,
+    label: preset.label,
+    description: preset.description,
+    parts: resolvedParts,
+    unresolved: unresolvedParts
+  };
+  return model.material_lab;
+}
+
+function materialLabCatalog() {
+  return MATERIAL_PRESETS.map((p) => ({
+    id: p.id,
+    label: p.label,
+    description: p.description,
+    procedural: p.procedural || null,
+    metallic: p.metallic,
+    roughness: p.roughness,
+    color: p.color,
+    alpha: p.alpha == null ? 1 : p.alpha,
+    emissive: p.emissive || 0
+  }));
+}
+
+/* ===== 27-animation.js ===== */
+
+/* Animation Pack: whole-model keyframe presets shared by GLB, Blender and preview. */
+
+const ANIMATION_PRESETS = [
+  {
+    id: 'none', label: 'None', description: 'Static model, no keyframes.',
+    tracks: [], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'spin', label: 'Spin 360', description: 'A clean full turn around the vertical axis.',
+    tracks: ['rotation'], loop: true, interpolation: 'LINEAR'
+  },
+  {
+    id: 'hover', label: 'Hover', description: 'Gentle vertical floating, ideal for drones, rockets and magic props.',
+    tracks: ['translation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'bob', label: 'Bob', description: 'Soft up-and-down bounce for toys and floating objects.',
+    tracks: ['translation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'pulse', label: 'Pulse', description: 'Breathing scale pulse for pickups, crystals and UI props.',
+    tracks: ['scale'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'tumble', label: 'Tumble', description: 'Slow two-axis tumble for cubes, dice and abstract sculptures.',
+    tracks: ['rotation'], loop: true, interpolation: 'LINEAR'
+  },
+  {
+    id: 'sway', label: 'Sway', description: 'Side-to-side rocking for trees, signs and hanging props.',
+    tracks: ['rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'drive', label: 'Drive', description: 'Subtle suspension bounce and body roll for vehicles.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'walk', label: 'Walk Cycle', description: 'Body bob and hip sway for robots and characters; add leg rigging in Blender for a full walk.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'float', label: 'Float + Turn', description: 'Slow hover combined with a lazy full turn.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'pop', label: 'Pop In', description: 'One-shot scale-in with a small overshoot; great for reveal shots.',
+    tracks: ['scale'], loop: false, interpolation: 'BEZIER'
+  }
+];
+
+const ANIMATION_ALIASES = {
+  none: 'none', off: 'none', static: 'none',
+  spin: 'spin', rotate: 'spin', rotation: 'spin', turntable: 'spin', '360': 'spin',
+  hover: 'hover', float: 'float', floating: 'hover', levitate: 'hover',
+  bob: 'bob', bounce: 'bob', idle: 'bob', breathing: 'bob',
+  pulse: 'pulse', heartbeat: 'pulse', throb: 'pulse',
+  tumble: 'tumble', roll: 'tumble', flip: 'tumble',
+  sway: 'sway', swing: 'sway', rock: 'sway',
+  drive: 'drive', driving: 'drive', engine: 'drive', suspension: 'drive',
+  walk: 'walk', walking: 'walk', walkcycle: 'walk', run: 'walk',
+  'float-turn': 'float', floaty: 'float', orbit: 'float',
+  pop: 'pop', 'pop-in': 'pop', reveal: 'pop', appear: 'pop'
+};
+
+function normalizeAnimation(value) {
+  const v = String(value || 'none').trim().toLowerCase().replace(/\s+/g, '-');
+  if (ANIMATION_PRESETS.some((p) => p.id === v)) return v;
+  return ANIMATION_ALIASES[v] || 'none';
+}
+
+function animationEaseOutBack(x) {
+  const c1 = 1.70158, c3 = c1 + 1;
+  const t = x - 1;
+  return 1 + c3 * t * t * t + c1 * t * t;
+}
+
+function animationSample(name, t, amplitude, unit) {
+  const tau = Math.PI * 2;
+  const amp = amplitude == null ? 1 : amplitude;
+  const u = unit == null ? 1 : unit;
+  const id = normalizeAnimation(name);
+  const zero = [0, 0, 0];
+  if (id === 'spin') return { translation: zero, rotation: [0, t * tau, 0], scale: 1 };
+  if (id === 'hover') return { translation: [0, Math.sin(t * tau) * 0.10 * amp * u, 0], rotation: zero, scale: 1 };
+  if (id === 'bob') return { translation: [0, Math.sin(t * tau) * 0.07 * amp * u, 0], rotation: zero, scale: 1 };
+  if (id === 'pulse') return { translation: zero, rotation: zero, scale: 1 + 0.12 * amp * Math.sin(t * tau) };
+  if (id === 'tumble') return { translation: zero, rotation: [t * tau, t * tau, 0], scale: 1 };
+  if (id === 'sway') return { translation: zero, rotation: [0, 0, Math.sin(t * tau) * 0.14 * amp], scale: 1 };
+  if (id === 'drive') return {
+    translation: [0, Math.sin(t * tau * 3) * 0.012 * amp * u, 0],
+    rotation: [Math.sin(t * tau * 2) * 0.020 * amp, 0, Math.sin(t * tau * 1.5) * 0.018 * amp],
+    scale: 1
+  };
+  if (id === 'walk') return {
+    translation: [0, Math.abs(Math.sin(t * tau * 2)) * 0.050 * amp * u, 0],
+    rotation: [Math.sin(t * tau * 2) * 0.020 * amp, 0, Math.sin(t * tau * 2) * 0.050 * amp],
+    scale: 1
+  };
+  if (id === 'float') return {
+    translation: [0, Math.sin(t * tau) * 0.10 * amp * u, 0],
+    rotation: [0, t * tau, Math.sin(t * tau) * 0.04 * amp],
+    scale: 1
+  };
+  if (id === 'pop') {
+    const s = t < 0.65 ? animationEaseOutBack(clamp(t / 0.65, 0, 1)) : 1;
+    return { translation: zero, rotation: zero, scale: Math.max(0.01, s) };
+  }
+  return { translation: zero, rotation: zero, scale: 1 };
+}
+
+function eulerToQuaternion(euler) {
+  const x = (euler && euler[0]) || 0;
+  const y = (euler && euler[1]) || 0;
+  const z = (euler && euler[2]) || 0;
+  const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2), c3 = Math.cos(z / 2);
+  const s1 = Math.sin(x / 2), s2 = Math.sin(y / 2), s3 = Math.sin(z / 2);
+  return [
+    round(s1 * c2 * c3 + c1 * s2 * s3, 6),
+    round(c1 * s2 * c3 - s1 * c2 * s3, 6),
+    round(c1 * c2 * s3 + s1 * s2 * c3, 6),
+    round(c1 * c2 * c3 - s1 * s2 * s3, 6)
+  ];
+}
+
+function buildAnimation(model, opts) {
+  const o = opts || {};
+  const name = normalizeAnimation(o.animation || o.name || 'none');
+  if (name === 'none') return null;
+  const preset = ANIMATION_PRESETS.find((p) => p.id === name) || ANIMATION_PRESETS[0];
+  const duration = clamp(Number(o.duration) || 4, 1, 30);
+  const fps = clamp(Math.round(Number(o.fps) || 24), 12, 60);
+  const amplitude = clamp(Number(o.amplitude) || 1, 0.1, 3);
+  const loop = o.loop == null ? preset.loop !== false : !!o.loop;
+  const unit = model && model.bounds && model.bounds.size && model.bounds.size.length
+    ? Math.max(0.1, model.bounds.size[0], model.bounds.size[1], model.bounds.size[2])
+    : 1;
+  const samples = clamp(Math.round(duration * fps), 8, 60);
+  const keys = [];
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples;
+    const s = animationSample(name, t, amplitude, unit);
+    keys.push({
+      t: round(t * duration, 4),
+      translation: s.translation.map((v) => round(v, 5)),
+      rotation: s.rotation.map((v) => round(v, 5)),
+      scale: [round(s.scale, 5), round(s.scale, 5), round(s.scale, 5)]
+    });
+  }
+  return {
+    name,
+    label: preset.label,
+    description: preset.description,
+    duration,
+    fps,
+    amplitude,
+    loop,
+    unit: round(unit, 4),
+    samples,
+    tracks: preset.tracks.slice(),
+    interpolation: preset.interpolation,
+    keys
+  };
+}
+
+function animationCatalog() {
+  return ANIMATION_PRESETS.map((p) => ({
+    id: p.id,
+    label: p.label,
+    description: p.description,
+    tracks: p.tracks,
+    loop: p.loop,
+    interpolation: p.interpolation
+  }));
+}
+
+function animationSummary(anim) {
+  if (!anim) return null;
+  return {
+    name: anim.name,
+    label: anim.label,
+    duration: anim.duration,
+    fps: anim.fps,
+    loop: anim.loop,
+    amplitude: anim.amplitude,
+    tracks: anim.tracks,
+    keyframes: anim.keys.length,
+    interpolation: anim.interpolation
+  };
+}
+
+/* ===== 28-batch.js ===== */
+
+/* Batch Asset Pack: item parsing, contact-sheet composition and a portable gallery. */
+
+function parseBatchItems(input) {
+  const src = input || {};
+  let raw = src.prompts || src.items || src.models || [];
+  if (typeof raw === 'string') {
+    raw = raw.split(/\r?\n|;/).map((s) => s.trim()).filter(Boolean);
+  }
+  if (!Array.isArray(raw)) throw new Error('prompts must be an array of strings or objects, or a newline-separated string');
+  if (!raw.length) throw new Error('prompts is empty; pass at least one prompt');
+  if (raw.length > 30) throw new Error('prompts supports at most 30 items per pack');
+  return raw.map((item, i) => {
+    if (typeof item === 'string') return { prompt: item, index: i };
+    if (item && typeof item === 'object') return Object.assign({ index: i }, item);
+    throw new Error('prompt item ' + (i + 1) + ' is not a string or object');
+  });
+}
+
+function blitThumb(dst, dstW, dstH, src, srcW, srcH, dx, dy) {
+  const sx = srcW / dstW, sy = srcH / dstH;
+  for (let y = 0; y < dstH; y++) {
+    const sy0 = Math.min(srcH - 1, Math.max(0, Math.floor(y * sy)));
+    for (let x = 0; x < dstW; x++) {
+      const sx0 = Math.min(srcW - 1, Math.max(0, Math.floor(x * sx)));
+      const si = (sy0 * srcW + sx0) * 4;
+      const di = ((dy + y) * dstW + (dx + x)) * 4;
+      dst[di] = src[si];
+      dst[di + 1] = src[si + 1];
+      dst[di + 2] = src[si + 2];
+      dst[di + 3] = src[si + 3];
+    }
+  }
+}
+
+function composeContactSheet(thumbs, opts) {
+  const o = opts || {};
+  const tw = clamp(Math.round(Number(o.thumbWidth) || 320), 120, 800);
+  const th = clamp(Math.round(Number(o.thumbHeight) || 240), 90, 800);
+  const count = Math.max(1, thumbs.length);
+  const cols = clamp(Math.round(Number(o.cols) || Math.min(4, count)), 1, 6);
+  const rows = Math.ceil(count / cols);
+  const gap = clamp(Math.round(Number(o.gap) || 12), 0, 48);
+  const pad = clamp(Math.round(Number(o.pad) || 18), 0, 80);
+  const width = pad * 2 + cols * tw + (cols - 1) * gap;
+  const height = pad * 2 + rows * th + (rows - 1) * gap;
+  const out = new Uint8Array(width * height * 4);
+  for (let i = 0; i < out.length; i += 4) {
+    out[i] = 10; out[i + 1] = 15; out[i + 2] = 22; out[i + 3] = 255;
+  }
+  thumbs.forEach((thumb, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    const x = pad + col * (tw + gap);
+    const y = pad + row * (th + gap);
+    if (!thumb || !thumb.pixels) return;
+    blitThumb(out, tw, th, thumb.pixels, thumb.width || tw, thumb.height || th, x, y);
+    const rgb = hexToRgb(thumb.color || '#FF9D4D');
+    for (let bar = 0; bar < 4; bar++) {
+      for (let bx = 0; bx < tw; bx++) {
+        const di = ((y + bar) * width + (x + bx)) * 4;
+        out[di] = rgb[0] * 255; out[di + 1] = rgb[1] * 255; out[di + 2] = rgb[2] * 255; out[di + 3] = 255;
+      }
+    }
+  });
+  return { width, height, pixels: out, cols, rows };
+}
+
+function buildPackHtml(pack) {
+  const p = pack || {};
+  const items = Array.isArray(p.items) ? p.items : [];
+  const cards = items.map((item, i) => {
+    const img = item.thumbPng ? bytesToBase64(item.thumbPng) : '';
+    const href = encodeURIComponent(item.dirName || ('item-' + (i + 1)));
+    const links = [
+      item.files && item.files.preview_html ? '<a href="./' + href + '/preview.html" target="_blank">Preview</a>' : '',
+      item.files && item.files.glb ? '<a href="./' + href + '/model.glb" target="_blank">GLB</a>' : '',
+      item.files && item.files.blender_python ? '<a href="./' + href + '/scene.py" target="_blank">scene.py</a>' : '',
+      item.files && item.files.render_gif ? '<a href="./' + href + '/turntable.gif" target="_blank">GIF</a>' : ''
+    ].filter(Boolean).join('');
+    return '<article class="card">' +
+      '<div class="shot">' + (img ? '<img alt="' + escapeHtml(item.name || 'model') + '" src="data:image/png;base64,' + img + '">' : '') +
+      '<span class="num">' + String(i + 1).padStart(2, '0') + '</span></div>' +
+      '<div class="body"><h2>' + escapeHtml(item.name || 'Model') + '</h2>' +
+      '<p class="prompt">' + escapeHtml(item.prompt || '') + '</p>' +
+      '<div class="meta"><span>' + Number(item.triangles || 0) + ' tris</span><span>' +
+      Number(item.materials || 0) + ' mats</span><span>' +
+      (item.size_m ? item.size_m.map((v) => Number(v).toFixed(2)).join(' × ') + ' m' : '') + '</span></div>' +
+      '<div class="links">' + links + '</div></div></article>';
+  }).join('\n');
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + escapeHtml(p.name || 'Blender Forge pack') + ' · Blender Forge</title>' +
+    '<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#070a0f;color:#f4f7fb;' +
+    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background-image:radial-gradient(circle at 50% 0%,#1b2637 0%,#0b1018 55%,#070a0f 100%);min-height:100vh}' +
+    'header{padding:34px 22px 18px;max-width:1180px;margin:0 auto}.eyebrow{font-size:10px;font-weight:800;letter-spacing:.18em;color:#ff9d4d;text-transform:uppercase}' +
+    'h1{margin:8px 0 6px;font-size:28px;letter-spacing:-.02em}.sub{color:#93a4bb;font-size:13px;line-height:1.5;max-width:760px}' +
+    '.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.pill{border:1px solid rgba(148,180,220,.18);background:rgba(10,18,29,.6);border-radius:999px;padding:5px 10px;font-size:11px;color:#cfe0f4}' +
+    'main{max-width:1180px;margin:0 auto;padding:10px 22px 42px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}' +
+    '.card{border:1px solid rgba(148,180,220,.16);background:rgba(9,15,24,.72);border-radius:16px;overflow:hidden;box-shadow:0 16px 44px rgba(0,0,0,.35)}' +
+    '.shot{position:relative;aspect-ratio:4/3;background:#0b1018}.shot img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.num{position:absolute;top:10px;left:10px;border-radius:999px;background:rgba(7,10,15,.72);border:1px solid rgba(255,157,77,.45);color:#ffb47a;font-size:10px;font-weight:800;padding:4px 8px;letter-spacing:.08em}' +
+    '.body{padding:13px 14px 15px}.body h2{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}.prompt{margin:0 0 9px;color:#93a4bb;font-size:11px;line-height:1.45;min-height:32px}' +
+    '.meta{display:flex;gap:8px;flex-wrap:wrap;color:#7f92aa;font-size:10px;letter-spacing:.03em;margin-bottom:10px}' +
+    '.links{display:flex;gap:6px;flex-wrap:wrap}.links a{border:1px solid rgba(148,180,220,.2);background:rgba(255,255,255,.045);color:#dbe8f7;text-decoration:none;border-radius:8px;padding:6px 9px;font-size:10px;font-weight:600}' +
+    '.links a:hover{border-color:rgba(255,157,77,.55);color:#fff}' +
+    'footer{max-width:1180px;margin:0 auto;padding:0 22px 34px;color:#7f92aa;font-size:11px}' +
+    '@media(max-width:560px){header{padding:24px 14px 14px}main{padding:8px 14px 30px;grid-template-columns:1fr}h1{font-size:22px}}</style></head><body>' +
+    '<header><div class="eyebrow">Blender Forge · Batch asset pack</div><h1>' + escapeHtml(p.name || 'Asset Pack') + '</h1>' +
+    '<p class="sub">' + escapeHtml(p.subtitle || '') + '</p><div class="stats">' +
+    '<span class="pill">' + items.length + ' models</span>' +
+    '<span class="pill">' + Number(p.total_triangles || 0) + ' triangles</span>' +
+    '<span class="pill">' + escapeHtml(p.created_at || '') + '</span>' +
+    '<span class="pill">Blender Forge v' + escapeHtml(p.plugin_version || PLUGIN_VERSION) + '</span>' +
+    '</div></header><main>' + cards + '</main>' +
+    '<footer>Generated locally by Blender Forge. Open any card to preview, or load the GLB in Blender, Godot, Unity or Three.js.</footer></body></html>';
+}
+
 /* ===== 30-export.js ===== */
 
 /* GLB / OBJ / STL exporters. */
@@ -896,7 +1489,8 @@ function uint32LE(n) {
 }
 function float32LE(values) { return new Float32Array(values); }
 
-function exportGLB(model) {
+function exportGLB(model, opts) {
+  const o = opts || {};
   const json = {
     asset: { version: '2.0', generator: 'Blender Forge ' + PLUGIN_VERSION },
     scene: 0,
@@ -969,6 +1563,45 @@ function exportGLB(model) {
   }
 
   if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');
+
+  // Optional whole-model keyframe animation (glTF node animation on the root).
+  if (o.animation && o.animation.keys && o.animation.keys.length > 1) {
+    const anim = o.animation;
+    const keys = anim.keys;
+    const times = new Float32Array(keys.length);
+    for (let i = 0; i < keys.length; i++) times[i] = keys[i].t;
+    const timeView = addView(times);
+    const timeAcc = addAccessor(timeView, 5126, keys.length, 'SCALAR', [0], [anim.duration]);
+    const channels = [];
+    const samplers = [];
+    const addChannel = (path, values, type, count) => {
+      const arr = new Float32Array(values);
+      const view = addView(arr);
+      const acc = addAccessor(view, 5126, count, type);
+      samplers.push({ input: timeAcc, output: acc, interpolation: anim.interpolation || 'LINEAR' });
+      channels.push({ sampler: samplers.length - 1, target: { node: 0, path } });
+    };
+    if (anim.tracks.includes('translation')) {
+      const values = [];
+      for (const k of keys) values.push(k.translation[0], k.translation[1], k.translation[2]);
+      addChannel('translation', values, 'VEC3', keys.length);
+    }
+    if (anim.tracks.includes('rotation')) {
+      const values = [];
+      for (const k of keys) {
+        const q = eulerToQuaternion(k.rotation);
+        values.push(q[0], q[1], q[2], q[3]);
+      }
+      addChannel('rotation', values, 'VEC4', keys.length);
+    }
+    if (anim.tracks.includes('scale')) {
+      const values = [];
+      for (const k of keys) values.push(k.scale[0], k.scale[1], k.scale[2]);
+      addChannel('scale', values, 'VEC3', keys.length);
+    }
+    if (channels.length) json.animations = [{ name: 'BF_' + anim.name, channels, samplers }];
+  }
+
   json.buffers[0].byteLength = byteOffset;
 
   const jsonText = JSON.stringify(json);
@@ -1105,9 +1738,25 @@ function exportBlenderPython(model, opts) {
       roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
       emissive: round(g.emissive || 0, 3),
       alpha: round(g.alpha == null ? 1 : g.alpha, 3),
+      procedural: g.procedural || null,
       positions: toBlenderPositions(g.positions),
       indices: g.indices
-    }))
+    })),
+    animation: o.animation ? {
+      name: o.animation.name,
+      label: o.animation.label,
+      duration: o.animation.duration,
+      fps: o.animation.fps,
+      loop: o.animation.loop,
+      tracks: o.animation.tracks,
+      interpolation: o.animation.interpolation,
+      keys: o.animation.keys.map((k) => ({
+        t: k.t,
+        translation: k.translation,
+        rotation: k.rotation,
+        scale: k.scale
+      }))
+    } : null
   };
   const payloadJson = JSON.stringify(payload);
   const py = `# Blender Forge ${PLUGIN_VERSION} - generated Blender scene
@@ -1171,6 +1820,167 @@ def set_input(bsdf, name, value):
         except Exception:
             pass
 
+def set_input_any(bsdf, names, value):
+    for name in names:
+        if name in bsdf.inputs:
+            try:
+                bsdf.inputs[name].default_value = value
+                return True
+            except Exception:
+                pass
+    return False
+
+def add_procedural(mat, bsdf, kind, rgb):
+    """Add a small procedural node network for Material Lab presets."""
+    if bsdf is None or not kind:
+        return
+    nt = mat.node_tree
+    if nt is None:
+        return
+    nodes = nt.nodes
+    links = nt.links
+
+    def clamp01(v):
+        return max(0.0, min(1.0, v))
+
+    def tint(k):
+        return (clamp01(rgb[0] * k), clamp01(rgb[1] * k), clamp01(rgb[2] * k))
+
+    def make_ramp(colors):
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.location = (-420, 240)
+        ramp.color_ramp.interpolation = 'EASE'
+        elements = ramp.color_ramp.elements
+        for i, (pos, color) in enumerate(colors):
+            if i == 0:
+                el = elements[0]
+            elif i == 1:
+                el = elements[1]
+            else:
+                el = elements.new(pos)
+            el.position = pos
+            el.color = (clamp01(color[0]), clamp01(color[1]), clamp01(color[2]), 1.0)
+        return ramp
+
+    tex = None
+    ramp = None
+    if kind == 'wood':
+        tex = nodes.new("ShaderNodeTexWave")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 2.4)
+        set_input(tex, "Distortion", 9.0)
+        set_input(tex, "Detail", 3.0)
+        set_input(tex, "Detail Scale", 1.4)
+        try:
+            tex.bands_direction = 'X'
+        except Exception:
+            pass
+        ramp = make_ramp([(0.12, tint(0.42)), (0.55, tint(1.05)), (0.88, tint(0.62))])
+    elif kind == 'marble':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 3.6)
+        set_input(tex, "Detail", 7.0)
+        set_input(tex, "Roughness", 0.55)
+        ramp = make_ramp([(0.18, tint(0.55)), (0.48, (0.96, 0.95, 0.92)), (0.76, tint(0.72))])
+    elif kind == 'rust':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 12.0)
+        set_input(tex, "Detail", 6.0)
+        set_input(tex, "Roughness", 0.75)
+        ramp = make_ramp([(0.16, tint(0.32)), (0.50, tint(1.15)), (0.82, (0.86, 0.36, 0.12))])
+    elif kind == 'concrete':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 16.0)
+        set_input(tex, "Detail", 4.0)
+        set_input(tex, "Roughness", 0.8)
+        ramp = make_ramp([(0.20, tint(0.55)), (0.55, tint(1.05)), (0.85, tint(0.78))])
+    elif kind == 'carbon':
+        tex = nodes.new("ShaderNodeTexChecker")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 48.0)
+        try:
+            tex.inputs["Color1"].default_value = (0.035, 0.038, 0.045, 1.0)
+            tex.inputs["Color2"].default_value = (0.12, 0.13, 0.15, 1.0)
+        except Exception:
+            pass
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.location = (-420, 240)
+        ramp.color_ramp.elements[0].position = 0.0
+        ramp.color_ramp.elements[0].color = (0.035, 0.038, 0.045, 1.0)
+        ramp.color_ramp.elements[1].position = 1.0
+        ramp.color_ramp.elements[1].color = (0.12, 0.13, 0.15, 1.0)
+    elif kind == 'holo':
+        tex = nodes.new("ShaderNodeLayerWeight")
+        tex.location = (-780, 240)
+        set_input(tex, "Blend", 0.35)
+        ramp = make_ramp([
+            (0.05, (0.12, 0.02, 0.32)),
+            (0.30, (0.62, 0.10, 0.85)),
+            (0.52, (0.08, 0.72, 0.95)),
+            (0.72, (0.30, 0.95, 0.45)),
+            (0.90, (1.00, 0.72, 0.18)),
+            (0.98, (1.00, 0.25, 0.55))
+        ])
+    elif kind == 'ice':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 5.0)
+        set_input(tex, "Detail", 5.0)
+        ramp = make_ramp([(0.10, (0.18, 0.48, 0.72)), (0.55, (0.62, 0.88, 1.0)), (0.90, (0.94, 0.99, 1.0))])
+        set_input_any(bsdf, ["Transmission Weight", "Transmission"], 0.35)
+    elif kind == 'lava':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 8.0)
+        set_input(tex, "Detail", 6.0)
+        set_input(tex, "Roughness", 0.7)
+        ramp = make_ramp([
+            (0.10, (0.015, 0.010, 0.010)),
+            (0.42, (0.18, 0.025, 0.010)),
+            (0.66, (0.95, 0.22, 0.02)),
+            (0.86, (1.0, 0.62, 0.05))
+        ])
+    elif kind == 'glass':
+        set_input_any(bsdf, ["Transmission Weight", "Transmission"], 0.92)
+        set_input(bsdf, "Roughness", 0.04)
+        set_input(bsdf, "IOR", 1.45)
+
+    if tex is not None and ramp is not None:
+        out_name = "Fac"
+        if kind == 'holo':
+            out_name = "Facing"
+        elif kind == 'carbon':
+            out_name = "Fac"
+        try:
+            links.new(tex.outputs[out_name], ramp.inputs["Fac"])
+        except Exception:
+            pass
+        try:
+            links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+        except Exception:
+            pass
+        if kind in ('wood', 'marble', 'rust', 'concrete', 'lava'):
+            bump = nodes.new("ShaderNodeBump")
+            bump.location = (-160, -120)
+            set_input(bump, "Strength", 0.28 if kind != 'marble' else 0.12)
+            set_input(bump, "Distance", 0.02)
+            try:
+                links.new(tex.outputs[out_name], bump.inputs["Height"])
+                links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            except Exception:
+                pass
+        if kind == 'lava':
+            try:
+                if "Emission Color" in bsdf.inputs:
+                    links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
+                elif "Emission" in bsdf.inputs:
+                    links.new(ramp.outputs["Color"], bsdf.inputs["Emission"])
+            except Exception:
+                pass
+
 def make_material(key, m):
     mat = bpy.data.materials.new(name="BF_" + key)
     mat.use_nodes = True
@@ -1203,11 +2013,15 @@ def make_material(key, m):
             elif "Emission" in bsdf.inputs:
                 set_input(bsdf, "Emission", (r, g, b, 1.0))
             set_input(bsdf, "Emission Strength", m["emissive"])
+        add_procedural(mat, bsdf, m.get("procedural"), (r, g, b))
     return mat
 
 # ---------------------------------------------------------------- model
+anim_root = bpy.data.objects.new("BlenderForge_AnimRoot", None)
+bpy.context.collection.objects.link(anim_root)
 root = bpy.data.objects.new("BlenderForge_Root", None)
 bpy.context.collection.objects.link(root)
+root.parent = anim_root
 for g in DATA["groups"]:
     verts = [(g["positions"][i], g["positions"][i + 1], g["positions"][i + 2]) for i in range(0, len(g["positions"]), 3)]
     faces = [(g["indices"][i], g["indices"][i + 1], g["indices"][i + 2]) for i in range(0, len(g["indices"]), 3)]
@@ -1352,12 +2166,33 @@ try:
 except Exception:
     pass
 
+# ---------------------------------------------------------------- model animation
+anim = DATA.get("animation")
+if anim and anim.get("keys"):
+    for key in anim["keys"]:
+        f = 1 + int(round(key["t"] * max(1, scene.frame_end - 1)))
+        anim_root.location = key["translation"]
+        anim_root.rotation_euler = key["rotation"]
+        anim_root.scale = key["scale"]
+        anim_root.keyframe_insert(data_path="location", frame=f)
+        anim_root.keyframe_insert(data_path="rotation_euler", frame=f)
+        anim_root.keyframe_insert(data_path="scale", frame=f)
+    if anim_root.animation_data and anim_root.animation_data.action:
+        anim_root.animation_data.action.name = "BF_" + anim["name"]
+        interp = anim.get("interpolation", "BEZIER")
+        for fc in anim_root.animation_data.action.fcurves:
+            for kp in fc.keyframe_points:
+                kp.interpolation = 'LINEAR' if interp == 'LINEAR' else 'BEZIER'
+
 # ---------------------------------------------------------------- notes
 notes = bpy.data.texts.new("README_BlenderForge")
 notes.write("Blender Forge ${PLUGIN_VERSION}\\n")
 notes.write("Model: " + DATA["name"] + "\\n")
 notes.write("Triangles: " + str(DATA.get("triangles", 0)) + "\\n")
-notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n\\n")
+notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n")
+if anim:
+    notes.write("Animation: " + anim["name"] + " (" + str(anim["duration"]) + "s, " + str(len(anim["keys"])) + " keys, " + ("loop" if anim.get("loop") else "one-shot") + ")\\n")
+notes.write("\\n")
 notes.write("Play the timeline to see the camera move.\\n")
 notes.write("Render > Render Animation writes PNG frames to //blender-forge-render/.\\n")
 notes.write("Switch the camera preset by regenerating from the Blender Forge plugin.\\n")
@@ -1426,7 +2261,7 @@ const PREVIEW_TEMPLATE = `<!doctype html>
   <h1>__TITLE__</h1>
   <div class="sub">__SUBTITLE__</div>
   <div class="badges">
-    <span class="badge">GLB</span><span class="badge">OBJ</span><span class="badge">STL</span><span class="badge">BLENDER .PY</span>
+    <span class="badge">GLB</span><span class="badge">OBJ</span><span class="badge">STL</span><span class="badge">BLENDER .PY</span>__ANIM_BADGE__
   </div>
 </div>
 <div class="stats">
@@ -1563,6 +2398,17 @@ const MODEL = __DATA__;
     ]);
   }
   function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
+  function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); }
+  function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); }
+  function matMul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+    return out;
+  }
+  function matTrans(x, y, z) { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]); }
+  function matScale(s) { return new Float32Array([s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1]); }
   function normalFromModel(m) { return new Float32Array([m[0],m[1],m[2], m[4],m[5],m[6], m[8],m[9],m[10]]); }
   function sub(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
   function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
@@ -1572,7 +2418,7 @@ const MODEL = __DATA__;
   let yaw = 0.82, pitch = 0.24, dist = size * 2.35;
   let preset = MODEL.camera || 'orbit';
   let auto = true;
-  let clock = 0, last = performance.now() / 1000;
+  let clock = 0, animClock = 0, last = performance.now() / 1000;
 
   function freeEye() {
     const cp = Math.cos(pitch);
@@ -1590,6 +2436,46 @@ const MODEL = __DATA__;
     if (preset === 'static') return { eye: [center[0] + d * 1.25, center[1] + d * 0.52, center[2] + d * 1.55], target: center, spin: 0 };
     const a = t * 0.50;
     return { eye: [center[0] + Math.cos(a) * d * 1.62, center[1] + d * 0.52 + Math.sin(a * 0.7) * d * 0.12, center[2] + Math.sin(a) * d * 1.62], target: center, spin: 0 };
+  }
+
+  function animEaseOutBack(x) {
+    const c1 = 1.70158, c3 = c1 + 1, t = x - 1;
+    return 1 + c3 * t * t * t + c1 * t * t;
+  }
+  function animSample(t) {
+    const a = MODEL.animation;
+    const out = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 };
+    if (!a || a.name === 'none') return out;
+    const tau = Math.PI * 2, amp = a.amplitude || 1, unit = size, n = a.name;
+    if (n === 'spin') { out.ry = t * tau; return out; }
+    if (n === 'hover') { out.y = Math.sin(t * tau) * 0.10 * amp * unit; return out; }
+    if (n === 'bob') { out.y = Math.sin(t * tau) * 0.07 * amp * unit; return out; }
+    if (n === 'pulse') { out.s = 1 + 0.12 * amp * Math.sin(t * tau); return out; }
+    if (n === 'tumble') { out.rx = t * tau; out.ry = t * tau; return out; }
+    if (n === 'sway') { out.rz = Math.sin(t * tau) * 0.14 * amp; return out; }
+    if (n === 'drive') {
+      out.y = Math.sin(t * tau * 3) * 0.012 * amp * unit;
+      out.rx = Math.sin(t * tau * 2) * 0.020 * amp;
+      out.rz = Math.sin(t * tau * 1.5) * 0.018 * amp;
+      return out;
+    }
+    if (n === 'walk') {
+      out.y = Math.abs(Math.sin(t * tau * 2)) * 0.050 * amp * unit;
+      out.rx = Math.sin(t * tau * 2) * 0.020 * amp;
+      out.rz = Math.sin(t * tau * 2) * 0.050 * amp;
+      return out;
+    }
+    if (n === 'float') {
+      out.y = Math.sin(t * tau) * 0.10 * amp * unit;
+      out.ry = t * tau;
+      out.rz = Math.sin(t * tau) * 0.04 * amp;
+      return out;
+    }
+    if (n === 'pop') {
+      out.s = t < 0.65 ? Math.max(0.01, animEaseOutBack(Math.min(1, t / 0.65))) : 1;
+      return out;
+    }
+    return out;
   }
 
   function resize() {
@@ -1662,9 +2548,17 @@ const MODEL = __DATA__;
     last = now / 1000;
     if (auto) clock += dt;
     const view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    animClock += dt;
+    let animT = 0;
+    if (MODEL.animation && MODEL.animation.name !== 'none') {
+      const ad = MODEL.animation.duration || 4;
+      animT = MODEL.animation.loop ? (animClock % ad) / ad : Math.min(1, animClock / ad);
+    }
+    const anim = animSample(animT);
+    const spin = (view.spin || 0) + anim.ry;
     const proj = perspective(42 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), Math.max(0.01, size * 0.01), Math.max(100, size * 30));
     const vmat = lookAt(view.eye, view.target, [0, 1, 0]);
-    const mmat = rotY(view.spin || 0);
+    const mmat = matMul(matTrans(anim.x, anim.y, anim.z), matMul(rotZ(anim.rz), matMul(rotX(anim.rx), matMul(rotY(spin), matScale(anim.s)))));
     const nmat = normalFromModel(mmat);
 
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1749,6 +2643,13 @@ function buildPreviewHtml(model, opts) {
     triangles: model.triangles,
     vertices: model.vertices,
     materials: model.groups.length,
+    animation: o.animation ? {
+      name: o.animation.name,
+      label: o.animation.label,
+      duration: o.animation.duration,
+      loop: o.animation.loop,
+      amplitude: o.animation.amplitude
+    } : null,
     cameras: CAMERA_PRESETS.map((p) => ({ id: p.id, label: p.label })),
     groups: model.groups.map((g) => ({
       color: g.color,
@@ -1759,6 +2660,9 @@ function buildPreviewHtml(model, opts) {
       indices: g.indices
     }))
   };
+  const animBadge = o.animation
+    ? '<span class="badge">ANIM · ' + escapeHtml(o.animation.label || o.animation.name) + '</span>'
+    : '';
   let html = PREVIEW_TEMPLATE;
   html = html.replace('__DATA__', function () { return JSON.stringify(data); });
   html = html.replace(/__TITLE__/g, function () { return escapeHtml(title); });
@@ -1766,7 +2670,994 @@ function buildPreviewHtml(model, opts) {
   html = html.replace('__TRIS__', function () { return String(model.triangles); });
   html = html.replace('__VERTS__', function () { return String(model.vertices); });
   html = html.replace('__MATS__', function () { return String(model.groups.length); });
+  html = html.replace('__ANIM_BADGE__', function () { return animBadge; });
   return html;
+}
+
+/* ===== 45-render.js ===== */
+
+/* Render Studio: pure-JS software renderer for PNG stills and animated GIF turntables.
+   No canvas, WebGL, zlib, Buffer or npm packages. Runs in the bare AntiGem worker VM. */
+
+const RENDER_VIEWS = [
+  { id: 'hero', label: 'Hero 3/4', yaw: 0.92, pitch: 0.26, up: [0, 1, 0] },
+  { id: 'front', label: 'Front', yaw: Math.PI / 2, pitch: 0.10, up: [0, 1, 0] },
+  { id: 'side', label: 'Side', yaw: 0.0, pitch: 0.08, up: [0, 1, 0] },
+  { id: 'rear', label: 'Rear', yaw: -Math.PI / 2, pitch: 0.12, up: [0, 1, 0] },
+  { id: 'top', label: 'Top-down', yaw: 0.0, pitch: 1.42, up: [0, 0, -1] },
+  { id: 'isometric', label: 'Isometric', yaw: Math.PI / 4, pitch: 0.6155, up: [0, 1, 0] }
+];
+
+const RENDER_BACKGROUNDS = ['studio', 'dark', 'light', 'transparent'];
+const RENDER_VIEW_ALIASES = {
+  '3q': 'hero', '3/4': 'hero', 'three_quarter': 'hero', 'three-quarter': 'hero', 'beauty': 'hero',
+  'back': 'rear', 'backside': 'rear', 'overhead': 'top', 'topdown': 'top', 'top_down': 'top',
+  'iso': 'isometric', 'ortho': 'isometric', 'orthographic': 'isometric'
+};
+
+function normalizeRenderView(value) {
+  const v = String(value || 'hero').trim().toLowerCase();
+  if (RENDER_VIEW_ALIASES[v]) return RENDER_VIEW_ALIASES[v];
+  if (RENDER_VIEWS.some((x) => x.id === v)) return v;
+  return 'hero';
+}
+function normalizeRenderBackground(value) {
+  const v = String(value || 'studio').trim().toLowerCase();
+  if (v === 'white' || v === 'bright') return 'light';
+  if (v === 'none' || v === 'alpha' || v === 'clear') return 'transparent';
+  if (v === 'black' || v === 'night') return 'dark';
+  return RENDER_BACKGROUNDS.includes(v) ? v : 'studio';
+}
+
+/* ---------------------------------------------------------------- matrices */
+
+function rMatIdentity() {
+  return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+}
+function rMatMultiply(a, b) {
+  const out = new Array(16);
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      out[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] +
+        a[r * 4 + 2] * b[8 + c] + a[r * 4 + 3] * b[12 + c];
+    }
+  }
+  return out;
+}
+function rMatPerspective(fovY, aspect, near, far) {
+  const f = 1 / Math.tan(fovY / 2);
+  const nf = 1 / (near - far);
+  return [
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, (far + near) * nf, 2 * far * near * nf,
+    0, 0, -1, 0
+  ];
+}
+function rMatLookAt(eye, target, up) {
+  const z = rNorm3([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
+  let x = rCross3(up, z);
+  if (rLen3(x) < 1e-6) x = rCross3([0, 0, 1], z);
+  x = rNorm3(x);
+  const y = rCross3(z, x);
+  return [
+    x[0], x[1], x[2], -(x[0] * eye[0] + x[1] * eye[1] + x[2] * eye[2]),
+    y[0], y[1], y[2], -(y[0] * eye[0] + y[1] * eye[1] + y[2] * eye[2]),
+    z[0], z[1], z[2], -(z[0] * eye[0] + z[1] * eye[1] + z[2] * eye[2]),
+    0, 0, 0, 1
+  ];
+}
+function rCross3(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function rNorm3(a) {
+  const l = rLen3(a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+function rLen3(a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+
+/* ------------------------------------------------------------- framebuffer */
+
+function rBackgroundImage(width, height, kind, simple) {
+  const img = new Uint8Array(width * height * 4);
+  const bg = normalizeRenderBackground(kind);
+  const top = bg === 'light' ? [247, 250, 254] : [24, 35, 52];
+  const mid = bg === 'light' ? [228, 235, 244] : [11, 16, 25];
+  const bot = bg === 'light' ? [212, 222, 235] : [6, 9, 14];
+  const alpha = bg === 'transparent' ? 0 : 255;
+  for (let y = 0; y < height; y++) {
+    const ty = height <= 1 ? 0 : y / (height - 1);
+    let br, bgc, bb;
+    if (ty < 0.62) {
+      const k = ty / 0.62;
+      br = top[0] + (mid[0] - top[0]) * k;
+      bgc = top[1] + (mid[1] - top[1]) * k;
+      bb = top[2] + (mid[2] - top[2]) * k;
+    } else {
+      const k = (ty - 0.62) / 0.38;
+      br = mid[0] + (bot[0] - mid[0]) * k;
+      bgc = mid[1] + (bot[1] - mid[1]) * k;
+      bb = mid[2] + (bot[2] - mid[2]) * k;
+    }
+    for (let x = 0; x < width; x++) {
+      let r = br, g = bgc, b = bb;
+      if (bg !== 'transparent') {
+        if (!simple) {
+          const dx = width <= 1 ? 0 : x / (width - 1) - 0.48;
+          const dy = height <= 1 ? 0 : y / (height - 1) - 0.34;
+          const glow = Math.max(0, 1 - (dx * dx * 2.1 + dy * dy * 1.7) * 3.1);
+          if (bg === 'light') {
+            r += glow * 8; g += glow * 7; b += glow * 5;
+          } else {
+            r += glow * 13; g += glow * 18; b += glow * 26;
+          }
+          const vx = width <= 1 ? 0 : (x / (width - 1) - 0.5) * 2;
+          const vy = height <= 1 ? 0 : (y / (height - 1) - 0.5) * 2;
+          const vig = 1 - 0.20 * Math.min(1, (vx * vx + vy * vy) * 0.72);
+          r *= vig; g *= vig; b *= vig;
+        }
+      } else {
+        r = g = b = 0;
+      }
+      const o = (y * width + x) * 4;
+      img[o] = Math.max(0, Math.min(255, Math.round(r)));
+      img[o + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      img[o + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      img[o + 3] = alpha;
+    }
+  }
+  return img;
+}
+
+function rSolidBackground(width, height, kind) {
+  const img = new Uint8Array(width * height * 4);
+  const bg = normalizeRenderBackground(kind);
+  const c = bg === 'light' ? [238, 242, 247] : [12, 17, 26];
+  for (let o = 0; o < img.length; o += 4) {
+    img[o] = c[0]; img[o + 1] = c[1]; img[o + 2] = c[2]; img[o + 3] = 255;
+  }
+  return img;
+}
+
+function rNewTarget(width, height) {
+  const color = new Uint8Array(width * height * 4);
+  const depth = new Float32Array(width * height);
+  depth.fill(2);
+  return { width, height, color, depth };
+}
+
+function rDownsample(src, sw, sh, dw, dh) {
+  const out = new Uint8Array(dw * dh * 4);
+  const sx = sw / dw, sy = sh / dh;
+  for (let y = 0; y < dh; y++) {
+    const y0 = Math.floor(y * sy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * sy));
+    for (let x = 0; x < dw; x++) {
+      const x0 = Math.floor(x * sx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * sx));
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let yy = y0; yy < y1 && yy < sh; yy++) {
+        for (let xx = x0; xx < x1 && xx < sw; xx++) {
+          const o = (yy * sw + xx) * 4;
+          const av = src[o + 3];
+          r += src[o] * av; g += src[o + 1] * av; b += src[o + 2] * av;
+          a += av; n++;
+        }
+      }
+      const o = (y * dw + x) * 4;
+      if (n && a > 0) {
+        out[o] = Math.round(r / a);
+        out[o + 1] = Math.round(g / a);
+        out[o + 2] = Math.round(b / a);
+        out[o + 3] = Math.round(a / n);
+      }
+    }
+  }
+  return out;
+}
+
+/* ----------------------------------------------------------------- camera */
+
+function rCameraFor(model, preset, aspect, spin, fitPoints) {
+  const b = model.bounds;
+  const radius = Math.max(0.05, 0.5 * Math.sqrt(
+    b.size[0] * b.size[0] + b.size[1] * b.size[1] + b.size[2] * b.size[2]
+  ));
+  const fovY = 38 * Math.PI / 180;
+  const fovX = 2 * Math.atan(Math.tan(fovY / 2) * Math.max(0.2, aspect));
+  const fov = Math.min(fovY, fovX);
+  const baseDist = radius / Math.max(0.12, Math.sin(fov / 2)) * 1.08;
+  const cp = Math.cos(preset.pitch);
+  const dir = [Math.cos(preset.yaw) * cp, Math.sin(preset.pitch), Math.sin(preset.yaw) * cp];
+  const center = b.center;
+
+  function make(dist) {
+    const eye = [center[0] + dir[0] * dist, center[1] + dir[1] * dist, center[2] + dir[2] * dist];
+    const target = [center[0], center[1], center[2]];
+    const near = Math.max(0.03, dist * 0.30);
+    const far = dist * 2.8 + radius * 3.0 + 10;
+    const view = rMatLookAt(eye, target, preset.up);
+    const proj = rMatPerspective(fovY, aspect, near, far);
+    return { eye, target, near, far, radius, dist, viewProj: rMatMultiply(proj, view) };
+  }
+
+  let dist = baseDist;
+  let cam = make(dist);
+  const points = fitPoints && fitPoints.length ? fitPoints : (() => {
+    const out = [];
+    for (const x of [b.min[0], b.max[0]]) {
+      for (const y of [b.min[1], b.max[1]]) {
+        for (const z of [b.min[2], b.max[2]]) out.push([x, y, z]);
+      }
+    }
+    return out;
+  })();
+  for (let iter = 0; iter < 5; iter++) {
+    let fill = 0;
+    let valid = false;
+    for (const p of points) {
+      const m = cam.viewProj;
+      const cx = m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3];
+      const cy = m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7];
+      const cw = m[12] * p[0] + m[13] * p[1] + m[14] * p[2] + m[15];
+      if (cw <= 0.0002) continue;
+      valid = true;
+      fill = Math.max(fill, Math.abs(cx / cw), Math.abs(cy / cw));
+    }
+    if (!valid || fill < 1e-5) break;
+    const k = fill / 0.88;
+    if (Math.abs(k - 1) < 0.012) break;
+    dist = clamp(dist * k, baseDist * 0.45, baseDist * 1.9);
+    cam = make(dist);
+  }
+  return cam;
+}
+
+function rModelFitPoints(model, angles) {
+  const c = model.bounds.center;
+  const out = [];
+  const list = angles && angles.length ? angles : [0];
+  for (const a of list) {
+    const cs = Math.cos(a), sn = Math.sin(a);
+    for (const g of model.groups) {
+      const p = g.positions;
+      for (let i = 0; i < p.length; i += 3) {
+        if (a) {
+          const dx = p[i] - c[0], dz = p[i + 2] - c[2];
+          out.push([c[0] + dx * cs + dz * sn, p[i + 1], c[2] - dx * sn + dz * cs]);
+        } else {
+          out.push([p[i], p[i + 1], p[i + 2]]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function rProject(cam, x, y, z, width, height) {
+  const m = cam.viewProj;
+  const cx = m[0] * x + m[1] * y + m[2] * z + m[3];
+  const cy = m[4] * x + m[5] * y + m[6] * z + m[7];
+  const cz = m[8] * x + m[9] * y + m[10] * z + m[11];
+  const cw = m[12] * x + m[13] * y + m[14] * z + m[15];
+  if (cw <= 0.0001) return null;
+  const inv = 1 / cw;
+  return {
+    x: (cx * inv * 0.5 + 0.5) * width,
+    y: (1 - (cy * inv * 0.5 + 0.5)) * height,
+    z: cz * inv * 0.5 + 0.5,
+    w: cw
+  };
+}
+
+/* --------------------------------------------------------------- lighting */
+
+const RENDER_L1 = rNorm3([0.55, 0.95, 0.70]);
+const RENDER_L2 = rNorm3([-0.80, 0.35, -0.55]);
+const RENDER_GAMMA = (() => {
+  const lut = new Uint8Array(4096);
+  for (let i = 0; i < 4096; i++) {
+    lut[i] = Math.max(0, Math.min(255, Math.round(Math.pow(i / 2048, 1 / 2.2) * 255)));
+  }
+  return lut;
+})();
+
+/* --------------------------------------------------------------- rasterizer */
+
+function rDrawShadow(target, model, cam) {
+  const b = model.bounds;
+  const y = b.min[1] + 0.004;
+  const cx = b.center[0], cz = b.center[2];
+  const rx = Math.max(b.size[0], b.size[2]) * 0.60;
+  const rz = Math.max(0.06, Math.max(b.size[0], b.size[2]) * 0.40);
+  const segs = 44;
+  const center = rProject(cam, cx, y, cz, target.width, target.height);
+  if (!center) return;
+  const ring = [];
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const p = rProject(cam, cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz, target.width, target.height);
+    if (!p) return;
+    ring.push(p);
+  }
+  for (let i = 0; i < segs; i++) {
+    const p = ring[i], q = ring[(i + 1) % segs];
+    rShadowTriangle(target, center, p, q, 0.38, 0.0, 0.0);
+  }
+}
+
+function rShadowTriangle(target, a, b, c, aa, ab, ac) {
+  const width = target.width, height = target.height;
+  let minX = Math.floor(Math.min(a.x, b.x, c.x));
+  let maxX = Math.ceil(Math.max(a.x, b.x, c.x));
+  let minY = Math.floor(Math.min(a.y, b.y, c.y));
+  let maxY = Math.ceil(Math.max(a.y, b.y, c.y));
+  if (maxX < 0 || maxY < 0 || minX >= width || minY >= height) return;
+  minX = Math.max(0, minX); maxX = Math.min(width - 1, maxX);
+  minY = Math.max(0, minY); maxY = Math.min(height - 1, maxY);
+  const area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  if (Math.abs(area) < 1e-7) return;
+  const inv = 1 / area;
+  for (let py = minY; py <= maxY; py++) {
+    const yy = py + 0.5;
+    for (let px = minX; px <= maxX; px++) {
+      const xx = px + 0.5;
+      const l0 = ((b.x - xx) * (c.y - yy) - (b.y - yy) * (c.x - xx)) * inv;
+      const l1 = ((c.x - xx) * (a.y - yy) - (c.y - yy) * (a.x - xx)) * inv;
+      const l2 = 1 - l0 - l1;
+      if (l0 < -0.001 || l1 < -0.001 || l2 < -0.001) continue;
+      const alpha = l0 * aa + l1 * ab + l2 * ac;
+      if (alpha <= 0.001) continue;
+      const o = (py * width + px) * 4;
+      const invA = 1 - alpha;
+      target.color[o] = target.color[o] * invA;
+      target.color[o + 1] = target.color[o + 1] * invA;
+      target.color[o + 2] = target.color[o + 2] * invA;
+      target.color[o + 3] = target.color[o + 3] + (255 - target.color[o + 3]) * alpha;
+    }
+  }
+}
+
+function rDrawModel(target, model, cam, spin, background) {
+  const width = target.width, height = target.height;
+  const center = model.bounds.center;
+  const cosS = Math.cos(spin || 0), sinS = Math.sin(spin || 0);
+  const lightBoost = background === 'light' ? 0.11 : 0;
+  const l1x = RENDER_L1[0], l1y = RENDER_L1[1], l1z = RENDER_L1[2];
+  const l2x = RENDER_L2[0], l2y = RENDER_L2[1], l2z = RENDER_L2[2];
+  const eye = cam.eye;
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const g of model.groups) {
+      const alpha = g.alpha == null ? 1 : g.alpha;
+      const transparent = alpha < 0.999;
+      if (pass === 0 ? transparent : !transparent) continue;
+      const pos = g.positions, nrm = g.normals, idx = g.indices;
+      const n = pos.length / 3;
+      const sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), iw = new Float32Array(n);
+      const pnx = new Float32Array(n), pny = new Float32Array(n), pnz = new Float32Array(n);
+      const pwx = new Float32Array(n), pwy = new Float32Array(n), pwz = new Float32Array(n);
+      let valid = true;
+      for (let i = 0; i < n; i++) {
+        const o = i * 3;
+        const x = pos[o], y = pos[o + 1], z = pos[o + 2];
+        let wx, wy, wz, nx, ny, nz;
+        if (spin) {
+          const dx = x - center[0], dz = z - center[2];
+          wx = center[0] + dx * cosS + dz * sinS;
+          wy = y;
+          wz = center[2] - dx * sinS + dz * cosS;
+          const mx = nrm[o], mz = nrm[o + 2];
+          nx = mx * cosS + mz * sinS;
+          ny = nrm[o + 1];
+          nz = -mx * sinS + mz * cosS;
+        } else {
+          wx = x; wy = y; wz = z;
+          nx = nrm[o]; ny = nrm[o + 1]; nz = nrm[o + 2];
+        }
+        const m = cam.viewProj;
+        const cw = m[12] * wx + m[13] * wy + m[14] * wz + m[15];
+        if (cw <= 0.0002) { valid = false; break; }
+        const cx = m[0] * wx + m[1] * wy + m[2] * wz + m[3];
+        const cy = m[4] * wx + m[5] * wy + m[6] * wz + m[7];
+        const cz = m[8] * wx + m[9] * wy + m[10] * wz + m[11];
+        const inv = 1 / cw;
+        sx[i] = (cx * inv * 0.5 + 0.5) * width;
+        sy[i] = (1 - (cy * inv * 0.5 + 0.5)) * height;
+        sz[i] = cz * inv * 0.5 + 0.5;
+        iw[i] = inv;
+        pnx[i] = nx * inv; pny[i] = ny * inv; pnz[i] = nz * inv;
+        pwx[i] = wx * inv; pwy[i] = wy * inv; pwz[i] = wz * inv;
+      }
+      if (!valid) continue;
+
+      let mr = 0, mg = 0, mb = 0;
+      const base = hexToRgb(g.color);
+      mr = Math.pow(base[0], 2.2); mg = Math.pow(base[1], 2.2); mb = Math.pow(base[2], 2.2);
+      const metallic = g.metallic == null ? 0 : g.metallic;
+      const roughness = g.roughness == null ? 0.5 : g.roughness;
+      const emissive = g.emissive || 0;
+      const specStrength = (0.10 + metallic * 0.48) * (1 - roughness * 0.52);
+      const specR = 0.28 + 0.72 * Math.sqrt(mr);
+      const specG = 0.28 + 0.72 * Math.sqrt(mg);
+      const specB = 0.28 + 0.72 * Math.sqrt(mb);
+      const opaque = alpha >= 0.999;
+
+      for (let t = 0; t < idx.length; t += 3) {
+        const ia = idx[t], ib = idx[t + 1], ic = idx[t + 2];
+        const ax = sx[ia], ay = sy[ia], bx = sx[ib], by = sy[ib], cx = sx[ic], cy = sy[ic];
+        let minX = Math.floor(Math.min(ax, bx, cx));
+        let maxX = Math.ceil(Math.max(ax, bx, cx));
+        let minY = Math.floor(Math.min(ay, by, cy));
+        let maxY = Math.ceil(Math.max(ay, by, cy));
+        if (maxX < 0 || maxY < 0 || minX >= width || minY >= height) continue;
+        minX = Math.max(0, minX); maxX = Math.min(width - 1, maxX);
+        minY = Math.max(0, minY); maxY = Math.min(height - 1, maxY);
+        const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (Math.abs(area) < 1e-7) continue;
+        const invArea = 1 / area;
+        const z0 = sz[ia], z1 = sz[ib], z2 = sz[ic];
+        const iw0 = iw[ia], iw1 = iw[ib], iw2 = iw[ic];
+
+        for (let py = minY; py <= maxY; py++) {
+          const yy = py + 0.5;
+          for (let px = minX; px <= maxX; px++) {
+            const xx = px + 0.5;
+            const l0 = ((bx - xx) * (cy - yy) - (by - yy) * (cx - xx)) * invArea;
+            const l1 = ((cx - xx) * (ay - yy) - (cy - yy) * (ax - xx)) * invArea;
+            const l2 = 1 - l0 - l1;
+            if (l0 < -0.0005 || l1 < -0.0005 || l2 < -0.0005) continue;
+            const depth = z0 * l0 + z1 * l1 + z2 * l2;
+            const di = py * width + px;
+            if (depth >= target.depth[di]) continue;
+
+            const wsum = iw0 * l0 + iw1 * l1 + iw2 * l2;
+            if (wsum <= 0) continue;
+            let nx = (pnx[ia] * l0 + pnx[ib] * l1 + pnx[ic] * l2) / wsum;
+            let ny = (pny[ia] * l0 + pny[ib] * l1 + pny[ic] * l2) / wsum;
+            let nz = (pnz[ia] * l0 + pnz[ib] * l1 + pnz[ic] * l2) / wsum;
+            const wx = (pwx[ia] * l0 + pwx[ib] * l1 + pwx[ic] * l2) / wsum;
+            const wy = (pwy[ia] * l0 + pwy[ib] * l1 + pwy[ic] * l2) / wsum;
+            const wz = (pwz[ia] * l0 + pwz[ib] * l1 + pwz[ic] * l2) / wsum;
+
+            const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+            nx /= nl; ny /= nl; nz /= nl;
+
+            let vx = eye[0] - wx, vy = eye[1] - wy, vz = eye[2] - wz;
+            const vl = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
+            vx /= vl; vy /= vl; vz /= vl;
+            let ndv = nx * vx + ny * vy + nz * vz;
+            if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
+
+            let d1 = nx * l1x + ny * l1y + nz * l1z;
+            if (d1 < 0) d1 = 0;
+            let d2 = nx * l2x + ny * l2y + nz * l2z;
+            if (d2 < 0) d2 = 0;
+            const amb = 0.28 + 0.20 * (ny > 0 ? ny : 0) + lightBoost;
+            const shade = amb + 0.82 * d1 + 0.24 * d2;
+
+            let spec = 0;
+            if (specStrength > 0.02) {
+              const ldv = l1x * vx + l1y * vy + l1z * vz;
+              let s = 2 * d1 * ndv - ldv;
+              if (s > 0) {
+                const s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
+                spec = s16 * s8 * s4 * specStrength;
+              }
+            }
+            const rim = (1 - ndv) * (1 - ndv) * 0.10;
+
+            let cr = mr * shade + spec * specR + rim * 0.55 + mr * emissive * 1.6;
+            let cg = mg * shade + spec * specG + rim * 0.75 + mg * emissive * 1.6;
+            let cb = mb * shade + spec * specB + rim * 1.05 + mb * emissive * 1.6;
+
+            let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
+            let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
+            let ixb = (cb * 2048) | 0; if (ixb < 0) ixb = 0; else if (ixb > 4095) ixb = 4095;
+            const sr = RENDER_GAMMA[ixr], sg = RENDER_GAMMA[ixg], sb = RENDER_GAMMA[ixb];
+            const o = di * 4;
+            if (opaque) {
+              target.color[o] = sr; target.color[o + 1] = sg; target.color[o + 2] = sb; target.color[o + 3] = 255;
+              target.depth[di] = depth;
+            } else {
+              const invA = 1 - alpha;
+              target.color[o] = Math.round(sr * alpha + target.color[o] * invA);
+              target.color[o + 1] = Math.round(sg * alpha + target.color[o + 1] * invA);
+              target.color[o + 2] = Math.round(sb * alpha + target.color[o + 2] * invA);
+              target.color[o + 3] = Math.round(255 * alpha + target.color[o + 3] * invA);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------- PNG */
+
+const RENDER_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function rCrc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = RENDER_CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function rAdler32(bytes) {
+  let a = 1, b = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    a = (a + bytes[i]) % 65521;
+    b = (b + a) % 65521;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+function rWriteU32(out, offset, value) {
+  out[offset] = (value >>> 24) & 255;
+  out[offset + 1] = (value >>> 16) & 255;
+  out[offset + 2] = (value >>> 8) & 255;
+  out[offset + 3] = value & 255;
+}
+function rConcat(parts) {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+function rZlibStore(data) {
+  const blocks = Math.max(1, Math.ceil(data.length / 65535));
+  const out = new Uint8Array(2 + data.length + blocks * 5 + 4);
+  out[0] = 0x78; out[1] = 0x01;
+  let at = 2;
+  if (!data.length) {
+    out[at++] = 1; out[at++] = 0; out[at++] = 0; out[at++] = 255; out[at++] = 255;
+  } else {
+    for (let i = 0; i < data.length; i += 65535) {
+      const n = Math.min(65535, data.length - i);
+      out[at++] = i + n >= data.length ? 1 : 0;
+      out[at++] = n & 255; out[at++] = (n >>> 8) & 255;
+      out[at++] = (~n) & 255; out[at++] = ((~n) >>> 8) & 255;
+      out.set(data.subarray(i, i + n), at);
+      at += n;
+    }
+  }
+  const adler = rAdler32(data);
+  out[at++] = (adler >>> 24) & 255;
+  out[at++] = (adler >>> 16) & 255;
+  out[at++] = (adler >>> 8) & 255;
+  out[at++] = adler & 255;
+  return out.subarray(0, at);
+}
+function rPngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  rWriteU32(out, 0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  rWriteU32(out, 8 + data.length, rCrc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+function rEncodePNG(width, height, rgba) {
+  let hasAlpha = false;
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] !== 255) { hasAlpha = true; break; }
+  }
+  const bpp = hasAlpha ? 4 : 3;
+  const raw = new Uint8Array(height * (1 + width * bpp));
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * bpp + 1);
+    raw[row] = 0;
+    let at = row + 1;
+    const src = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const o = src + x * 4;
+      raw[at++] = rgba[o];
+      raw[at++] = rgba[o + 1];
+      raw[at++] = rgba[o + 2];
+      if (hasAlpha) raw[at++] = rgba[o + 3];
+    }
+  }
+  const ihdr = new Uint8Array(13);
+  rWriteU32(ihdr, 0, width);
+  rWriteU32(ihdr, 4, height);
+  ihdr[8] = 8;
+  ihdr[9] = hasAlpha ? 6 : 2;
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const text = 'Software\0Blender Forge v' + PLUGIN_VERSION;
+  const textBytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) textBytes[i] = text.charCodeAt(i) & 255;
+  return rConcat([
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    rPngChunk('IHDR', ihdr),
+    rPngChunk('tEXt', textBytes),
+    rPngChunk('IDAT', rZlibStore(raw)),
+    rPngChunk('IEND', new Uint8Array(0))
+  ]);
+}
+
+/* ------------------------------------------------------------------- GIF */
+
+function rByteWriter() {
+  return {
+    buf: new Uint8Array(4096),
+    len: 0,
+    push(b) {
+      if (this.len >= this.buf.length) {
+        const next = new Uint8Array(this.buf.length * 2);
+        next.set(this.buf);
+        this.buf = next;
+      }
+      this.buf[this.len++] = b & 255;
+    },
+    write(bytes) {
+      const need = this.len + bytes.length;
+      if (need > this.buf.length) {
+        let size = this.buf.length;
+        while (size < need) size *= 2;
+        const next = new Uint8Array(size);
+        next.set(this.buf.subarray(0, this.len));
+        this.buf = next;
+      }
+      this.buf.set(bytes, this.len);
+      this.len += bytes.length;
+    },
+    u16(v) { this.push(v & 255); this.push((v >>> 8) & 255); },
+    text(s) { for (let i = 0; i < s.length; i++) this.push(s.charCodeAt(i)); },
+    bytes() { return this.buf.subarray(0, this.len); }
+  };
+}
+
+function rHistogram(frames, bgImage) {
+  const counts = new Uint32Array(32768);
+  const sumsR = new Uint32Array(32768);
+  const sumsG = new Uint32Array(32768);
+  const sumsB = new Uint32Array(32768);
+  for (const frame of frames) {
+    const d = frame;
+    const bg = bgImage && bgImage.length === d.length ? bgImage : null;
+    for (let o = 0; o < d.length; o += 4) {
+      if (bg && d[o] === bg[o] && d[o + 1] === bg[o + 1] && d[o + 2] === bg[o + 2] && d[o + 3] === bg[o + 3]) continue;
+      const idx = ((d[o] >>> 3) << 10) | ((d[o + 1] >>> 3) << 5) | (d[o + 2] >>> 3);
+      counts[idx]++;
+      sumsR[idx] += d[o];
+      sumsG[idx] += d[o + 1];
+      sumsB[idx] += d[o + 2];
+    }
+  }
+  return { counts, sumsR, sumsG, sumsB };
+}
+
+function rBackgroundPalette(bgImage, width, height, maxColors) {
+  const colors = [];
+  const seen = new Set();
+  for (let i = 0; i < maxColors; i++) {
+    const t = (i + 0.5) / maxColors;
+    const y = Math.max(0, Math.min(height - 1, Math.round(t * (height - 1))));
+    const x = Math.max(0, Math.min(width - 1, Math.round(((i % 4) / 3) * (width - 1))));
+    const o = (y * width + x) * 4;
+    const key = bgImage[o] + ',' + bgImage[o + 1] + ',' + bgImage[o + 2];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    colors.push([bgImage[o], bgImage[o + 1], bgImage[o + 2]]);
+  }
+  return colors;
+}
+
+function rMedianCut(hist, maxColors) {
+  const counts = hist.counts, sr = hist.sumsR, sg = hist.sumsG, sb = hist.sumsB;
+  const bins = [];
+  for (let i = 0; i < 32768; i++) if (counts[i]) bins.push(i);
+  if (!bins.length) return [[128, 128, 128]];
+  if (bins.length <= maxColors) {
+    return bins.map((i) => [sr[i] / counts[i], sg[i] / counts[i], sb[i] / counts[i]]);
+  }
+  function stats(list) {
+    let count = 0, rmin = 255, rmax = 0, gmin = 255, gmax = 0, bmin = 255, bmax = 0;
+    for (const i of list) {
+      const c = counts[i];
+      if (!c) continue;
+      count += c;
+      const r = sr[i] / c, g = sg[i] / c, b = sb[i] / c;
+      if (r < rmin) rmin = r; if (r > rmax) rmax = r;
+      if (g < gmin) gmin = g; if (g > gmax) gmax = g;
+      if (b < bmin) bmin = b; if (b > bmax) bmax = b;
+    }
+    return { count, rmin, rmax, gmin, gmax, bmin, bmax };
+  }
+  function colorOf(list) {
+    let r = 0, g = 0, b = 0, c = 0;
+    for (const i of list) { r += sr[i]; g += sg[i]; b += sb[i]; c += counts[i]; }
+    if (!c) return [128, 128, 128];
+    return [r / c, g / c, b / c];
+  }
+  const boxes = [{ list: bins, stats: stats(bins) }];
+  while (boxes.length < maxColors) {
+    let best = -1, bestScore = -1;
+    for (let i = 0; i < boxes.length; i++) {
+      if (boxes[i].list.length < 2) continue;
+      const s = boxes[i].stats;
+      const range = (s.rmax - s.rmin) + (s.gmax - s.gmin) + (s.bmax - s.bmin);
+      const score = s.count * (1 + range / 48);
+      if (score > bestScore) { bestScore = score; best = i; }
+    }
+    if (best < 0) break;
+    const box = boxes[best];
+    const s = box.stats;
+    const rr = s.rmax - s.rmin, gr = s.gmax - s.gmin, br = s.bmax - s.bmin;
+    const ch = rr >= gr && rr >= br ? 0 : (gr >= br ? 1 : 2);
+    const list = box.list.slice();
+    list.sort((i, j) => {
+      const ci = counts[i] || 1, cj = counts[j] || 1;
+      const vi = ch === 0 ? sr[i] / ci : ch === 1 ? sg[i] / ci : sb[i] / ci;
+      const vj = ch === 0 ? sr[j] / cj : ch === 1 ? sg[j] / cj : sb[j] / cj;
+      return vi - vj;
+    });
+    const half = s.count / 2;
+    let acc = 0, cut = 1;
+    for (let k = 0; k < list.length; k++) {
+      acc += counts[list[k]];
+      if (acc >= half) { cut = Math.max(1, Math.min(list.length - 1, k + 1)); break; }
+    }
+    boxes.splice(best, 1,
+      { list: list.slice(0, cut), stats: stats(list.slice(0, cut)) },
+      { list: list.slice(cut), stats: stats(list.slice(cut)) }
+    );
+  }
+  return boxes.map((b) => colorOf(b.list));
+}
+
+function rBuildPalette(frames, bgImage, width, height) {
+  const bg = rBackgroundPalette(bgImage, width, height, 28);
+  const hist = rHistogram(frames, bgImage);
+  const model = rMedianCut(hist, 256 - bg.length);
+  const palette = bg.concat(model);
+  while (palette.length < 256) palette.push([0, 0, 0]);
+  return palette.slice(0, 256);
+}
+
+function rPaletteLut(palette, hist) {
+  const lut = new Uint8Array(32768);
+  for (let i = 0; i < 32768; i++) {
+    let r, g, b;
+    if (hist && hist.counts[i]) {
+      r = hist.sumsR[i] / hist.counts[i];
+      g = hist.sumsG[i] / hist.counts[i];
+      b = hist.sumsB[i] / hist.counts[i];
+    } else {
+      r = ((i >>> 10) & 31) * 8 + 4;
+      g = ((i >>> 5) & 31) * 8 + 4;
+      b = (i & 31) * 8 + 4;
+    }
+    let best = 0, bestD = Infinity;
+    for (let p = 0; p < palette.length; p++) {
+      const dr = r - palette[p][0], dg = g - palette[p][1], db = b - palette[p][2];
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    lut[i] = best;
+  }
+  return lut;
+}
+
+function rQuantizeFrame(frame, lut) {
+  const out = new Uint8Array(frame.length / 4);
+  for (let i = 0, o = 0; o < frame.length; i++, o += 4) {
+    out[i] = lut[((frame[o] >>> 3) << 10) | ((frame[o + 1] >>> 3) << 5) | (frame[o + 2] >>> 3)];
+  }
+  return out;
+}
+
+function rLzwEncode(indexed, minCodeSize, writer) {
+  const clear = 1 << minCodeSize;
+  const eoi = clear + 1;
+  let codeSize = minCodeSize + 1;
+  let next = eoi + 1;
+  let dict = new Map();
+  let bitBuffer = 0, bitCount = 0;
+  function emit(code) {
+    bitBuffer |= code << bitCount;
+    bitCount += codeSize;
+    while (bitCount >= 8) {
+      writer.push(bitBuffer & 255);
+      bitBuffer >>>= 8;
+      bitCount -= 8;
+    }
+  }
+  emit(clear);
+  let prefix = indexed[0];
+  for (let i = 1; i < indexed.length; i++) {
+    const k = indexed[i];
+    const key = prefix * 256 + k;
+    const code = dict.get(key);
+    if (code !== undefined) {
+      prefix = code;
+    } else {
+      emit(prefix);
+      if (next < 4096) {
+        dict.set(key, next++);
+        if (next > (1 << codeSize) && codeSize < 12) codeSize++;
+      } else {
+        emit(clear);
+        dict = new Map();
+        codeSize = minCodeSize + 1;
+        next = eoi + 1;
+      }
+      prefix = k;
+    }
+  }
+  emit(prefix);
+  emit(eoi);
+  if (bitCount > 0) writer.push(bitBuffer & 255);
+  return writer;
+}
+
+function rEncodeGIF(frames, width, height, fps, palette) {
+  const w = rByteWriter();
+  w.text('GIF89a');
+  w.u16(width); w.u16(height);
+  w.push(0xF7); w.push(0); w.push(0);
+  for (let i = 0; i < 256; i++) {
+    const c = palette[i] || [0, 0, 0];
+    w.push(Math.round(c[0])); w.push(Math.round(c[1])); w.push(Math.round(c[2]));
+  }
+  w.push(0x21); w.push(0xFF); w.push(0x0B);
+  w.text('NETSCAPE2.0');
+  w.push(0x03); w.push(0x01); w.push(0x00); w.push(0x00); w.push(0x00);
+  const delay = Math.max(2, Math.round(100 / Math.max(1, fps)));
+  for (const frame of frames) {
+    w.push(0x21); w.push(0xF9); w.push(0x04);
+    w.push(0x04);
+    w.u16(delay);
+    w.push(0); w.push(0);
+    w.push(0x2C);
+    w.u16(0); w.u16(0); w.u16(width); w.u16(height);
+    w.push(0);
+    w.push(8);
+    const data = rLzwEncode(frame, 8, rByteWriter());
+    const bytes = data.bytes();
+    for (let at = 0; at < bytes.length; at += 255) {
+      const n = Math.min(255, bytes.length - at);
+      w.push(n);
+      w.write(bytes.subarray(at, at + n));
+    }
+    w.push(0);
+  }
+  w.push(0x3B);
+  return w.bytes().slice();
+}
+
+/* --------------------------------------------------------------- pipeline */
+
+function rRenderStills(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
+  const height = clamp(Math.round(Number(o.height) || 720), 120, 1600);
+  const ss = clamp(Math.round(Number(o.ss) || 2), 1, 3);
+  const bg = normalizeRenderBackground(o.background);
+  const views = Array.isArray(o.views) ? o.views : [normalizeRenderView(o.view)];
+  const iw = width * ss, ih = height * ss;
+  const bgBig = rBackgroundImage(iw, ih, bg);
+  const target = rNewTarget(iw, ih);
+  const fitPoints = rModelFitPoints(model, [0]);
+  const out = [];
+  for (const id of views) {
+    const preset = RENDER_VIEWS.find((v) => v.id === id) || RENDER_VIEWS[0];
+    const cam = rCameraFor(model, preset, width / height, 0, fitPoints);
+    target.color.set(bgBig);
+    target.depth.fill(2);
+    if (o.shadow !== false) rDrawShadow(target, model, cam);
+    rDrawModel(target, model, cam, 0, bg);
+    out.push({ view: id, pixels: rDownsample(target.color, iw, ih, width, height) });
+  }
+  return { width, height, background: bg, views: out };
+}
+
+function rRenderTurntable(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 480), 160, 800);
+  const height = clamp(Math.round(Number(o.height) || 360), 120, 800);
+  const ss = clamp(Math.round(Number(o.ss) || 2), 1, 3);
+  const framesCount = clamp(Math.round(Number(o.frames) || 24), 6, 48);
+  const fps = clamp(Math.round(Number(o.fps) || 12), 4, 30);
+  let bg = normalizeRenderBackground(o.background);
+  if (bg === 'transparent') bg = 'dark';
+  const iw = width * ss, ih = height * ss;
+  const bgBig = rSolidBackground(iw, ih, bg);
+  const bgSmall = rDownsample(bgBig, iw, ih, width, height);
+  const target = rNewTarget(iw, ih);
+  const preset = RENDER_VIEWS[0];
+  const spins = [0, Math.PI / 4, Math.PI / 2, Math.PI * 3 / 4, Math.PI, Math.PI * 5 / 4, Math.PI * 3 / 2, Math.PI * 7 / 4];
+  const fitPoints = rModelFitPoints(model, spins);
+  const cam = rCameraFor(model, preset, width / height, 0, fitPoints);
+  const frames = [];
+  for (let f = 0; f < framesCount; f++) {
+    const spin = (f / framesCount) * Math.PI * 2;
+    target.color.set(bgBig);
+    target.depth.fill(2);
+    if (o.shadow !== false) rDrawShadow(target, model, cam);
+    rDrawModel(target, model, cam, spin, bg);
+    frames.push(rDownsample(target.color, iw, ih, width, height));
+  }
+  const palette = rBuildPalette(frames, bgSmall, width, height);
+  const hist = rHistogram(frames, bgSmall);
+  const lut = rPaletteLut(palette, hist);
+  const indexed = frames.map((f) => rQuantizeFrame(f, lut));
+  return {
+    width, height, frames: framesCount, fps, background: bg,
+    palette,
+    gif: rEncodeGIF(indexed, width, height, fps, palette)
+  };
+}
+
+async function writeRenderOutputs(io, model, opts) {
+  const o = opts || {};
+  const dir = o.dir;
+  const actualDir = dir || defaultExportDir(model);
+  const format = String(o.format || 'both').toLowerCase();
+  const wantPNG = format === 'png' || format === 'both' || format === 'all';
+  const wantGIF = format === 'gif' || format === 'both' || format === 'all';
+  const viewArg = String(o.view || 'hero').toLowerCase();
+  const viewIds = viewArg === 'all' ? RENDER_VIEWS.map((v) => v.id) : [normalizeRenderView(viewArg)];
+  const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
+  const height = clamp(Math.round(Number(o.height) || 720), 120, 1600);
+  const background = normalizeRenderBackground(o.background);
+  const shadow = o.shadow !== false;
+  const files = {};
+
+  if (wantPNG) {
+    const stills = rRenderStills(model, {
+      width, height, background, shadow, views: viewIds, ss: o.ss
+    });
+    for (const still of stills.views) {
+      const png = rEncodePNG(width, height, still.pixels);
+      const name = stills.views.length === 1 ? 'render.png' : 'render-' + still.view + '.png';
+      const key = stills.views.length === 1 ? 'render_png' : 'render_' + still.view + '_png';
+      files[key] = await writeBinary(io, actualDir + '/' + name, png);
+    }
+  }
+  let gifInfo = null;
+  if (wantGIF) {
+    const gifWidth = clamp(Math.round(Number(o.gif_size) || 480), 200, 800);
+    const gifHeight = clamp(Math.round(gifWidth * height / width), 140, 800);
+    const frames = clamp(Math.round(Number(o.gif_frames) || 24), 6, 48);
+    const fps = clamp(Math.round(Number(o.gif_fps) || 12), 4, 30);
+    const gif = rRenderTurntable(model, {
+      width: gifWidth, height: gifHeight, frames, fps, background, shadow, ss: o.ss
+    });
+    files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
+    gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
+  }
+  return {
+    dir: actualDir,
+    files,
+    render: {
+      view: viewArg,
+      views: viewIds,
+      format,
+      width,
+      height,
+      background,
+      shadow,
+      gif: gifInfo
+    }
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    RENDER_VIEWS, normalizeRenderView, normalizeRenderBackground,
+    rBackgroundImage, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF,
+    writeRenderOutputs
+  };
 }
 
 /* ===== 50-tools.js ===== */
@@ -1804,6 +3695,16 @@ function bytesToBase64(bytes) {
   }
   return out.join('');
 }
+function bytesIncludeAscii(bytes, text) {
+  const n = text.length;
+  outer: for (let i = 0; i <= bytes.length - n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (bytes[i + j] !== text.charCodeAt(j)) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
 async function writeText(io, path, text) {
   const res = await io.writeFile({ path, data: String(text), encoding: 'utf8' });
   return (res && res.path) || path;
@@ -1835,7 +3736,7 @@ function filenameOf(path) { return String(path || '').split('/').pop(); }
 function defaultExportDir(model) { return FORGE_ROOT + '/' + slugify(model.name) + '-' + sceneStamp(); }
 
 function readmeText(model, files, camera) {
-  return [
+  const lines = [
     'BLENDER FORGE - ' + model.name,
     '='.repeat(48),
     '',
@@ -1851,7 +3752,33 @@ function readmeText(model, files, camera) {
     '  model.stl      Binary STL for 3D printing / slicers.',
     '  scene.py       Run inside Blender: Scripting > Open > Run Script (Alt+P).',
     '  preview.html   Self-contained WebGL viewer with camera presets; no internet needed.',
-    '  scene.json     Remembers the prompt, colours and camera so Blender Forge can regenerate.',
+    '  scene.json     Remembers the prompt, colours and camera so Blender Forge can regenerate.'
+  ];
+  const renderKeys = Object.keys(files || {}).filter((k) => k === 'render_png' || k.endsWith('_png') || k === 'render_gif');
+  if (renderKeys.length) {
+    lines.push('', 'RENDER STUDIO');
+    for (const key of renderKeys) {
+      lines.push('  ' + filenameOf(files[key]).padEnd(17) + (key === 'render_gif' ? 'Animated 360-degree turntable; share it in any chat app.' : 'PNG still rendered on the CPU; no WebGL needed.'));
+    }
+  }
+  if (files && files.animation_json) {
+    lines.push(
+      '',
+      'ANIMATION',
+      '  animation.json   Keyframe times, rotations, translations and scale.',
+      '  model.glb        Includes the animation clip; play it in any glTF viewer.',
+      '  scene.py         Keyframes the BlenderForge_AnimRoot empty; press Space to play.'
+    );
+  }
+  if (model && model.material_lab && model.material_lab.preset && model.material_lab.preset !== 'original') {
+    lines.push('', 'MATERIAL LAB');
+    lines.push('  Preset: ' + model.material_lab.label + ' — ' + model.material_lab.description);
+    if (model.material_lab.parts && model.material_lab.parts.length) {
+      lines.push('  Parts : ' + model.material_lab.parts.map((p) => p.part + '=' + p.color).join(', '));
+    }
+    lines.push('  Blender scene.py adds procedural wood/marble/rust/carbon/holo/ice/lava/concrete nodes where supported.');
+  }
+  lines.push(
     '',
     'OPEN IN BLENDER',
     '  1. File > Import > glTF 2.0 (.glb), or',
@@ -1863,7 +3790,8 @@ function readmeText(model, files, camera) {
     '',
     'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(),
     ''
-  ].join('\n');
+  );
+  return lines.join('\n');
 }
 
 async function exportDownloads(io, files, model) {
@@ -1889,6 +3817,8 @@ async function writeModelOutputs(io, model, opts) {
   const duration = clamp(Number(o.duration) || 6, 1, 60);
   const fps = clamp(Math.round(Number(o.fps) || 24), 12, 60);
   const resolution = clamp(Math.round(Number(o.resolution) || 1080), 360, 4096);
+  const animation = o.animation || null;
+  const materials = o.materials || model.material_lab || null;
   const files = {};
 
   const wantGLB = format === 'all' || format === 'glb' || format === 'glb_obj';
@@ -1898,7 +3828,7 @@ async function writeModelOutputs(io, model, opts) {
   const wantPreview = o.preview !== false;
 
   if (wantGLB) {
-    const bytes = exportGLB(model);
+    const bytes = exportGLB(model, { animation });
     files.glb = await writeBinary(io, dir + '/model.glb', bytes);
   }
   if (wantOBJ) {
@@ -1911,12 +3841,28 @@ async function writeModelOutputs(io, model, opts) {
     files.stl = await writeBinary(io, dir + '/model.stl', bytes);
   }
   if (wantPy) {
-    const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+    const py = exportBlenderPython(model, { camera, duration, fps, resolution, animation });
     files.blender_python = await writeText(io, dir + '/scene.py', py);
   }
   if (wantPreview) {
-    const html = buildPreviewHtml(model, { camera, duration, fps, resolution });
+    const html = buildPreviewHtml(model, { camera, duration, fps, resolution, animation });
     files.preview_html = await writeText(io, dir + '/preview.html', html);
+  }
+  if (animation) {
+    files.animation_json = await writeText(io, dir + '/animation.json', JSON.stringify({
+      format: 'blender-forge-animation',
+      version: 1,
+      name: animation.name,
+      label: animation.label,
+      description: animation.description,
+      duration: animation.duration,
+      fps: animation.fps,
+      loop: animation.loop,
+      amplitude: animation.amplitude,
+      tracks: animation.tracks,
+      interpolation: animation.interpolation,
+      keys: animation.keys
+    }, null, 2));
   }
 
   const scene = {
@@ -1933,6 +3879,8 @@ async function writeModelOutputs(io, model, opts) {
     duration,
     fps,
     resolution,
+    animation: animation ? animationSummary(animation) : null,
+    materials: materials || null,
     created_at: timestamp(),
     bounds: model.bounds,
     triangles: model.triangles,
@@ -2006,7 +3954,7 @@ async function readScene(io, modelPath) {
 }
 
 function modelFromScene(scene) {
-  return buildModel({
+  const model = buildModel({
     prompt: scene.prompt,
     kind: scene.kind,
     style: scene.style,
@@ -2015,6 +3963,13 @@ function modelFromScene(scene) {
     scale: scene.scale,
     name: scene.name
   });
+  if (scene && scene.materials) applyMaterialLab(model, scene.materials);
+  return model;
+}
+
+function animationFromScene(model, scene) {
+  if (!scene || !scene.animation) return null;
+  return buildAnimation(model, scene.animation);
 }
 
 async function toolCamera(args, io) {
@@ -2117,6 +4072,64 @@ async function toolPreview(args, io) {
   return { success: true, model: { name: model.name, triangles: model.triangles }, camera, files, folder: targetDir, downloads };
 }
 
+async function toolRender(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind || args.color))) {
+    throw new Error('Provide model_path (a Blender Forge folder or scene.json), or a prompt/kind to build a new model.');
+  }
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const out = await writeRenderOutputs(io, model, {
+    dir: targetDir,
+    format: (args && args.format) || 'both',
+    view: (args && args.view) || 'hero',
+    width: args && args.width,
+    height: args && args.height,
+    background: (args && args.background) || 'studio',
+    shadow: args && args.shadow,
+    gif_size: args && args.gif_size,
+    gif_frames: args && args.gif_frames,
+    gif_fps: args && args.gif_fps,
+    ss: args && args.ss
+  });
+  const files = Object.assign({}, out.files);
+  const newScene = Object.assign({}, scene || {
+    format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: model.style,
+    prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
+    created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
+  }, {
+    render: out.render,
+    updated_at: timestamp(),
+    files: Object.assign({}, (scene && scene.files) || {}, files)
+  });
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, newScene.files, newScene.camera || 'orbit'));
+  let downloads = null;
+  if (!args || args.export_downloads !== false) downloads = await exportDownloads(io, files, model);
+  const pngs = Object.keys(files).filter((k) => k === 'render_png' || k.endsWith('_png'));
+  const steps = [];
+  if (pngs.length) steps.push('Open ' + pngs.map((k) => filenameOf(files[k])).join(', ') + ' for instant still previews.');
+  if (files.render_gif) steps.push('Share ' + filenameOf(files.render_gif) + ' as a looping 360-degree turntable preview.');
+  steps.push('For an interactive view, open preview.html or run scene.py in Blender.');
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    render: out.render,
+    files,
+    folder: targetDir,
+    downloads,
+    next_steps: steps
+  };
+}
+
+
 /* ------------------------------------------------------------ Blender Android */
 
 const ANDROID_GUIDE = {
@@ -2191,6 +4204,590 @@ function toolAndroid(args) {
   };
 }
 
+async function toolStyle(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const style = String((args && args.style) || 'default').toLowerCase();
+  const allowed = model.kind === 'car' ? ['sports', 'sedan', 'suv', 'pickup', 'race'] : ['default'];
+  const finalStyle = allowed.includes(style) ? style : 'default';
+  const preset = stylePreset(model.kind, finalStyle, args && args.color, args && args.accent_color);
+  // Apply preset to ALL groups using the preset values
+  for (const g of model.groups) {
+    g.metallic = preset.metallic;
+    g.roughness = preset.roughness;
+    g.emissive = preset.emissive || 0;
+    // Keep original material name but apply preset values
+  }
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const py = exportBlenderPython(model, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
+  const html = buildPreviewHtml(model, { camera: 'orbit' });
+  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
+    preview_html: await writeText(io, targetDir + '/preview.html', html) };
+  const newScene = Object.assign({}, scene || {
+    format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: finalStyle,
+    prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
+    created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
+  }, { style: finalStyle, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files) });
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, newScene.files, newScene.camera || 'orbit'));
+  return { success: true, model: { name: model.name, kind: model.kind, style: finalStyle },
+    files, folder: targetDir,
+    next_steps: ['Style preset applied. Open scene.py in Blender to edit materials.'] };
+}
+
+async function toolSceneComposer(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  // Parse prompt for multiple objects
+  const prompt = String(args && args.prompt || '');
+  const objects = parseScenePrompt(prompt);
+  if (!objects || objects.length === 0) throw new Error('Could not parse objects from prompt. Use format: "a red car and a blue tree"');
+  // Build model for first object
+  let firstModel = buildModel({prompt: objects[0].prompt, kind: objects[0].kind, style: objects[0].style, color: objects[0].color});
+  // Apply styles/colors from other objects
+  for (let i = 1; i < objects.length; i++) {
+    const obj = objects[i];
+    const m = buildModel({prompt: obj.prompt, kind: obj.kind, style: obj.style, color: obj.color});
+    // Merge geometries and materials
+    firstModel = mergeModels(firstModel, m, obj.position, obj.rotation, obj.scale);
+  }
+  // Use first model's prompt/kind for directory naming
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(firstModel));
+  const py = exportBlenderPython(firstModel, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
+  const html = buildPreviewHtml(firstModel, { camera: 'orbit' });
+  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
+    preview_html: await writeText(io, targetDir + '/preview.html', html) };
+  // Create combined scene.json
+  const combinedScene = {
+    format: 'blender-forge-scene', version: 1, name: firstModel.name,
+    kind: firstModel.kind, style: firstModel.style,
+    prompt: firstModel.prompt,
+    color: firstModel.color, accent: firstModel.accent, scale: firstModel.scale,
+    created_at: timestamp(), bounds: firstModel.bounds, triangles: firstModel.triangles,
+    objects: objects.map((o, idx) => ({
+      name: o.name || `object-${idx}`,
+      kind: o.kind, style: o.style, color: o.color,
+      position: o.position || [0, 0, 0],
+      rotation: o.rotation || [0, 0, 0],
+      scale: o.scale !== undefined ? o.scale : 1
+    })),
+    updated_at: timestamp(),
+    files: Object.assign({}, files)
+  };
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(combinedScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(firstModel, combinedScene.files, firstModel.camera || 'orbit'));
+  return {
+    success: true,
+    model: {
+      name: firstModel.name, kind: firstModel.kind, style: firstModel.style,
+      triangles: firstModel.triangles, vertices: firstModel.vertices, materials: firstModel.groups.length
+    },
+    objects: combinedScene.objects,
+    files,
+    folder: targetDir,
+    next_steps: [
+      'Open scene.py in Blender to adjust positions and play the animation.',
+      'Use the combined scene for a complete environment setup.'
+    ]
+  };
+}
+
+/* ------------------------------------------------------------ animation / material / batch */
+
+async function toolAnimation(args, io) {
+  let scene = null, dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const requested = String((args && (args.animation || args.preset)) || (scene && scene.animation && scene.animation.name) || 'spin').toLowerCase();
+  const animation = buildAnimation(model, {
+    animation: requested,
+    duration: (args && args.duration) || (scene && scene.duration),
+    fps: (args && args.fps) || (scene && scene.fps),
+    amplitude: (args && args.amplitude) || (scene && scene.animation && scene.animation.amplitude),
+    loop: args && args.loop
+  });
+  if (!animation && normalizeAnimation(requested) !== 'none') {
+    throw new Error('Unknown animation "' + requested + '". Use one of: ' + ANIMATION_PRESETS.map((p) => p.id).join(', '));
+  }
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir: targetDir,
+    format: (args && args.format) || 'all',
+    camera,
+    duration: animation ? animation.duration : ((args && args.duration) || (scene && scene.duration) || 6),
+    fps: animation ? animation.fps : ((args && args.fps) || (scene && scene.fps) || 24),
+    resolution: (args && args.resolution) || (scene && scene.resolution) || 1080,
+    preview: args && args.preview,
+    blender_python: args && args.blender_python,
+    animation,
+    materials: (scene && scene.materials) || null,
+    export_downloads: args && args.export_downloads
+  });
+  const mergedFiles = Object.assign({}, (scene && scene.files) || {}, out.files);
+  if (!animation) delete mergedFiles.animation_json;
+  const newScene = Object.assign({}, out.scene, {
+    files: mergedFiles,
+    animation: animation ? animationSummary(animation) : null,
+    materials: (scene && scene.materials) || out.scene.materials || null,
+    updated_at: timestamp()
+  });
+  out.files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  out.files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, mergedFiles, camera));
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    animation: animation ? animationSummary(animation) : null,
+    camera,
+    camera_label: cameraLabel(camera),
+    files: out.files,
+    folder: targetDir,
+    downloads: out.downloads,
+    next_steps: animation ? [
+      'Open preview.html — the model now plays the "' + animation.label + '" animation in real time.',
+      'Import model.glb into Blender, Godot, Unity or Three.js; the clip is named BF_' + animation.name + '.',
+      'Open scene.py in Blender and press Space to play both the model animation and the camera move.'
+    ] : [
+      'Animation removed. preview.html and scene.py are now static.',
+      'Call blender_animation again with a preset such as spin, hover or walk.'
+    ]
+  };
+}
+
+async function toolPaint(args, io) {
+  let scene = null, dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; dir = dirnameOf(r.scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const preset = String((args && (args.material || args.preset || args.finish)) || 'original').toLowerCase();
+  const parts = args && (args.parts || args.groups);
+  const lab = applyMaterialLab(model, {
+    preset,
+    color: args && args.color,
+    accent_color: args && args.accent_color,
+    parts
+  });
+  const animation = scene ? animationFromScene(model, scene) : ((args && args.animation) ? buildAnimation(model, {
+    animation: args.animation,
+    duration: args.duration,
+    fps: args.fps,
+    amplitude: args.amplitude,
+    loop: args.loop
+  }) : null);
+  const camera = normalizeCamera((args && args.camera) || (scene && scene.camera) || 'orbit');
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const materials = {
+    preset: lab.preset,
+    label: lab.label,
+    description: lab.description,
+    parts: lab.parts,
+    unresolved: lab.unresolved
+  };
+  const out = await writeModelOutputs(io, model, {
+    dir: targetDir,
+    format: (args && args.format) || 'all',
+    camera,
+    duration: animation ? animation.duration : ((args && args.duration) || (scene && scene.duration) || 6),
+    fps: animation ? animation.fps : ((args && args.fps) || (scene && scene.fps) || 24),
+    resolution: (args && args.resolution) || (scene && scene.resolution) || 1080,
+    preview: args && args.preview,
+    blender_python: args && args.blender_python,
+    animation,
+    materials,
+    export_downloads: args && args.export_downloads
+  });
+  const mergedFiles = Object.assign({}, (scene && scene.files) || {}, out.files);
+  const newScene = Object.assign({}, out.scene, {
+    files: mergedFiles,
+    materials,
+    animation: animation ? animationSummary(animation) : null,
+    updated_at: timestamp()
+  });
+  out.files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  out.files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, mergedFiles, camera));
+  const note = (lab.preset === 'original' && !lab.parts.length && !(args && (args.color || args.accent_color)))
+    ? 'No preset, colour or part override was supplied, so the files were rewritten unchanged.'
+    : null;
+  return {
+    success: true,
+    model: {
+      name: model.name, kind: model.kind, style: model.style,
+      triangles: model.triangles, vertices: model.vertices, materials: model.groups.length
+    },
+    material: materials,
+    note,
+    animation: animation ? animationSummary(animation) : null,
+    camera,
+    camera_label: cameraLabel(camera),
+    files: out.files,
+    folder: targetDir,
+    downloads: out.downloads,
+    next_steps: [
+      'Open preview.html to inspect the new material palette in the WebGL viewer.',
+      'Open scene.py in Blender: procedural wood, marble, rust, carbon, holo, ice, lava and concrete nodes are added where supported.',
+      'The GLB/OBJ/MTL carry the PBR factors and per-part colours; procedural textures live in the Blender scene.'
+    ]
+  };
+}
+
+async function exportPackDownloads(io, pack, extras) {
+  const dest = DOWNLOADS_ROOT + '/' + slugify(pack.name);
+  const out = {};
+  for (const item of pack.items) {
+    for (const [key, path] of Object.entries(item.files || {})) {
+      if (!path) continue;
+      const to = dest + '/' + item.dirName + '/' + filenameOf(path);
+      try {
+        const res = await io.copyFile({ from: path, to });
+        out[item.dirName + '/' + key] = (res && res.path) || to;
+      } catch (e) { /* keep going */ }
+    }
+  }
+  for (const [key, path] of Object.entries(extras || {})) {
+    if (!path) continue;
+    const to = dest + '/' + filenameOf(path);
+    try {
+      const res = await io.copyFile({ from: path, to });
+      out[key] = (res && res.path) || to;
+    } catch (e) { /* keep going */ }
+  }
+  return { dir: dest, files: out, ok: Object.keys(out).length > 0 };
+}
+
+async function toolBatch(args, io) {
+  const a = args || {};
+  const items = parseBatchItems(a);
+  const packName = String(a.name || ('asset-pack-' + sceneStamp()));
+  const baseDir = resolveOutDir(a.out_dir, FORGE_ROOT + '/' + slugify(packName));
+  const camera = normalizeCamera(a.camera || 'orbit');
+  const format = String(a.format || 'all').toLowerCase();
+  const globalMaterial = a.material || a.preset || null;
+  const globalAnimation = a.animation || null;
+  const background = a.background || 'studio';
+  const renderThumbs = a.render_thumbnails !== false;
+  const thumbW = clamp(Math.round(Number(a.thumb_width) || 320), 160, 640);
+  const thumbH = clamp(Math.round(Number(a.thumb_height) || 240), 120, 480);
+  const pack = { name: packName, created_at: timestamp(), items: [], errors: [] };
+  const thumbs = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    try {
+      if (!item.prompt && !item.kind) throw new Error('prompt is required');
+      const model = buildModel(item);
+      const itemMaterial = item.material || item.preset || globalMaterial;
+      if (itemMaterial) {
+        applyMaterialLab(model, {
+          preset: itemMaterial,
+          color: item.color,
+          accent_color: item.accent_color,
+          parts: item.parts || item.groups
+        });
+      }
+      const itemAnimationName = item.animation || globalAnimation;
+      const animation = itemAnimationName ? buildAnimation(model, {
+        animation: itemAnimationName,
+        duration: item.duration || a.duration,
+        fps: item.fps || a.fps,
+        amplitude: item.amplitude || a.amplitude,
+        loop: item.loop
+      }) : null;
+      const itemCamera = normalizeCamera(item.camera || camera);
+      const dirName = String(i + 1).padStart(2, '0') + '-' + slugify(model.name);
+      const itemDir = baseDir + '/' + dirName;
+      const out = await writeModelOutputs(io, model, {
+        dir: itemDir,
+        format: String(item.format || format).toLowerCase(),
+        camera: itemCamera,
+        duration: animation ? animation.duration : (item.duration || a.duration),
+        fps: animation ? animation.fps : (item.fps || a.fps),
+        resolution: item.resolution || a.resolution,
+        preview: item.preview != null ? item.preview : a.preview,
+        blender_python: item.blender_python != null ? item.blender_python : a.blender_python,
+        animation,
+        materials: itemMaterial ? model.material_lab : null,
+        export_downloads: false
+      });
+      let thumbPng = null;
+      if (renderThumbs) {
+        try {
+          const still = rRenderStills(model, {
+            width: thumbW, height: thumbH, background, shadow: true, views: ['hero'], ss: 1
+          });
+          thumbPng = rEncodePNG(thumbW, thumbH, still.views[0].pixels);
+          out.files.thumb_png = await writeBinary(io, itemDir + '/thumb.png', thumbPng);
+          thumbs.push({ width: thumbW, height: thumbH, pixels: still.views[0].pixels, color: model.color });
+        } catch (e) { /* thumbnail is optional */ }
+      }
+      if (a.gif) {
+        try {
+          const gif = rRenderTurntable(model, {
+            width: clamp(Math.round(Number(a.gif_size) || 320), 200, 800),
+            height: clamp(Math.round(Number(a.gif_size) || 320) * 0.75, 140, 800),
+            frames: clamp(Math.round(Number(a.gif_frames) || 12), 6, 48),
+            fps: clamp(Math.round(Number(a.gif_fps) || 8), 4, 30),
+            background, shadow: true, ss: 1
+          });
+          out.files.render_gif = await writeBinary(io, itemDir + '/turntable.gif', gif.gif);
+        } catch (e) { /* GIF is optional */ }
+      }
+      const mergedFiles = out.files;
+      const newScene = Object.assign({}, out.scene, {
+        files: mergedFiles,
+        thumb: mergedFiles.thumb_png || null,
+        animation: animation ? animationSummary(animation) : null,
+        materials: itemMaterial ? model.material_lab : null,
+        updated_at: timestamp()
+      });
+      out.files.scene_json = await writeText(io, itemDir + '/scene.json', JSON.stringify(newScene, null, 2));
+      out.files.readme = await writeText(io, itemDir + '/README.txt', readmeText(model, mergedFiles, itemCamera));
+      pack.items.push({
+        index: i,
+        name: model.name,
+        prompt: model.prompt,
+        kind: model.kind,
+        style: model.style,
+        color: model.color,
+        triangles: model.triangles,
+        vertices: model.vertices,
+        materials: model.groups.length,
+        size_m: model.bounds.size.map((v) => round(v, 2)),
+        dirName,
+        folder: itemDir,
+        files: out.files,
+        thumbPng,
+        animation: animation ? animationSummary(animation) : null,
+        material: itemMaterial ? model.material_lab : null
+      });
+    } catch (e) {
+      pack.errors.push({ index: i, prompt: item.prompt || '', error: e && e.message ? e.message : String(e) });
+    }
+  }
+
+  if (!pack.items.length) {
+    throw new Error('Every batch item failed: ' + pack.errors.map((e) => e.error).join('; '));
+  }
+
+  let contactSheet = null;
+  if (renderThumbs && thumbs.length) {
+    const sheet = composeContactSheet(thumbs, {
+      thumbWidth: thumbW, thumbHeight: thumbH, cols: Math.min(4, Math.max(1, thumbs.length))
+    });
+    const png = rEncodePNG(sheet.width, sheet.height, sheet.pixels);
+    contactSheet = await writeBinary(io, baseDir + '/contact-sheet.png', png);
+  }
+
+  const totalTriangles = pack.items.reduce((n, it) => n + it.triangles, 0);
+  const manifestItems = pack.items.map((it) => ({
+    index: it.index,
+    name: it.name,
+    prompt: it.prompt,
+    kind: it.kind,
+    style: it.style,
+    color: it.color,
+    triangles: it.triangles,
+    vertices: it.vertices,
+    materials: it.materials,
+    size_m: it.size_m,
+    folder: it.dirName,
+    files: it.files,
+    thumb: it.files.thumb_png || null,
+    animation: it.animation,
+    material: it.material
+  }));
+  const manifest = {
+    format: 'blender-forge-pack',
+    version: 1,
+    name: packName,
+    created_at: pack.created_at,
+    plugin_version: PLUGIN_VERSION,
+    requested: items.length,
+    created: pack.items.length,
+    failed: pack.errors.length,
+    total_triangles: totalTriangles,
+    camera,
+    format,
+    material: globalMaterial,
+    animation: globalAnimation,
+    items: manifestItems,
+    errors: pack.errors
+  };
+  const manifestPath = await writeText(io, baseDir + '/pack.json', JSON.stringify(manifest, null, 2));
+  const subtitle = pack.items.length + ' models from ' + items.length + ' prompts' +
+    (globalMaterial ? ' · material: ' + globalMaterial : '') +
+    (globalAnimation ? ' · animation: ' + globalAnimation : '') +
+    (pack.errors.length ? ' · ' + pack.errors.length + ' failed' : '');
+  const gallery = buildPackHtml({
+    name: packName,
+    subtitle,
+    created_at: pack.created_at,
+    plugin_version: PLUGIN_VERSION,
+    total_triangles: totalTriangles,
+    items: pack.items
+  });
+  const galleryPath = await writeText(io, baseDir + '/pack.html', gallery);
+
+  let downloads = null;
+  if (a.export_downloads) {
+    downloads = await exportPackDownloads(io, pack, {
+      contact_sheet: contactSheet, manifest: manifestPath, gallery: galleryPath
+    });
+  }
+
+  return {
+    success: true,
+    pack: {
+      name: packName,
+      folder: baseDir,
+      requested: items.length,
+      created: pack.items.length,
+      failed: pack.errors.length,
+      total_triangles: totalTriangles
+    },
+    files: {
+      contact_sheet: contactSheet,
+      manifest: manifestPath,
+      gallery: galleryPath
+    },
+    items: pack.items.map((it) => ({
+      index: it.index,
+      name: it.name,
+      prompt: it.prompt,
+      folder: it.folder,
+      triangles: it.triangles,
+      files: it.files,
+      animation: it.animation,
+      material: it.material ? it.material.label : null
+    })),
+    errors: pack.errors,
+    downloads,
+    next_steps: [
+      'Open pack.html for the full labelled gallery, or contact-sheet.png for a single shareable grid.',
+      'Each numbered folder contains model.glb, OBJ/MTL, STL, scene.py, preview.html, scene.json and README.txt.',
+      'Import the whole pack into Blender, Godot, Unity or Three.js, or share the ZIP of the pack folder.'
+    ]
+  };
+}
+
+/* Helper: parse scene prompt for multiple objects */
+function parseScenePrompt(prompt) {
+  if (!prompt) return null;
+  const t = prompt.toLowerCase();
+  const objects = [];
+  // Simple parsing: split by "and" or look for known patterns
+  const parts = t.split(/and|&/);
+  for (const part of parts) {
+    const p = part.trim();
+    if (!p) continue;
+    // Try to detect kind
+    let kind = 'abstract';
+    let style = 'default';
+    let color = null;
+    // Check known kinds
+    const kindPatterns = [
+      ['car', /\b(car|vehicle|automobile)/],
+      ['chair', /\b(chair|seat)/],
+      ['table', /\b(table|desk)/],
+      ['house', /\b(house|home|cottage)/],
+      ['tree', /\b(tree|pine)/],
+      ['robot', /\b(robot|mech)/],
+      ['mug', /\b(mug|cup)/],
+      ['sword', /\b(sword|blade)/],
+      ['lamp', /\b(lamp|light)/],
+      ['rocket', /\b(rocket|plane)/],
+    ];
+    for (const [k, re] of kindPatterns) {
+      if (re.test(t)) { kind = k; break; }
+    }
+    // Check color
+    const detectedColor = detectColor(p);
+    if (detectedColor) color = detectedColor;
+    objects.push({prompt: p, kind, style, color});
+  }
+  return objects.length > 0 ? objects : null;
+}
+
+/* Helper: merge two models with positions */
+function mergeModels(baseModel, additionalModel, pos, rot, scale) {
+  // Simple position offset merge
+  const posArr = Array.isArray(pos) ? pos : [0, 0, 0];
+  const rotArr = Array.isArray(rot) ? rot : [0, 0, 0];
+  const scaleVal = scale !== undefined ? scale : 1;
+
+  const merged = buildModel({
+    prompt: `${baseModel.prompt} + ${additionalModel.prompt}`,
+    kind: baseModel.kind,
+    style: baseModel.style,
+    color: baseModel.color,
+    scale: baseModel.scale * scaleVal
+  });
+
+  // Add additional model's meshes with position offset
+  for (const g of additionalModel.groups) {
+    const newGroup = {
+      name: g.name,
+      color: g.color,
+      metallic: g.metallic,
+      roughness: g.roughness,
+      emissive: g.emissive,
+      positions: g.positions.map((p, i) => {
+        // Apply simple translation
+        return [p[0] + posArr[0], p[1] + posArr[1], p[2] + posArr[2]];
+      }),
+      normals: g.normals,
+      indices: g.indices
+    };
+    merged.groups.push(newGroup);
+  }
+
+  // Recalculate bounds
+  merged.bounds = {
+    min: [
+      Math.min(baseModel.bounds.min[0], additionalModel.bounds.min[0] + posArr[0]),
+      Math.min(baseModel.bounds.min[1], additionalModel.bounds.min[1] + posArr[1]),
+      Math.min(baseModel.bounds.min[2], additionalModel.bounds.min[2] + posArr[2])
+    ],
+    max: [
+      Math.max(baseModel.bounds.max[0], additionalModel.bounds.max[0] + posArr[0]),
+      Math.max(baseModel.bounds.max[1], additionalModel.bounds.max[1] + posArr[1]),
+      Math.max(baseModel.bounds.max[2], additionalModel.bounds.max[2] + posArr[2])
+    ],
+    size: [
+      Math.max(baseModel.bounds.size[0], additionalModel.bounds.size[0]),
+      Math.max(baseModel.bounds.size[1], additionalModel.bounds.size[1]),
+      Math.max(baseModel.bounds.size[2], additionalModel.bounds.size[2])
+    ],
+    center: [
+      (merged.bounds.min[0] + merged.bounds.max[0]) / 2,
+      (merged.bounds.min[1] + merged.bounds.max[1]) / 2,
+      (merged.bounds.min[2] + merged.bounds.max[2]) / 2
+    ]
+  };
+  merged.triangles = baseModel.triangles + additionalModel.triangles;
+  merged.vertices = baseModel.vertices + additionalModel.vertices;
+
+  return merged;
+}
+
 function toolCatalog() {
   return {
     success: true,
@@ -2202,9 +4799,39 @@ function toolCatalog() {
     })[id] })),
     cameras: CAMERA_PRESETS,
     formats: ['glb', 'obj', 'stl', 'all'],
+    render: {
+      views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
+      backgrounds: RENDER_BACKGROUNDS,
+      formats: ['png', 'gif', 'both'],
+      note: 'blender_render rasterises PNG stills and a looping turntable GIF on the CPU; no Blender install or WebGL needed.'
+    },
+    styles: [
+      { id: 'chrome', label: 'Chrome', description: 'Mirror-like reflective finish' },
+      { id: 'matte', label: 'Matte', description: 'Flat, non-shiny paint' },
+      { id: 'carbon', label: 'Carbon Fiber', description: 'Woven carbon texture' },
+      { id: 'copper', label: 'Copper', description: 'Metallic copper finish' },
+      { id: 'gold', label: 'Gold', description: 'Gold paint with glow' },
+      { id: 'neon', label: 'Neon', description: 'Emissive neon effect' },
+      { id: 'toon', label: 'Toon', description: 'Cel-shaded cartoon look' },
+      { id: 'camo', label: 'Camo', description: 'Military camouflage pattern' },
+      { id: 'marble', label: 'Marble', description: 'White marble texture' },
+      { id: 'wood', label: 'Wood', description: 'Wood grain finish' }
+    ],
+    animations: animationCatalog(),
+    materials: materialLabCatalog(),
+    batch: {
+      max_items: 30,
+      formats: ['all', 'glb', 'obj', 'stl', 'glb_obj', 'obj_stl'],
+      note: 'blender_batch builds a numbered asset pack with pack.json, pack.html and contact-sheet.png.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
+      'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
+      'Render: blender_render {prompt:"red sports car", view:"all", format:"both"}',
       'Camera: blender_camera {model_path:"~/blender-forge/red-sports-car-...", camera:"orbit"}',
+      'Animation: blender_animation {prompt:"a red sports car", animation:"spin"}',
+      'Material: blender_paint {model_path:".../scene.json", material:"gold", parts:{wheels:"black"}}',
+      'Batch: blender_batch {prompts:["a red sports car","a blue robot","a pine tree"]}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
       'Android build: blender_android {task:"repackage", config:"full"}'
@@ -2219,6 +4846,16 @@ async function toolSelftest(args, io) {
   const stl = exportSTL(model);
   const py = exportBlenderPython(model, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
   const html = buildPreviewHtml(model, { camera: 'orbit' });
+  const still = rRenderStills(model, { width: 320, height: 240, background: 'studio', shadow: true, views: ['hero'], ss: 1 });
+  const png = rEncodePNG(320, 240, still.views[0].pixels);
+  const gif = rRenderTurntable(model, { width: 240, height: 180, frames: 6, fps: 8, background: 'studio', shadow: true, ss: 1 }).gif;
+  const anim = buildAnimation(model, { animation: 'spin', duration: 2, fps: 12 });
+  const glbAnim = exportGLB(model, { animation: anim });
+  const labModel = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports' });
+  applyMaterialLab(labModel, { preset: 'gold', parts: { wheels: 'black' } });
+  const labPaint = labModel.groups.find((g) => g.name === 'paint');
+  const labRubber = labModel.groups.find((g) => g.name === 'rubber');
+  const batchItems = parseBatchItems({ prompts: ['a red car', 'a blue robot'] });
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const magic = dv.getUint32(0, true);
   const checks = {
@@ -2230,7 +4867,16 @@ async function toolSelftest(args, io) {
     stl_size: stl.byteLength,
     python_has_bpy: /import bpy/.test(py) && /from_pydata/.test(py),
     python_has_camera: /camera_path/.test(py),
-    html_has_webgl: /getContext\('webgl'/.test(html) && html.length > 10000
+    html_has_webgl: /getContext\('webgl'/.test(html) && html.length > 10000,
+    png_magic: png[0] === 137 && png[1] === 80 && png[2] === 78 && png[3] === 71,
+    png_size: png.byteLength,
+    gif_magic: String.fromCharCode(gif[0], gif[1], gif[2], gif[3], gif[4], gif[5]) === 'GIF89a',
+    gif_size: gif.byteLength,
+    glb_animation: bytesIncludeAscii(glbAnim, '"animations"') && bytesIncludeAscii(glbAnim, 'BF_spin'),
+    animation_keys: anim && anim.keys.length > 10,
+    material_gold: !!(labPaint && labPaint.metallic === 1 && labPaint.color === '#D4A017'),
+    material_part: !!(labRubber && labRubber.color === '#15171C'),
+    batch_parse: batchItems.length === 2
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
   const out = { success: true, checks, model: { name: model.name, triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, bounds: model.bounds } };
@@ -2242,7 +4888,10 @@ async function toolSelftest(args, io) {
       mtl: await writeText(io, dir + '/model.mtl', obj.mtl),
       stl: await writeBinary(io, dir + '/model.stl', stl),
       blender_python: await writeText(io, dir + '/scene.py', py),
-      preview_html: await writeText(io, dir + '/preview.html', html)
+      preview_html: await writeText(io, dir + '/preview.html', html),
+      render_png: await writeBinary(io, dir + '/render.png', png),
+      render_gif: await writeBinary(io, dir + '/turntable.gif', gif),
+      animation_glb: await writeBinary(io, dir + '/model-animated.glb', glbAnim)
     };
     out.folder = dir;
   }
@@ -2257,6 +4906,12 @@ async function runTool(name, args, io) {
     case 'blender_camera': return await toolCamera(input, IO);
     case 'blender_script': return await toolScript(input, IO);
     case 'blender_preview': return await toolPreview(input, IO);
+    case 'blender_render': return await toolRender(input, IO);
+    case 'blender_style': return await toolStyle(input, IO);
+    case 'blender_sceneComposer': return await toolSceneComposer(input, IO);
+    case 'blender_animation': return await toolAnimation(input, IO);
+    case 'blender_paint': return await toolPaint(input, IO);
+    case 'blender_batch': return await toolBatch(input, IO);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
     case 'blender_selftest': return await toolSelftest(input, IO);
@@ -2301,6 +4956,11 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
     exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
-    toolModel, toolCamera, toolScript, toolPreview, toolAndroid, toolCatalog, toolSelftest
+    RENDER_VIEWS, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF, writeRenderOutputs,
+    ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
+    MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
+    parseBatchItems, composeContactSheet, buildPackHtml,
+    toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
+    toolAndroid, toolCatalog, toolSelftest
   };
 }

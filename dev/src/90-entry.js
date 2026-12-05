@@ -34,6 +34,10 @@ if (typeof module !== 'undefined' && module.exports) {
     PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
     exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
     RENDER_VIEWS, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF, writeRenderOutputs,
-    toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAndroid, toolCatalog, toolSelftest
+    ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
+    MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
+    parseBatchItems, composeContactSheet, buildPackHtml,
+    toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
+    toolAndroid, toolCatalog, toolSelftest
   };
 }

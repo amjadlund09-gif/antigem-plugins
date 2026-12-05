@@ -15,7 +15,8 @@ function uint32LE(n) {
 }
 function float32LE(values) { return new Float32Array(values); }
 
-function exportGLB(model) {
+function exportGLB(model, opts) {
+  const o = opts || {};
   const json = {
     asset: { version: '2.0', generator: 'Blender Forge ' + PLUGIN_VERSION },
     scene: 0,
@@ -88,6 +89,45 @@ function exportGLB(model) {
   }
 
   if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');
+
+  // Optional whole-model keyframe animation (glTF node animation on the root).
+  if (o.animation && o.animation.keys && o.animation.keys.length > 1) {
+    const anim = o.animation;
+    const keys = anim.keys;
+    const times = new Float32Array(keys.length);
+    for (let i = 0; i < keys.length; i++) times[i] = keys[i].t;
+    const timeView = addView(times);
+    const timeAcc = addAccessor(timeView, 5126, keys.length, 'SCALAR', [0], [anim.duration]);
+    const channels = [];
+    const samplers = [];
+    const addChannel = (path, values, type, count) => {
+      const arr = new Float32Array(values);
+      const view = addView(arr);
+      const acc = addAccessor(view, 5126, count, type);
+      samplers.push({ input: timeAcc, output: acc, interpolation: anim.interpolation || 'LINEAR' });
+      channels.push({ sampler: samplers.length - 1, target: { node: 0, path } });
+    };
+    if (anim.tracks.includes('translation')) {
+      const values = [];
+      for (const k of keys) values.push(k.translation[0], k.translation[1], k.translation[2]);
+      addChannel('translation', values, 'VEC3', keys.length);
+    }
+    if (anim.tracks.includes('rotation')) {
+      const values = [];
+      for (const k of keys) {
+        const q = eulerToQuaternion(k.rotation);
+        values.push(q[0], q[1], q[2], q[3]);
+      }
+      addChannel('rotation', values, 'VEC4', keys.length);
+    }
+    if (anim.tracks.includes('scale')) {
+      const values = [];
+      for (const k of keys) values.push(k.scale[0], k.scale[1], k.scale[2]);
+      addChannel('scale', values, 'VEC3', keys.length);
+    }
+    if (channels.length) json.animations = [{ name: 'BF_' + anim.name, channels, samplers }];
+  }
+
   json.buffers[0].byteLength = byteOffset;
 
   const jsonText = JSON.stringify(json);

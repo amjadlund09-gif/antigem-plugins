@@ -7,4 +7,6 @@ dev/dist/
 dev/test/out/
 dev/test/out-listener/
 dev/test/out-vm/
+dev/test/out-v14/
+dev/test/out-presets/
 dev/test/render/

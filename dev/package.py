@@ -13,8 +13,8 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-ZIP = DIST / "blender-forge-1.3.0.zip"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
+ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
 meta = json.loads((PLUGIN / "plugin.json").read_text())
@@ -23,10 +23,12 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 9
-assert meta["toolCount"] == 9
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 12
+assert meta["toolCount"] == 12
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 9
+assert len(names) == len(set(names)) == 12
+for required_tool in ["blender_animation", "blender_paint", "blender_batch"]:
+    assert required_tool in names, required_tool
 
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))
@@ -35,7 +37,8 @@ for name in main_skills:
     folder = skills / name
     assert folder.is_dir(), folder
 details = sorted(p.name for p in (skills / "blender-forge").glob("*.md"))
-assert len(details) == 6, details
+assert len(details) == 7, details
+assert "studio-tools.md" in details
 
 for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
     assert (PLUGIN / required).is_file(), required
@@ -75,7 +78,7 @@ with zipfile.ZipFile(ZIP) as zf:
 
 size = ZIP.stat().st_size
 digest = hashlib.sha256(ZIP.read_bytes()).hexdigest()
-(DIST / "blender-forge-1.3.0.sha256").write_text(f"{digest}  {ZIP.name}\n")
+(DIST / f"blender-forge-{VERSION}.sha256").write_text(f"{digest}  {ZIP.name}\n")
 assert size < 128 * 1024 * 1024
 assert len(entries) <= 5000
 

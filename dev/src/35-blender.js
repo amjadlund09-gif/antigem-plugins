@@ -45,9 +45,25 @@ function exportBlenderPython(model, opts) {
       roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
       emissive: round(g.emissive || 0, 3),
       alpha: round(g.alpha == null ? 1 : g.alpha, 3),
+      procedural: g.procedural || null,
       positions: toBlenderPositions(g.positions),
       indices: g.indices
-    }))
+    })),
+    animation: o.animation ? {
+      name: o.animation.name,
+      label: o.animation.label,
+      duration: o.animation.duration,
+      fps: o.animation.fps,
+      loop: o.animation.loop,
+      tracks: o.animation.tracks,
+      interpolation: o.animation.interpolation,
+      keys: o.animation.keys.map((k) => ({
+        t: k.t,
+        translation: k.translation,
+        rotation: k.rotation,
+        scale: k.scale
+      }))
+    } : null
   };
   const payloadJson = JSON.stringify(payload);
   const py = `# Blender Forge ${PLUGIN_VERSION} - generated Blender scene
@@ -111,6 +127,167 @@ def set_input(bsdf, name, value):
         except Exception:
             pass
 
+def set_input_any(bsdf, names, value):
+    for name in names:
+        if name in bsdf.inputs:
+            try:
+                bsdf.inputs[name].default_value = value
+                return True
+            except Exception:
+                pass
+    return False
+
+def add_procedural(mat, bsdf, kind, rgb):
+    """Add a small procedural node network for Material Lab presets."""
+    if bsdf is None or not kind:
+        return
+    nt = mat.node_tree
+    if nt is None:
+        return
+    nodes = nt.nodes
+    links = nt.links
+
+    def clamp01(v):
+        return max(0.0, min(1.0, v))
+
+    def tint(k):
+        return (clamp01(rgb[0] * k), clamp01(rgb[1] * k), clamp01(rgb[2] * k))
+
+    def make_ramp(colors):
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.location = (-420, 240)
+        ramp.color_ramp.interpolation = 'EASE'
+        elements = ramp.color_ramp.elements
+        for i, (pos, color) in enumerate(colors):
+            if i == 0:
+                el = elements[0]
+            elif i == 1:
+                el = elements[1]
+            else:
+                el = elements.new(pos)
+            el.position = pos
+            el.color = (clamp01(color[0]), clamp01(color[1]), clamp01(color[2]), 1.0)
+        return ramp
+
+    tex = None
+    ramp = None
+    if kind == 'wood':
+        tex = nodes.new("ShaderNodeTexWave")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 2.4)
+        set_input(tex, "Distortion", 9.0)
+        set_input(tex, "Detail", 3.0)
+        set_input(tex, "Detail Scale", 1.4)
+        try:
+            tex.bands_direction = 'X'
+        except Exception:
+            pass
+        ramp = make_ramp([(0.12, tint(0.42)), (0.55, tint(1.05)), (0.88, tint(0.62))])
+    elif kind == 'marble':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 3.6)
+        set_input(tex, "Detail", 7.0)
+        set_input(tex, "Roughness", 0.55)
+        ramp = make_ramp([(0.18, tint(0.55)), (0.48, (0.96, 0.95, 0.92)), (0.76, tint(0.72))])
+    elif kind == 'rust':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 12.0)
+        set_input(tex, "Detail", 6.0)
+        set_input(tex, "Roughness", 0.75)
+        ramp = make_ramp([(0.16, tint(0.32)), (0.50, tint(1.15)), (0.82, (0.86, 0.36, 0.12))])
+    elif kind == 'concrete':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 16.0)
+        set_input(tex, "Detail", 4.0)
+        set_input(tex, "Roughness", 0.8)
+        ramp = make_ramp([(0.20, tint(0.55)), (0.55, tint(1.05)), (0.85, tint(0.78))])
+    elif kind == 'carbon':
+        tex = nodes.new("ShaderNodeTexChecker")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 48.0)
+        try:
+            tex.inputs["Color1"].default_value = (0.035, 0.038, 0.045, 1.0)
+            tex.inputs["Color2"].default_value = (0.12, 0.13, 0.15, 1.0)
+        except Exception:
+            pass
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.location = (-420, 240)
+        ramp.color_ramp.elements[0].position = 0.0
+        ramp.color_ramp.elements[0].color = (0.035, 0.038, 0.045, 1.0)
+        ramp.color_ramp.elements[1].position = 1.0
+        ramp.color_ramp.elements[1].color = (0.12, 0.13, 0.15, 1.0)
+    elif kind == 'holo':
+        tex = nodes.new("ShaderNodeLayerWeight")
+        tex.location = (-780, 240)
+        set_input(tex, "Blend", 0.35)
+        ramp = make_ramp([
+            (0.05, (0.12, 0.02, 0.32)),
+            (0.30, (0.62, 0.10, 0.85)),
+            (0.52, (0.08, 0.72, 0.95)),
+            (0.72, (0.30, 0.95, 0.45)),
+            (0.90, (1.00, 0.72, 0.18)),
+            (0.98, (1.00, 0.25, 0.55))
+        ])
+    elif kind == 'ice':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 5.0)
+        set_input(tex, "Detail", 5.0)
+        ramp = make_ramp([(0.10, (0.18, 0.48, 0.72)), (0.55, (0.62, 0.88, 1.0)), (0.90, (0.94, 0.99, 1.0))])
+        set_input_any(bsdf, ["Transmission Weight", "Transmission"], 0.35)
+    elif kind == 'lava':
+        tex = nodes.new("ShaderNodeTexNoise")
+        tex.location = (-780, 240)
+        set_input(tex, "Scale", 8.0)
+        set_input(tex, "Detail", 6.0)
+        set_input(tex, "Roughness", 0.7)
+        ramp = make_ramp([
+            (0.10, (0.015, 0.010, 0.010)),
+            (0.42, (0.18, 0.025, 0.010)),
+            (0.66, (0.95, 0.22, 0.02)),
+            (0.86, (1.0, 0.62, 0.05))
+        ])
+    elif kind == 'glass':
+        set_input_any(bsdf, ["Transmission Weight", "Transmission"], 0.92)
+        set_input(bsdf, "Roughness", 0.04)
+        set_input(bsdf, "IOR", 1.45)
+
+    if tex is not None and ramp is not None:
+        out_name = "Fac"
+        if kind == 'holo':
+            out_name = "Facing"
+        elif kind == 'carbon':
+            out_name = "Fac"
+        try:
+            links.new(tex.outputs[out_name], ramp.inputs["Fac"])
+        except Exception:
+            pass
+        try:
+            links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+        except Exception:
+            pass
+        if kind in ('wood', 'marble', 'rust', 'concrete', 'lava'):
+            bump = nodes.new("ShaderNodeBump")
+            bump.location = (-160, -120)
+            set_input(bump, "Strength", 0.28 if kind != 'marble' else 0.12)
+            set_input(bump, "Distance", 0.02)
+            try:
+                links.new(tex.outputs[out_name], bump.inputs["Height"])
+                links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            except Exception:
+                pass
+        if kind == 'lava':
+            try:
+                if "Emission Color" in bsdf.inputs:
+                    links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
+                elif "Emission" in bsdf.inputs:
+                    links.new(ramp.outputs["Color"], bsdf.inputs["Emission"])
+            except Exception:
+                pass
+
 def make_material(key, m):
     mat = bpy.data.materials.new(name="BF_" + key)
     mat.use_nodes = True
@@ -143,11 +320,15 @@ def make_material(key, m):
             elif "Emission" in bsdf.inputs:
                 set_input(bsdf, "Emission", (r, g, b, 1.0))
             set_input(bsdf, "Emission Strength", m["emissive"])
+        add_procedural(mat, bsdf, m.get("procedural"), (r, g, b))
     return mat
 
 # ---------------------------------------------------------------- model
+anim_root = bpy.data.objects.new("BlenderForge_AnimRoot", None)
+bpy.context.collection.objects.link(anim_root)
 root = bpy.data.objects.new("BlenderForge_Root", None)
 bpy.context.collection.objects.link(root)
+root.parent = anim_root
 for g in DATA["groups"]:
     verts = [(g["positions"][i], g["positions"][i + 1], g["positions"][i + 2]) for i in range(0, len(g["positions"]), 3)]
     faces = [(g["indices"][i], g["indices"][i + 1], g["indices"][i + 2]) for i in range(0, len(g["indices"]), 3)]
@@ -292,12 +473,33 @@ try:
 except Exception:
     pass
 
+# ---------------------------------------------------------------- model animation
+anim = DATA.get("animation")
+if anim and anim.get("keys"):
+    for key in anim["keys"]:
+        f = 1 + int(round(key["t"] * max(1, scene.frame_end - 1)))
+        anim_root.location = key["translation"]
+        anim_root.rotation_euler = key["rotation"]
+        anim_root.scale = key["scale"]
+        anim_root.keyframe_insert(data_path="location", frame=f)
+        anim_root.keyframe_insert(data_path="rotation_euler", frame=f)
+        anim_root.keyframe_insert(data_path="scale", frame=f)
+    if anim_root.animation_data and anim_root.animation_data.action:
+        anim_root.animation_data.action.name = "BF_" + anim["name"]
+        interp = anim.get("interpolation", "BEZIER")
+        for fc in anim_root.animation_data.action.fcurves:
+            for kp in fc.keyframe_points:
+                kp.interpolation = 'LINEAR' if interp == 'LINEAR' else 'BEZIER'
+
 # ---------------------------------------------------------------- notes
 notes = bpy.data.texts.new("README_BlenderForge")
 notes.write("Blender Forge ${PLUGIN_VERSION}\\n")
 notes.write("Model: " + DATA["name"] + "\\n")
 notes.write("Triangles: " + str(DATA.get("triangles", 0)) + "\\n")
-notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n\\n")
+notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n")
+if anim:
+    notes.write("Animation: " + anim["name"] + " (" + str(anim["duration"]) + "s, " + str(len(anim["keys"])) + " keys, " + ("loop" if anim.get("loop") else "one-shot") + ")\\n")
+notes.write("\\n")
 notes.write("Play the timeline to see the camera move.\\n")
 notes.write("Render > Render Animation writes PNG frames to //blender-forge-render/.\\n")
 notes.write("Switch the camera preset by regenerating from the Blender Forge plugin.\\n")

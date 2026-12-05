@@ -53,7 +53,7 @@ const PREVIEW_TEMPLATE = `<!doctype html>
   <h1>__TITLE__</h1>
   <div class="sub">__SUBTITLE__</div>
   <div class="badges">
-    <span class="badge">GLB</span><span class="badge">OBJ</span><span class="badge">STL</span><span class="badge">BLENDER .PY</span>
+    <span class="badge">GLB</span><span class="badge">OBJ</span><span class="badge">STL</span><span class="badge">BLENDER .PY</span>__ANIM_BADGE__
   </div>
 </div>
 <div class="stats">
@@ -190,6 +190,17 @@ const MODEL = __DATA__;
     ]);
   }
   function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
+  function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); }
+  function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); }
+  function matMul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+    return out;
+  }
+  function matTrans(x, y, z) { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]); }
+  function matScale(s) { return new Float32Array([s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1]); }
   function normalFromModel(m) { return new Float32Array([m[0],m[1],m[2], m[4],m[5],m[6], m[8],m[9],m[10]]); }
   function sub(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
   function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
@@ -199,7 +210,7 @@ const MODEL = __DATA__;
   let yaw = 0.82, pitch = 0.24, dist = size * 2.35;
   let preset = MODEL.camera || 'orbit';
   let auto = true;
-  let clock = 0, last = performance.now() / 1000;
+  let clock = 0, animClock = 0, last = performance.now() / 1000;
 
   function freeEye() {
     const cp = Math.cos(pitch);
@@ -217,6 +228,46 @@ const MODEL = __DATA__;
     if (preset === 'static') return { eye: [center[0] + d * 1.25, center[1] + d * 0.52, center[2] + d * 1.55], target: center, spin: 0 };
     const a = t * 0.50;
     return { eye: [center[0] + Math.cos(a) * d * 1.62, center[1] + d * 0.52 + Math.sin(a * 0.7) * d * 0.12, center[2] + Math.sin(a) * d * 1.62], target: center, spin: 0 };
+  }
+
+  function animEaseOutBack(x) {
+    const c1 = 1.70158, c3 = c1 + 1, t = x - 1;
+    return 1 + c3 * t * t * t + c1 * t * t;
+  }
+  function animSample(t) {
+    const a = MODEL.animation;
+    const out = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 };
+    if (!a || a.name === 'none') return out;
+    const tau = Math.PI * 2, amp = a.amplitude || 1, unit = size, n = a.name;
+    if (n === 'spin') { out.ry = t * tau; return out; }
+    if (n === 'hover') { out.y = Math.sin(t * tau) * 0.10 * amp * unit; return out; }
+    if (n === 'bob') { out.y = Math.sin(t * tau) * 0.07 * amp * unit; return out; }
+    if (n === 'pulse') { out.s = 1 + 0.12 * amp * Math.sin(t * tau); return out; }
+    if (n === 'tumble') { out.rx = t * tau; out.ry = t * tau; return out; }
+    if (n === 'sway') { out.rz = Math.sin(t * tau) * 0.14 * amp; return out; }
+    if (n === 'drive') {
+      out.y = Math.sin(t * tau * 3) * 0.012 * amp * unit;
+      out.rx = Math.sin(t * tau * 2) * 0.020 * amp;
+      out.rz = Math.sin(t * tau * 1.5) * 0.018 * amp;
+      return out;
+    }
+    if (n === 'walk') {
+      out.y = Math.abs(Math.sin(t * tau * 2)) * 0.050 * amp * unit;
+      out.rx = Math.sin(t * tau * 2) * 0.020 * amp;
+      out.rz = Math.sin(t * tau * 2) * 0.050 * amp;
+      return out;
+    }
+    if (n === 'float') {
+      out.y = Math.sin(t * tau) * 0.10 * amp * unit;
+      out.ry = t * tau;
+      out.rz = Math.sin(t * tau) * 0.04 * amp;
+      return out;
+    }
+    if (n === 'pop') {
+      out.s = t < 0.65 ? Math.max(0.01, animEaseOutBack(Math.min(1, t / 0.65))) : 1;
+      return out;
+    }
+    return out;
   }
 
   function resize() {
@@ -289,9 +340,17 @@ const MODEL = __DATA__;
     last = now / 1000;
     if (auto) clock += dt;
     const view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    animClock += dt;
+    let animT = 0;
+    if (MODEL.animation && MODEL.animation.name !== 'none') {
+      const ad = MODEL.animation.duration || 4;
+      animT = MODEL.animation.loop ? (animClock % ad) / ad : Math.min(1, animClock / ad);
+    }
+    const anim = animSample(animT);
+    const spin = (view.spin || 0) + anim.ry;
     const proj = perspective(42 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), Math.max(0.01, size * 0.01), Math.max(100, size * 30));
     const vmat = lookAt(view.eye, view.target, [0, 1, 0]);
-    const mmat = rotY(view.spin || 0);
+    const mmat = matMul(matTrans(anim.x, anim.y, anim.z), matMul(rotZ(anim.rz), matMul(rotX(anim.rx), matMul(rotY(spin), matScale(anim.s)))));
     const nmat = normalFromModel(mmat);
 
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -376,6 +435,13 @@ function buildPreviewHtml(model, opts) {
     triangles: model.triangles,
     vertices: model.vertices,
     materials: model.groups.length,
+    animation: o.animation ? {
+      name: o.animation.name,
+      label: o.animation.label,
+      duration: o.animation.duration,
+      loop: o.animation.loop,
+      amplitude: o.animation.amplitude
+    } : null,
     cameras: CAMERA_PRESETS.map((p) => ({ id: p.id, label: p.label })),
     groups: model.groups.map((g) => ({
       color: g.color,
@@ -386,6 +452,9 @@ function buildPreviewHtml(model, opts) {
       indices: g.indices
     }))
   };
+  const animBadge = o.animation
+    ? '<span class="badge">ANIM · ' + escapeHtml(o.animation.label || o.animation.name) + '</span>'
+    : '';
   let html = PREVIEW_TEMPLATE;
   html = html.replace('__DATA__', function () { return JSON.stringify(data); });
   html = html.replace(/__TITLE__/g, function () { return escapeHtml(title); });
@@ -393,5 +462,6 @@ function buildPreviewHtml(model, opts) {
   html = html.replace('__TRIS__', function () { return String(model.triangles); });
   html = html.replace('__VERTS__', function () { return String(model.vertices); });
   html = html.replace('__MATS__', function () { return String(model.groups.length); });
+  html = html.replace('__ANIM_BADGE__', function () { return animBadge; });
   return html;
 }

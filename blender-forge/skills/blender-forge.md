@@ -1,6 +1,6 @@
 ---
 name: Blender Forge — real 3D models & camera moves
-description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, and to render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, or generate a whole asset pack; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
 ---
 
 # Blender Forge
@@ -27,6 +27,10 @@ for an asset. When in doubt, generate.
 | `blender_script` | Writes only the Blender Python scene (`scene.py`) for an existing or new model. |
 | `blender_preview` | Writes only the offline WebGL viewer (`preview.html`). |
 | `blender_render` | Renders PNG stills (hero/front/side/rear/top/isometric) and a looping 360° turntable GIF on the CPU. No Blender or WebGL needed. |
+| `blender_animation` | Adds a real keyframe clip (spin, hover, bob, pulse, tumble, sway, drive, walk, float, pop) to a model: animated GLB, `animation.json`, keyed `scene.py` and a playing preview. |
+| `blender_paint` | Applies one of 17 procedural PBR presets (wood, marble, rust, chrome, gold, carbon, glass, neon, lava…) plus per-part colours (`body`, `wheels`, `windows`, `rims`…). |
+| `blender_batch` | Builds up to 30 models in one call with numbered folders, `pack.json`, `pack.html` gallery and `contact-sheet.png`. |
+| `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
 | `blender_android` | Returns exact commands and traps for building, packaging, installing and debugging the Blender for Android port. |
 | `blender_catalog` | Lists supported model families, car styles, camera presets, render views and formats. |
 | `blender_selftest` | Builds a test car in memory and checks GLB/OBJ/STL/Python/HTML output. Run it if something looks broken. |
@@ -63,6 +67,32 @@ A folder also works. The tool rebuilds the same geometry deterministically and r
 `view` accepts `hero`, `front`, `side`, `rear`, `top`, `isometric` or `all`; `format` accepts `png`,
 `gif` or `both`. Use `background: "transparent"` for alpha PNGs. `width`/`height` set the PNG size;
 `gif_size`, `gif_frames` and `gif_fps` control the turntable.
+
+**An animated model**
+```json
+{"prompt": "a red sports car", "animation": "spin", "duration": 4}
+```
+`animation` accepts `spin`, `hover`, `bob`, `pulse`, `tumble`, `sway`, `drive`, `walk`, `float`,
+`pop` or `none`. The clip is written to the GLB as `BF_<preset>`, keyed in `scene.py` on
+`BlenderForge_AnimRoot`, and played live in `preview.html`. Add `model_path` to animate an existing
+model; `amplitude` scales the motion, `loop` overrides looping.
+
+**A material change**
+```json
+{"model_path": "~/blender-forge/red-car-20261205-112924/scene.json", "material": "gold", "parts": {"wheels": "black", "windows": "#88CCFF"}}
+```
+17 presets: `original`, `wood`, `marble`, `rust`, `chrome`, `gold`, `copper`, `carbon`, `glass`,
+`ceramic`, `rubber`, `neon`, `holographic`, `ice`, `lava`, `concrete`, `obsidian`. `parts` takes
+`body`, `wheels`, `rims`, `windows`, `lights`, `roof`, `leaves`, `trunk`, `trim` and more, as an
+object or a `"body:red, wheels:black"` string. Existing animations are preserved.
+
+**A batch asset pack**
+```json
+{"prompts": ["a red sports car", "a friendly blue robot", "a low-poly pine tree"], "name": "game-jam-pack", "material": "wood", "animation": "hover"}
+```
+Each prompt becomes a numbered folder with the full file set and a `thumb.png`. The pack gets
+`pack.json`, a portable `pack.html` gallery and a single `contact-sheet.png`. Max 30 items; failed
+items are reported without aborting the pack.
 
 **Blender for Android help**
 ```json
@@ -126,6 +156,7 @@ Read the matching file when the task needs more than the quick path:
 | --- | --- |
 | `modeling.md` | Prompt patterns, styles, colours, scale, material palette, quality checks, extending the library |
 | `cameras.md` | Choosing and tuning camera moves, preview controls, animation and render settings |
+| `studio-tools.md` | Animation presets, Material Lab presets and per-part colours, batch packs, combining tools |
 | `blender-scene.md` | How `scene.py` works, axis conversion, materials/lights, EEVEE, rendering, importing GLB |
 | `blender-android.md` | Building, packaging, installing and crash-debugging Blender for Android |
 | `3d-model-animation.md` | Low-poly modelling conventions, GLB/Three.js/Bpy animation guidance |

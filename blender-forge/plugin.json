@@ -1,8 +1,8 @@
 {
   "name": "blender-forge",
-  "displayName": "Blender Forge · AI 3D Model & Camera Studio",
-  "version": "1.3.0",
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, and CPU-rendered PNG stills plus a 360-degree turntable GIF. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "displayName": "Blender Forge \u00b7 AI 3D Model & Camera Studio",
+  "version": "1.4.0",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, and batch asset packs with a contact sheet and gallery. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "logo": "icon.png",
   "author": {
     "name": "amjadlund09-gif",
@@ -18,17 +18,24 @@
     "low-poly",
     "camera",
     "animation",
-    "blender-android"
+    "blender-android",
+    "material",
+    "paint",
+    "batch",
+    "pack"
   ],
   "suggestedPrompts": [
     "Render a red sports car as a PNG and a 360-degree turntable GIF",
     "Make me a red sports car model with a turntable camera",
     "Create a low-poly pine tree and a crane shot in Blender",
     "Generate a friendly blue robot and preview it with an orbit camera",
-    "Build a small cottage with a dolly camera move and save the GLB"
+    "Build a small cottage with a dolly camera move and save the GLB",
+    "Add a spin animation to a red sports car and export an animated GLB",
+    "Paint a robot gold with black wheels and a neon accent",
+    "Build a batch pack of 6 low-poly props with a contact sheet"
   ],
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "license": "GPL-3.0-or-later",
-  "toolCount": 9
+  "toolCount": 12
 }
