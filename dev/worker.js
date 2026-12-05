@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '1.5.0';
+const PLUGIN_VERSION = '1.5.1';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -2125,7 +2125,33 @@ function padShareImage(rgba, width, height, pad, accent) {
   return { width: outW, height: outH, pixels: out };
 }
 
-function shareText(model, files, scene) {
+function shareQrText(model, override) {
+  if (override) return String(override);
+  return [
+    'Blender Forge',
+    model.name,
+    (model.kind || 'model') + ' · ' + model.triangles + ' tris'
+  ].join('\n');
+}
+
+function drawQrBadge(rgba, width, height, modules, target, margin) {
+  const quiet = 2;
+  const moduleScale = Math.max(2, Math.floor((target || 160) / (modules.length + quiet * 2)));
+  const size = (modules.length + quiet * 2) * moduleScale;
+  const edge = margin == null ? 24 : margin;
+  const x0 = Math.max(0, width - edge - size);
+  const y0 = Math.max(0, height - edge - size);
+  for (let y = y0; y < y0 + size; y++) {
+    for (let x = x0; x < x0 + size; x++) {
+      const i = (y * width + x) * 4;
+      rgba[i] = 255; rgba[i + 1] = 255; rgba[i + 2] = 255; rgba[i + 3] = 255;
+    }
+  }
+  qrDrawOnImage(rgba, width, height, modules, x0, y0, moduleScale, quiet);
+  return { x: x0, y: y0, size, scale: moduleScale };
+}
+
+function shareText(model, files, scene, qr) {
   const names = Object.keys(files || {}).filter((k) => files[k]).map((k) => filenameOf(files[k]));
   return [
     'BLENDER FORGE — ' + model.name,
@@ -2139,14 +2165,17 @@ function shareText(model, files, scene) {
     '',
     'Open preview.html in a browser to orbit the model.',
     'Import model.glb into Blender, Godot, Unity or Three.js.',
+    qr ? 'Scan qr.png (also on card.png) for a quick model summary.' : '',
     scene && scene.animation ? 'Animation: ' + scene.animation.name + ' (' + scene.animation.duration + 's)' : '',
     '',
     'Made with Blender Forge v' + PLUGIN_VERSION + ' — offline, on-device.'
   ].filter((line) => line !== '').join('\n');
 }
 
-function buildShareHtml(model, files, message, thumbPng) {
+function buildShareHtml(model, files, message, thumbPng, qr) {
   const img = thumbPng ? '<img alt="' + escapeHtml(model.name) + '" src="data:image/png;base64,' + bytesToBase64(thumbPng) + '">' : '';
+  const qrImg = qr && qr.png ? '<img alt="QR code" src="data:image/png;base64,' + bytesToBase64(qr.png) + '">' : '';
+  const qrCaption = qr ? String(qr.text || '').split('\n').slice(1).join(' · ') : '';
   const links = Object.keys(files || {}).filter((k) => files[k]).map((k) => {
     const name = filenameOf(files[k]);
     return '<a href="./' + encodeURIComponent(name) + '" target="_blank">' + escapeHtml(name) + '</a>';
@@ -2164,6 +2193,9 @@ function buildShareHtml(model, files, message, thumbPng) {
     '.links{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 20px}.links a{border:1px solid rgba(148,180,220,.2);background:rgba(255,255,255,.045);color:#dbe8f7;' +
     'text-decoration:none;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:600}.links a:hover{border-color:rgba(255,157,77,.55);color:#fff}' +
     'pre{white-space:pre-wrap;background:rgba(9,15,24,.8);border:1px solid rgba(148,180,220,.14);border-radius:12px;padding:14px;color:#b9c9dc;font-size:11px;line-height:1.5}' +
+    '.qr{display:flex;align-items:center;gap:14px;margin:16px 0;padding:12px;border:1px solid rgba(148,180,220,.16);border-radius:14px;background:rgba(255,255,255,.04)}' +
+    '.qr img{width:116px;height:116px;border-radius:8px;background:#fff;padding:4px}' +
+    '.qr strong{display:block;font-size:13px;margin-bottom:3px}.qr span{color:#93a4bb;font-size:11px}' +
     'footer{color:#7f92aa;font-size:11px;margin-top:18px}</style></head><body><main>' +
     '<div class="eyebrow">Blender Forge · share bundle</div><h1>' + escapeHtml(model.name) + '</h1>' +
     '<p class="sub">' + escapeHtml(model.prompt || '') + '</p>' +
@@ -2172,6 +2204,7 @@ function buildShareHtml(model, files, message, thumbPng) {
     model.bounds.size.map((v) => Number(v).toFixed(2)).join(' × ') + ' m</span>' +
     (model.material_lab && model.material_lab.preset !== 'original' ? '<span class="pill">' + escapeHtml(model.material_lab.label) + '</span>' : '') +
     '</div>' + (img ? '<div class="shot">' + img + '</div>' : '') +
+    (qrImg ? '<div class="qr">' + qrImg + '<div><strong>Scan this bundle</strong><span>' + escapeHtml(qrCaption) + '</span></div></div>' : '') +
     '<div class="links">' + links + '</div>' +
     '<pre>' + escapeHtml(message) + '</pre>' +
     '<footer>Generated locally by Blender Forge v' + escapeHtml(PLUGIN_VERSION) + '. No network, no upload.</footer></main></body></html>';
@@ -2982,6 +3015,334 @@ function toolPrompt(args) {
       'Hinglish colour words: laal, neela, hara, peela, kaala, safed, sunehra, gulabi, narangi, baingani.',
       'Hinglish model words: gaadi, kursi, mez, ghar, ped, talwar, batti, hawai jahaz, insaan.'
     ]
+  };
+}
+
+/* ===== 33-qr.js ===== */
+
+/* QR Code generator (byte mode, ECC L, versions 1-5) for share bundles. */
+
+const QR_TABLE = {
+  1: { size: 21, data: 19, ecc: 7, align: [] },
+  2: { size: 25, data: 34, ecc: 10, align: [6, 18] },
+  3: { size: 29, data: 55, ecc: 15, align: [6, 22] },
+  4: { size: 33, data: 80, ecc: 20, align: [6, 26] },
+  5: { size: 37, data: 108, ecc: 26, align: [6, 30] }
+};
+
+const QR_EXP = new Uint8Array(512);
+const QR_LOG = new Uint8Array(256);
+(function qrInitTables() {
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    QR_EXP[i] = x;
+    QR_LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11D;
+  }
+  for (let i = 255; i < 512; i++) QR_EXP[i] = QR_EXP[i - 255];
+  QR_LOG[0] = 0;
+})();
+
+function qrMul(a, b) {
+  if (!a || !b) return 0;
+  return QR_EXP[QR_LOG[a] + QR_LOG[b]];
+}
+
+function qrDivisor(degree) {
+  const result = new Array(degree).fill(0);
+  result[degree - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < degree; i++) {
+    for (let j = 0; j < degree; j++) {
+      result[j] = qrMul(result[j], root);
+      if (j + 1 < degree) result[j] ^= result[j + 1];
+    }
+    root = qrMul(root, 0x02);
+  }
+  return result;
+}
+
+function qrRemainder(data, divisor) {
+  const result = divisor.map(() => 0);
+  for (const b of data) {
+    const factor = b ^ result.shift();
+    result.push(0);
+    for (let i = 0; i < divisor.length; i++) result[i] ^= qrMul(divisor[i], factor);
+  }
+  return result;
+}
+
+function qrUtf8Bytes(text) {
+  if (typeof TextEncoder === 'function') return new TextEncoder().encode(String(text));
+  const out = [];
+  for (const ch of String(text)) {
+    const code = ch.codePointAt(0);
+    if (code < 0x80) out.push(code);
+    else if (code < 0x800) out.push(0xC0 | (code >> 6), 0x80 | (code & 63));
+    else if (code < 0x10000) out.push(0xE0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+    else out.push(0xF0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+  }
+  return new Uint8Array(out);
+}
+
+function qrChooseVersion(bytes) {
+  for (let v = 1; v <= 5; v++) {
+    if (bytes.length <= QR_TABLE[v].data - 2) return v;
+  }
+  return 0;
+}
+
+function qrFormatBits(mask) {
+  // ECC level L has format bits 01.
+  const data = (1 << 3) | mask;
+  let rem = data;
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  return ((data << 10) | rem) ^ 0x5412;
+}
+
+function qrMaskBit(mask, r, c) {
+  switch (mask) {
+    case 0: return (r + c) % 2 === 0;
+    case 1: return r % 2 === 0;
+    case 2: return c % 3 === 0;
+    case 3: return (r + c) % 3 === 0;
+    case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+    case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+    case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+    default: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+  }
+}
+
+function qrBuildMatrix(version, codewords, mask) {
+  const table = QR_TABLE[version];
+  const size = table.size;
+  const modules = Array.from({ length: size }, () => new Array(size).fill(false));
+  const reserved = Array.from({ length: size }, () => new Array(size).fill(false));
+  const set = (r, c, value) => {
+    if (r < 0 || r >= size || c < 0 || c >= size) return;
+    modules[r][c] = !!value;
+    reserved[r][c] = true;
+  };
+
+  // Timing patterns (drawn first so finders can overwrite them).
+  for (let i = 0; i < size; i++) {
+    set(6, i, i % 2 === 0);
+    set(i, 6, i % 2 === 0);
+  }
+
+  const drawFinder = (r0, c0) => {
+    for (let r = -1; r <= 7; r++) {
+      for (let c = -1; c <= 7; c++) {
+        const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+        const dark = inside && ((r === 0 || r === 6 || c === 0 || c === 6) ||
+          (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+        set(r0 + r, c0 + c, dark);
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+
+  const centers = table.align;
+  for (const r0 of centers) {
+    for (const c0 of centers) {
+      if ((r0 === 6 && c0 === 6) || (r0 === 6 && c0 === size - 7) || (r0 === size - 7 && c0 === 6)) continue;
+      for (let r = -2; r <= 2; r++) {
+        for (let c = -2; c <= 2; c++) {
+          set(r0 + r, c0 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
+        }
+      }
+    }
+  }
+
+  const drawFormat = (m) => {
+    const bits = qrFormatBits(m);
+    const bit = (i) => ((bits >>> i) & 1) !== 0;
+    for (let i = 0; i <= 5; i++) set(i, 8, bit(i));
+    set(7, 8, bit(6));
+    set(8, 8, bit(7));
+    set(8, 7, bit(8));
+    for (let i = 9; i < 15; i++) set(8, 14 - i, bit(i));
+    for (let i = 0; i < 8; i++) set(8, size - 1 - i, bit(i));
+    for (let i = 8; i < 15; i++) set(size - 15 + i, 8, bit(i));
+    set(size - 8, 8, true);
+  };
+  drawFormat(mask);
+
+  let bitIndex = 0;
+  let right = size - 1;
+  let upward = true;
+  while (right >= 1) {
+    if (right === 6) right--;
+    for (let vert = 0; vert < size; vert++) {
+      const row = upward ? size - 1 - vert : vert;
+      for (let j = 0; j < 2; j++) {
+        const col = right - j;
+        if (reserved[row][col]) continue;
+        let dark = false;
+        if (bitIndex < codewords.length * 8) {
+          dark = ((codewords[bitIndex >> 3] >>> (7 - (bitIndex & 7))) & 1) !== 0;
+        }
+        modules[row][col] = dark;
+        bitIndex++;
+      }
+    }
+    upward = !upward;
+    right -= 2;
+  }
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!reserved[r][c] && qrMaskBit(mask, r, c)) modules[r][c] = !modules[r][c];
+    }
+  }
+  drawFormat(mask);
+  return modules;
+}
+
+function qrPenalty(modules) {
+  const size = modules.length;
+  let penalty = 0;
+  for (let r = 0; r < size; r++) {
+    let run = 1;
+    for (let c = 1; c <= size; c++) {
+      if (c < size && modules[r][c] === modules[r][c - 1]) run++;
+      else { if (run >= 5) penalty += 3 + (run - 5); run = 1; }
+    }
+  }
+  for (let c = 0; c < size; c++) {
+    let run = 1;
+    for (let r = 1; r <= size; r++) {
+      if (r < size && modules[r][c] === modules[r - 1][c]) run++;
+      else { if (run >= 5) penalty += 3 + (run - 5); run = 1; }
+    }
+  }
+  for (let r = 0; r < size - 1; r++) {
+    for (let c = 0; c < size - 1; c++) {
+      const v = modules[r][c];
+      if (v === modules[r][c + 1] && v === modules[r + 1][c] && v === modules[r + 1][c + 1]) penalty += 3;
+    }
+  }
+  const p1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
+  const p2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+  const matches = (get) => {
+    for (let i = 0; i <= size - 11; i++) {
+      let a = true, b = true;
+      for (let k = 0; k < 11; k++) {
+        const v = get(i + k) ? 1 : 0;
+        if (v !== p1[k]) a = false;
+        if (v !== p2[k]) b = false;
+      }
+      if (a) penalty += 40;
+      if (b) penalty += 40;
+    }
+  };
+  for (let r = 0; r < size; r++) matches((i) => modules[r][i]);
+  for (let c = 0; c < size; c++) matches((i) => modules[i][c]);
+  let dark = 0;
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (modules[r][c]) dark++;
+  const total = size * size;
+  const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+  penalty += Math.max(0, k) * 10;
+  return penalty;
+}
+
+function qrEncode(text, opts) {
+  const o = opts || {};
+  const source = String(text == null ? '' : text);
+  const bytes = qrUtf8Bytes(source);
+  const version = o.version ? clamp(Math.round(o.version), 1, 5) : qrChooseVersion(bytes);
+  if (!version) throw new Error('QR payload is too large (max ' + (QR_TABLE[5].data - 2) + ' bytes)');
+  const table = QR_TABLE[version];
+  if (bytes.length > table.data - 2) throw new Error('QR payload does not fit version ' + version);
+
+  const bits = [];
+  const push = (value, count) => {
+    for (let i = count - 1; i >= 0; i--) bits.push((value >>> i) & 1);
+  };
+  push(4, 4);
+  push(bytes.length, 8);
+  for (const b of bytes) push(b, 8);
+  const capacityBits = table.data * 8;
+  const terminator = Math.min(4, capacityBits - bits.length);
+  for (let i = 0; i < terminator; i++) bits.push(0);
+  while (bits.length % 8 !== 0) bits.push(0);
+  let pad = 0xEC;
+  while (bits.length < capacityBits) {
+    push(pad, 8);
+    pad = pad === 0xEC ? 0x11 : 0xEC;
+  }
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let b = 0;
+    for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+    data.push(b);
+  }
+  const ecc = qrRemainder(data, qrDivisor(table.ecc));
+  const codewords = data.concat(ecc);
+
+  let best = null;
+  const masks = o.mask == null ? [0, 1, 2, 3, 4, 5, 6, 7] : [clamp(Math.round(o.mask), 0, 7)];
+  for (const mask of masks) {
+    const modules = qrBuildMatrix(version, codewords, mask);
+    const penalty = qrPenalty(modules);
+    if (!best || penalty < best.penalty) best = { modules, mask, penalty };
+  }
+  return {
+    version,
+    size: table.size,
+    mask: best.mask,
+    modules: best.modules,
+    text: source,
+    bytes: bytes.length
+  };
+}
+
+function qrDrawOnImage(rgba, width, height, modules, originX, originY, scale, quiet) {
+  const q = quiet == null ? 0 : quiet;
+  const moduleScale = Math.max(1, Math.round(scale));
+  const startX = Math.round(originX) + q * moduleScale;
+  const startY = Math.round(originY) + q * moduleScale;
+  for (let r = 0; r < modules.length; r++) {
+    for (let c = 0; c < modules.length; c++) {
+      if (!modules[r][c]) continue;
+      const px0 = startX + c * moduleScale;
+      const py0 = startY + r * moduleScale;
+      for (let y = 0; y < moduleScale; y++) {
+        const py = py0 + y;
+        if (py < 0 || py >= height) continue;
+        for (let x = 0; x < moduleScale; x++) {
+          const px = px0 + x;
+          if (px < 0 || px >= width) continue;
+          const i = (py * width + px) * 4;
+          rgba[i] = 7; rgba[i + 1] = 10; rgba[i + 2] = 15; rgba[i + 3] = 255;
+        }
+      }
+    }
+  }
+}
+
+function qrEncodePng(text, opts) {
+  const o = opts || {};
+  const qr = qrEncode(text, o);
+  const quiet = o.quiet == null ? 4 : Math.max(0, Math.round(o.quiet));
+  const scale = clamp(Math.round(o.scale || 6), 1, 24);
+  const width = (qr.size + quiet * 2) * scale;
+  const rgba = new Uint8Array(width * width * 4);
+  for (let i = 0; i < rgba.length; i += 4) {
+    rgba[i] = 255; rgba[i + 1] = 255; rgba[i + 2] = 255; rgba[i + 3] = 255;
+  }
+  qrDrawOnImage(rgba, width, width, qr.modules, 0, 0, scale, quiet);
+  return {
+    png: rEncodePNG(width, width, rgba),
+    width,
+    text: qr.text,
+    version: qr.version,
+    mask: qr.mask,
+    size: qr.size,
+    modules: qr.modules
   };
 }
 
@@ -6307,6 +6668,29 @@ async function toolShare(args, io) {
   const files = Object.assign({}, out.files);
   let thumbPng = null;
 
+  // A scannable QR summary, also printed onto card.png. qr_text can carry a URL.
+  let qr = null;
+  let qrModules = null;
+  if (a.qr !== false) {
+    const qrText = shareQrText(model, a.qr_text);
+    let encoded;
+    try {
+      encoded = qrEncodePng(qrText, { scale: 8 });
+    } catch (e) {
+      throw new Error('qr_text is too long: ' + (e && e.message ? e.message : e));
+    }
+    qrModules = encoded.modules;
+    files.qr_png = await writeBinary(io, shareDir + '/qr.png', encoded.png);
+    qr = {
+      text: encoded.text,
+      png: encoded.png,
+      width: encoded.width,
+      version: encoded.version,
+      size: encoded.size,
+      mask: encoded.mask
+    };
+  }
+
   if (a.render !== false) {
     const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
     const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
@@ -6316,6 +6700,7 @@ async function toolShare(args, io) {
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
     const card = padShareImage(still.views[0].pixels, width, height, 24, model.color);
+    if (qrModules) drawQrBadge(card.pixels, card.width, card.height, qrModules, Math.round(Math.min(card.width, card.height) * 0.32), 24);
     files.card_png = await writeBinary(io, shareDir + '/card.png', rEncodePNG(card.width, card.height, card.pixels));
   }
   if (a.gif) {
@@ -6337,9 +6722,9 @@ async function toolShare(args, io) {
     } catch (e) { /* optional */ }
   }
 
-  const message = shareText(model, files, scene);
+  const message = shareText(model, files, scene, qr);
   files.share_txt = await writeText(io, shareDir + '/share.txt', message);
-  files.share_html = await writeText(io, shareDir + '/share.html', buildShareHtml(model, files, message, thumbPng));
+  files.share_html = await writeText(io, shareDir + '/share.html', buildShareHtml(model, files, message, thumbPng, qr));
 
   const entries = [];
   for (const path of Object.values(files)) {
@@ -6375,7 +6760,14 @@ async function toolShare(args, io) {
       zip_bytes: zipped.length,
       files: Object.keys(files).filter((k) => files[k]).length,
       message,
-      camera
+      camera,
+      qr: qr ? {
+        text: qr.text,
+        png: files.qr_png,
+        width: qr.width,
+        version: qr.version,
+        size: qr.size
+      } : null
     },
     files,
     folder: shareDir,
@@ -6383,8 +6775,9 @@ async function toolShare(args, io) {
     next_steps: [
       'Send ' + filenameOf(zipPath) + ' on WhatsApp, Telegram or email — it contains every file.',
       'Open share.html for a self-contained gallery with the hero render and download links.',
+      qr ? 'Scan qr.png (also printed on card.png) for a quick model summary, or pass qr_text to encode a URL.' : '',
       'Import model.glb into Blender, Godot, Unity or Three.js; preview.html works in any browser.'
-    ]
+    ].filter((step) => step !== '')
   };
 }
 
@@ -6536,7 +6929,8 @@ function toolCatalog() {
     },
     share: {
       formats: ['all', 'glb', 'obj', 'stl'],
-      note: 'blender_share renders a hero card, writes share.html/share.txt and packs everything into a WhatsApp-friendly ZIP.'
+      qr: true,
+      note: 'blender_share renders a hero card with a scannable QR, writes qr.png/share.html/share.txt and packs everything into a WhatsApp-friendly ZIP.'
     },
     prompt: {
       languages: ['english', 'hinglish', 'hindi'],
@@ -6582,6 +6976,7 @@ async function toolSelftest(args, io) {
   const bakeModel = buildModel({ prompt: 'a red cube', kind: 'cube' });
   const baked = bakeTextures(bakeModel, { size: 256 });
   const tinyZip = zipStore([{ name: 'hello.txt', data: 'Blender Forge' }]);
+  const qrTest = qrEncodePng('Blender Forge', { scale: 4 });
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const magic = dv.getUint32(0, true);
   const checks = {
@@ -6608,6 +7003,8 @@ async function toolSelftest(args, io) {
     bake_uvs: baked.model.groups.every((g) => g.uvs && g.uvs.length === g.positions.length / 3 * 2),
     bake_png: baked.baseColorPng[0] === 137 && baked.baseColorPng[1] === 80,
     zip_magic: tinyZip[0] === 0x50 && tinyZip[1] === 0x4B,
+    qr_png: qrTest.png[0] === 137 && qrTest.png[1] === 80,
+    qr_matrix: qrTest.size === 21 && qrTest.modules.length === 21 && qrTest.modules[0].length === 21,
     hinglish: normalizeSpec({ prompt: 'laal gaadi' }).kind === 'car'
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
@@ -6700,6 +7097,7 @@ if (typeof module !== 'undefined' && module.exports) {
     groupComponents, decimateComponent, gridDecimateComponent,
     bakeTextures, bakeAtlas, bakeModelWithUVs,
     zipStore, zipCrc32, buildShareHtml, shareText,
+    qrEncode, qrEncodePng, qrDrawOnImage,
     translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
     toolLOD, toolBake, toolShare,

@@ -1347,6 +1347,29 @@ async function toolShare(args, io) {
   const files = Object.assign({}, out.files);
   let thumbPng = null;
 
+  // A scannable QR summary, also printed onto card.png. qr_text can carry a URL.
+  let qr = null;
+  let qrModules = null;
+  if (a.qr !== false) {
+    const qrText = shareQrText(model, a.qr_text);
+    let encoded;
+    try {
+      encoded = qrEncodePng(qrText, { scale: 8 });
+    } catch (e) {
+      throw new Error('qr_text is too long: ' + (e && e.message ? e.message : e));
+    }
+    qrModules = encoded.modules;
+    files.qr_png = await writeBinary(io, shareDir + '/qr.png', encoded.png);
+    qr = {
+      text: encoded.text,
+      png: encoded.png,
+      width: encoded.width,
+      version: encoded.version,
+      size: encoded.size,
+      mask: encoded.mask
+    };
+  }
+
   if (a.render !== false) {
     const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
     const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
@@ -1356,6 +1379,7 @@ async function toolShare(args, io) {
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
     const card = padShareImage(still.views[0].pixels, width, height, 24, model.color);
+    if (qrModules) drawQrBadge(card.pixels, card.width, card.height, qrModules, Math.round(Math.min(card.width, card.height) * 0.32), 24);
     files.card_png = await writeBinary(io, shareDir + '/card.png', rEncodePNG(card.width, card.height, card.pixels));
   }
   if (a.gif) {
@@ -1377,9 +1401,9 @@ async function toolShare(args, io) {
     } catch (e) { /* optional */ }
   }
 
-  const message = shareText(model, files, scene);
+  const message = shareText(model, files, scene, qr);
   files.share_txt = await writeText(io, shareDir + '/share.txt', message);
-  files.share_html = await writeText(io, shareDir + '/share.html', buildShareHtml(model, files, message, thumbPng));
+  files.share_html = await writeText(io, shareDir + '/share.html', buildShareHtml(model, files, message, thumbPng, qr));
 
   const entries = [];
   for (const path of Object.values(files)) {
@@ -1415,7 +1439,14 @@ async function toolShare(args, io) {
       zip_bytes: zipped.length,
       files: Object.keys(files).filter((k) => files[k]).length,
       message,
-      camera
+      camera,
+      qr: qr ? {
+        text: qr.text,
+        png: files.qr_png,
+        width: qr.width,
+        version: qr.version,
+        size: qr.size
+      } : null
     },
     files,
     folder: shareDir,
@@ -1423,8 +1454,9 @@ async function toolShare(args, io) {
     next_steps: [
       'Send ' + filenameOf(zipPath) + ' on WhatsApp, Telegram or email — it contains every file.',
       'Open share.html for a self-contained gallery with the hero render and download links.',
+      qr ? 'Scan qr.png (also printed on card.png) for a quick model summary, or pass qr_text to encode a URL.' : '',
       'Import model.glb into Blender, Godot, Unity or Three.js; preview.html works in any browser.'
-    ]
+    ].filter((step) => step !== '')
   };
 }
 
@@ -1576,7 +1608,8 @@ function toolCatalog() {
     },
     share: {
       formats: ['all', 'glb', 'obj', 'stl'],
-      note: 'blender_share renders a hero card, writes share.html/share.txt and packs everything into a WhatsApp-friendly ZIP.'
+      qr: true,
+      note: 'blender_share renders a hero card with a scannable QR, writes qr.png/share.html/share.txt and packs everything into a WhatsApp-friendly ZIP.'
     },
     prompt: {
       languages: ['english', 'hinglish', 'hindi'],
@@ -1622,6 +1655,7 @@ async function toolSelftest(args, io) {
   const bakeModel = buildModel({ prompt: 'a red cube', kind: 'cube' });
   const baked = bakeTextures(bakeModel, { size: 256 });
   const tinyZip = zipStore([{ name: 'hello.txt', data: 'Blender Forge' }]);
+  const qrTest = qrEncodePng('Blender Forge', { scale: 4 });
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const magic = dv.getUint32(0, true);
   const checks = {
@@ -1648,6 +1682,8 @@ async function toolSelftest(args, io) {
     bake_uvs: baked.model.groups.every((g) => g.uvs && g.uvs.length === g.positions.length / 3 * 2),
     bake_png: baked.baseColorPng[0] === 137 && baked.baseColorPng[1] === 80,
     zip_magic: tinyZip[0] === 0x50 && tinyZip[1] === 0x4B,
+    qr_png: qrTest.png[0] === 137 && qrTest.png[1] === 80,
+    qr_matrix: qrTest.size === 21 && qrTest.modules.length === 21 && qrTest.modules[0].length === 21,
     hinglish: normalizeSpec({ prompt: 'laal gaadi' }).kind === 'car'
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);

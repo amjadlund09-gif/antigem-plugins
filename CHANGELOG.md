@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1 — 2026-12-05
+
+Scannable QR codes in share bundles.
+
+- `blender_share` now writes `qr.png` and prints a scannable QR badge on `card.png`.
+- New `qr` (default true) and `qr_text` arguments; `qr_text` can encode a URL (about 100 bytes).
+- `share.html` shows the QR with a caption, and `share.txt` mentions it.
+- Dependency-free QR encoder (byte mode, ECC L, versions 1–5) in `dev/src/33-qr.js`; verified against jsQR.
+- `blender_selftest` checks QR PNG output and the 21×21 matrix.
+
 ## 1.5.0 — 2026-12-05
 
 Game Dev Pack: LODs, texture baking, share bundles and Hinglish prompts.

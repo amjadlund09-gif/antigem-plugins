@@ -32,7 +32,7 @@ for an asset. When in doubt, generate.
 | `blender_batch` | Builds up to 30 models in one call with numbered folders, `pack.json`, `pack.html` gallery and `contact-sheet.png`. |
 | `blender_lod` | Builds `model-lod0..3.glb`, `collision.glb`, `lod.json` and engine-ready pivots. |
 | `blender_bake` | Bakes Material Lab patterns into `basecolor.png`, `normal.png`, `orm.png` and a textured GLB with `TEXCOORD_0`. |
-| `blender_share` | Writes a hero render, social card, optional GIF, `share.html`, `share.txt` and a WhatsApp-friendly ZIP. |
+| `blender_share` | Writes a hero render, social card with a scannable QR, optional GIF, `share.html`, `share.txt` and a WhatsApp-friendly ZIP. |
 | `blender_prompt` | Parses Hinglish/Hindi prompts and returns a ready-to-use `blender_model` call. |
 | `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
 | `blender_android` | Returns exact commands and traps for building, packaging, installing and debugging the Blender for Android port. |
@@ -118,8 +118,9 @@ with `TEXCOORD_0` and embedded PNG textures. Works with an existing `model_path`
 ```json
 {"prompt": "a low-poly cottage", "render": true, "gif": true}
 ```
-Writes a hero `render.png`, padded `card.png`, optional `turntable.gif`, `share.html`, `share.txt`
-and a real ZIP containing every file — ready to send on WhatsApp or Telegram.
+Writes a hero `render.png`, padded `card.png` with a scannable QR badge, `qr.png`, optional
+`turntable.gif`, `share.html`, `share.txt` and a real ZIP containing every file — ready to send on
+WhatsApp or Telegram. Pass `qr_text` to encode a URL, or `qr: false` to skip the QR.
 
 **Hinglish prompt parsing**
 ```json

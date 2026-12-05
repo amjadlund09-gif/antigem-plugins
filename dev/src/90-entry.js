@@ -41,6 +41,7 @@ if (typeof module !== 'undefined' && module.exports) {
     groupComponents, decimateComponent, gridDecimateComponent,
     bakeTextures, bakeAtlas, bakeModelWithUVs,
     zipStore, zipCrc32, buildShareHtml, shareText,
+    qrEncode, qrEncodePng, qrDrawOnImage,
     translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
     toolLOD, toolBake, toolShare,

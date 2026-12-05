@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, and WhatsApp-ready share bundles with a ZIP, QR-friendly card and turntable GIF. Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, and WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF. Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
@@ -1565,7 +1565,7 @@
     },
     {
       "name": "blender_share",
-      "description": "SHARE BUNDLE - Turn a model into a WhatsApp-friendly package. Writes the full model export (GLB/OBJ/STL, preview.html, scene.py, scene.json), a CPU-rendered hero render.png, a padded card.png, an optional turntable.gif, share.html, share.txt and a dependency-free ZIP containing every file. The ZIP is a real store-mode archive with CRC32, ready to send on WhatsApp, Telegram or email. Works with an existing model_path or a new prompt/kind.",
+      "description": "SHARE BUNDLE - Turn a model into a WhatsApp-friendly package. Writes the full model export (GLB/OBJ/STL, preview.html, scene.py, scene.json), a CPU-rendered hero render.png, a padded card.png with a scannable QR badge, qr.png, an optional turntable.gif, share.html, share.txt and a dependency-free ZIP containing every file. The ZIP is a real store-mode archive with CRC32, ready to send on WhatsApp, Telegram or email. Works with an existing model_path or a new prompt/kind.",
       "inputSchema": {
         "additionalProperties": false,
         "type": "object",
@@ -1758,6 +1758,15 @@
           "loop": {
             "description": "Loop the clip. Defaults to true except for pop.",
             "type": "boolean"
+          },
+          "qr": {
+            "type": "boolean",
+            "default": true,
+            "description": "Write qr.png and print a scannable QR badge on card.png."
+          },
+          "qr_text": {
+            "type": "string",
+            "description": "Custom QR payload such as a URL (max about 100 bytes). Defaults to a short model summary."
           }
         }
       }
@@ -1854,6 +1863,6 @@
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
   "tool_count": 16,
-  "version": "1.5.0",
+  "version": "1.5.1",
   "worker": "worker.js"
 }

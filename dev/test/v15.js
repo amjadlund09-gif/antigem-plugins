@@ -1,5 +1,5 @@
 'use strict';
-/* v1.5.0 tests: LOD, texture bake, share bundle and Hinglish prompts. */
+/* v1.5.1 tests: LOD, texture bake, share bundle with QR and Hinglish prompts. */
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -192,13 +192,34 @@ function checkZip(file) {
   assert(share.share.zip_bytes > 1000);
   assert(fs.existsSync(share.share.zip));
   const zipNames = checkZip(share.share.zip);
-  for (const required of ['model.glb', 'preview.html', 'share.html', 'share.txt', 'render.png', 'card.png', 'turntable.gif', 'model-baked.glb']) {
+  for (const required of ['model.glb', 'preview.html', 'share.html', 'share.txt', 'render.png', 'card.png', 'qr.png', 'turntable.gif', 'model-baked.glb']) {
     assert(zipNames.some((n) => n.endsWith('/' + required) || n === required), 'zip contains ' + required);
   }
+  assert(share.share.qr && share.share.qr.text.includes('Blender Forge'));
+  assert(share.share.qr.text.includes('car ·'));
+  const qrPng = fs.readFileSync(share.files.qr_png);
+  assert.equal(qrPng.toString('hex', 0, 8), '89504e470d0a1a0a', 'qr PNG magic');
+  assert.equal(qrPng.readUInt32BE(16), qrPng.readUInt32BE(20), 'qr is square');
+  const qrFixture = forge.qrEncode('Blender Forge');
+  assert.equal(qrFixture.version, 1);
+  assert.equal(qrFixture.size, 21);
+  let qrHash = 0x811c9dc5;
+  for (const row of qrFixture.modules) for (const bit of row) {
+    qrHash ^= bit ? 1 : 0;
+    qrHash = Math.imul(qrHash, 0x01000193) >>> 0;
+  }
+  assert.equal(qrHash, 3093782967, 'QR matrix fixture');
+  const qrUrl = forge.qrEncode('https://example.com/my-model');
+  assert.equal(qrUrl.version, 2);
+  assert.equal(qrUrl.size, 25);
+  assert.throws(() => forge.qrEncode('x'.repeat(200)), /too large/);
   const shareHtml = fs.readFileSync(share.files.share_html, 'utf8');
   assert(shareHtml.includes('data:image/png;base64,'));
   assert(shareHtml.includes('Blender Forge'));
   assert(shareHtml.includes('model.glb'));
+  assert(shareHtml.includes('class="qr"'));
+  assert(shareHtml.includes('qr.png'));
+  assert(share.share.message.includes('Scan qr.png'));
   checkHtml(fs.readFileSync(share.files.preview_html, 'utf8'));
   const card = fs.readFileSync(share.files.card_png);
   assert.equal(card.toString('hex', 0, 8), '89504e470d0a1a0a');
@@ -216,10 +237,10 @@ function checkZip(file) {
   assert(catalog.prompt && catalog.prompt.languages.length === 3);
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 16);
-  assert.equal(manifest.version, '1.5.0');
+  assert.equal(manifest.version, '1.5.1');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_lod', 'blender_bake', 'blender_share', 'blender_prompt']) assert(names.includes(name), name);
   console.log('OK catalog + manifest ->', catalog.lod.levels.length, 'LODs,', catalog.bake.maps.length, 'maps, 16 tools');
 
-  console.log('ALL v1.5.0 TESTS PASSED');
+  console.log('ALL v1.5.1 TESTS PASSED');
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

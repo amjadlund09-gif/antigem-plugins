@@ -17,6 +17,7 @@ src/29-share.js      ZIP writer, share card, gallery and text
 src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
 src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
 src/32-prompt.js     Hinglish/Hindi prompt engine
+src/33-qr.js         dependency-free QR encoder
 src/35-blender.js    Blender Python generation
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
@@ -27,7 +28,7 @@ test/test.js         engine and exporter tests
 test/listener.js     MCP envelope and all camera presets
 test/vm.js           bare-VM test without Buffer/module/require
 test/v14.js          animation, material and batch tests
-test/v15.js          LOD, bake, share and Hinglish tests
+test/v15.js          LOD, bake, QR, share and Hinglish tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

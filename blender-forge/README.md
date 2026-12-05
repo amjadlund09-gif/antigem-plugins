@@ -4,7 +4,7 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 1.5.0
+- **Version:** 1.5.1
 - **Tools:** 16
 - **Skills:** 9 guides (1 main + 8 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-1.5.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-1.5.1.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -51,7 +51,7 @@ any time.
 | `blender_batch` | Build up to 30 models with numbered folders, `pack.json`, `pack.html` and `contact-sheet.png`. |
 | `blender_lod` | Build game-ready LODs (`model-lod0..3.glb`), `collision.glb` and a fixed pivot. |
 | `blender_bake` | Bake Material Lab patterns into PBR PNG maps and a textured GLB with `TEXCOORD_0`. |
-| `blender_share` | Render a hero card, optional GIF, `share.html` and a WhatsApp-friendly ZIP. |
+| `blender_share` | Render a hero card with a scannable QR, optional GIF, `share.html` and a WhatsApp-friendly ZIP. |
 | `blender_prompt` | Parse Hinglish/Hindi prompts and return a ready-to-use `blender_model` call. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
@@ -70,11 +70,14 @@ any time.
 {"tool":"blender_batch","args":{"prompts":["a red sports car","a friendly blue robot","a pine tree"],"name":"pack"}}
 {"tool":"blender_lod","args":{"prompt":"a red sports car","levels":4,"target_tris":600}}
 {"tool":"blender_bake","args":{"prompt":"a wooden chair","material":"wood","size":1024}}
-{"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true}}
+{"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true,"qr":true}}
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
 {"tool":"blender_android","args":{"task":"repackage","config":"full"}}
 ```
+
+`blender_share` also writes `qr.png` and prints a scannable QR badge on `card.png`. Pass `qr_text`
+to encode a URL, or `qr: false` to skip it.
 
 ## Files
 
@@ -91,7 +94,7 @@ Default folder: `~/blender-forge/<slug>-<timestamp>/`, with a phone copy in
 | `animation.json` | Keyframe times, translations, rotations and scale for the animated model |
 | `model-lod0..3.glb` | Game-ready LOD ladder; `collision.glb` is the matching collision hull |
 | `model-baked.glb` + `textures/` | Baked basecolor, normal and ORM maps with `TEXCOORD_0` |
-| `share.html`, `card.png`, `*-share.zip` | Self-contained share bundle for chat apps |
+| `share.html`, `card.png`, `qr.png`, `*-share.zip` | Share bundle with a scannable QR for chat apps |
 | `scene.json` | Prompt, colours, scale, camera, materials, animation and paths for regeneration |
 | `README.txt` | Human-readable summary and open instructions |
 
@@ -137,6 +140,7 @@ src/26-lod.js        LOD decimation, collision hulls, pivot fixes
 src/27-animation.js  animation presets and keyframe sampler
 src/28-batch.js      contact sheet and pack gallery
 src/29-share.js      ZIP writer, share card, gallery and text
+src/33-qr.js         dependency-free QR encoder for share cards
 src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
 src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
 src/32-prompt.js     Hinglish/Hindi prompt engine
@@ -147,7 +151,7 @@ src/90-entry.js      MCP listener
 build.py             concatenates src/*.js -> worker.js
 test/test.js         exporter and tool tests
 test/v14.js          animation, material and batch tests
-test/v15.js          LOD, bake, share and Hinglish tests
+test/v15.js          LOD, bake, QR, share and Hinglish tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

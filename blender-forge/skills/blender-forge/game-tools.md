@@ -73,7 +73,7 @@ Creates a WhatsApp/Telegram-friendly bundle with a real ZIP.
 
 ```json
 {"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true}}
-{"tool":"blender_share","args":{"model_path":"~/blender-forge/red-car-20261205-112924","format":"all"}}
+{"tool":"blender_share","args":{"model_path":"~/blender-forge/red-car-20261205-112924","qr_text":"https://example.com/car"}}
 ```
 
 Output:
@@ -82,7 +82,8 @@ Output:
 model.glb / model.obj / model.mtl / model.stl
 scene.py / preview.html / scene.json / README.txt
 render.png        CPU-rendered hero shot
-card.png          padded social card with an accent bar
+card.png          padded social card with a scannable QR badge
+qr.png            standalone QR of a short model summary or qr_text
 turntable.gif     optional looping turntable
 share.html        self-contained gallery with embedded hero render
 share.txt         ready-to-paste message
@@ -90,12 +91,15 @@ share.txt         ready-to-paste message
 ```
 
 - `render` (default true), `width`/`height` for the hero.
+- `qr` (default true) writes `qr.png` and prints the same code on `card.png`.
+- `qr_text` overrides the QR payload with a URL or short text (about 100 bytes).
 - `gif` (default false), `gif_size`, `gif_frames`, `gif_fps`.
 - `format` controls the mesh formats inside the bundle.
 - `camera`, `duration`, `fps`, `resolution` are passed to the preview/scene.
 
-The ZIP writer is dependency-free: store mode, CRC32, local headers, central directory and EOCD. It
-works in the bare worker VM (no `Buffer`, `module` or `require`).
+The ZIP writer and QR encoder are dependency-free. The ZIP uses store mode, CRC32, local headers,
+central directory and EOCD; the QR uses byte mode with ECC L, versions 1–5. Both work in the bare
+worker VM (no `Buffer`, `module` or `require`).
 
 ## blender_prompt
 

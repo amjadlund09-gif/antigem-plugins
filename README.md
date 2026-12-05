@@ -6,7 +6,7 @@ keyframe animation, procedural materials, batch asset packs, game-ready LODs, ba
 share bundles.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-1.5.1-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
 [![Tools](https://img.shields.io/badge/MCP%20tools-16-purple)](./blender-forge/manifest.json)
 [![Skills](https://img.shields.io/badge/skills-9-teal)](./blender-forge/skills)
@@ -32,7 +32,7 @@ share bundles.
 
 ### From the release ZIP
 
-1. Download [`blender-forge-1.5.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v1.5.0/blender-forge-1.5.0.zip).
+1. Download [`blender-forge-1.5.1.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v1.5.1/blender-forge-1.5.1.zip).
 2. AntiGem → **Settings → Custom AntiGem Plugins → Install ZIP**.
 3. Choose a folder name, enable the plugin, and add its MCP connection if it is not added automatically.
 
@@ -54,7 +54,7 @@ No app restart is required. The plugin has no network dependency and does not to
 | `animation.json` | Keyframe times, translations, rotations and scale for the animated model |
 | `model-lod0..3.glb` | Game-ready LOD ladder, plus `collision.glb` and a fixed pivot |
 | `model-baked.glb` + `textures/` | Baked basecolor, normal and ORM maps with `TEXCOORD_0` |
-| `share.html`, `card.png`, `*-share.zip` | Self-contained share bundle for WhatsApp/Telegram |
+| `share.html`, `card.png`, `qr.png`, `*-share.zip` | Self-contained share bundle with a scannable QR for WhatsApp/Telegram |
 | `scene.json` | Prompt, colours, scale, camera, materials, animation and paths, so the scene can be rebuilt or re-shot |
 | `README.txt` | Human-readable summary and open instructions |
 
@@ -169,9 +169,10 @@ Builds a per-triangle UV atlas, bakes the procedural Material Lab pattern into
 {"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true}}
 ```
 
-Writes `render.png`, a padded `card.png`, an optional `turntable.gif`, `share.html`, `share.txt` and
-a real ZIP containing every file. Send the ZIP on WhatsApp, Telegram or email; open `share.html` for
-a self-contained gallery.
+Writes `render.png`, a padded `card.png` with a scannable QR badge, `qr.png`, an optional
+`turntable.gif`, `share.html`, `share.txt` and a real ZIP containing every file. Send the ZIP on
+WhatsApp, Telegram or email; open `share.html` for a self-contained gallery. The QR encodes a short
+model summary by default; pass `qr_text` to encode a URL, and `qr: false` to skip it.
 
 #### Hinglish prompt engine
 
@@ -200,7 +201,7 @@ call.
 | `blender_batch` | Builds up to 30 models with numbered folders, `pack.json`, `pack.html` and `contact-sheet.png`. |
 | `blender_lod` | Builds game-ready LODs (`model-lod0..3.glb`), `collision.glb` and a fixed engine pivot. |
 | `blender_bake` | Bakes procedural materials into basecolor/normal/ORM PNGs and a textured GLB. |
-| `blender_share` | Renders a hero card, optional GIF, `share.html` and a WhatsApp-friendly ZIP. |
+| `blender_share` | Renders a hero card with a scannable QR, optional GIF, `share.html` and a WhatsApp-friendly ZIP. |
 | `blender_prompt` | Parses Hinglish/Hindi prompts and returns a ready-to-use `blender_model` call. |
 | `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
 | `blender_android` | Exact commands and traps for building, packaging, installing and crash-debugging the Blender for Android port. |
@@ -219,7 +220,7 @@ call.
 {"tool":"blender_batch","args":{"prompts":["a chair","a mug","a sword"],"name":"props"}}
 {"tool":"blender_lod","args":{"prompt":"a red sports car","levels":4,"target_tris":600}}
 {"tool":"blender_bake","args":{"prompt":"a wooden chair","material":"wood","size":1024}}
-{"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true}}
+{"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true,"qr":true}}
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
 {"tool":"blender_android","args":{"task":"repackage","config":"full"}}
@@ -291,6 +292,7 @@ dev/src/26-lod.js        LOD decimation, collision hulls, pivot fixes
 dev/src/27-animation.js  animation presets and keyframe sampler
 dev/src/28-batch.js      contact sheet and pack gallery
 dev/src/29-share.js      ZIP writer, share card, gallery and text
+dev/src/33-qr.js         dependency-free QR encoder for share cards
 dev/src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
 dev/src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
 dev/src/32-prompt.js     Hinglish/Hindi prompt engine
@@ -303,7 +305,7 @@ dev/test/test.js         engine and exporter tests
 dev/test/listener.js     MCP envelope and all camera presets
 dev/test/vm.js           bare-VM test without Buffer/module/require
 dev/test/v14.js          animation, material and batch tests
-dev/test/v15.js          LOD, bake, share and Hinglish tests
+dev/test/v15.js          LOD, bake, QR, share and Hinglish tests
 dev/test/render.js       CPU rasterizer for visual checks
 dev/package.py           validates the plugin and builds the release ZIP
 ```

@@ -129,7 +129,33 @@ function padShareImage(rgba, width, height, pad, accent) {
   return { width: outW, height: outH, pixels: out };
 }
 
-function shareText(model, files, scene) {
+function shareQrText(model, override) {
+  if (override) return String(override);
+  return [
+    'Blender Forge',
+    model.name,
+    (model.kind || 'model') + ' · ' + model.triangles + ' tris'
+  ].join('\n');
+}
+
+function drawQrBadge(rgba, width, height, modules, target, margin) {
+  const quiet = 2;
+  const moduleScale = Math.max(2, Math.floor((target || 160) / (modules.length + quiet * 2)));
+  const size = (modules.length + quiet * 2) * moduleScale;
+  const edge = margin == null ? 24 : margin;
+  const x0 = Math.max(0, width - edge - size);
+  const y0 = Math.max(0, height - edge - size);
+  for (let y = y0; y < y0 + size; y++) {
+    for (let x = x0; x < x0 + size; x++) {
+      const i = (y * width + x) * 4;
+      rgba[i] = 255; rgba[i + 1] = 255; rgba[i + 2] = 255; rgba[i + 3] = 255;
+    }
+  }
+  qrDrawOnImage(rgba, width, height, modules, x0, y0, moduleScale, quiet);
+  return { x: x0, y: y0, size, scale: moduleScale };
+}
+
+function shareText(model, files, scene, qr) {
   const names = Object.keys(files || {}).filter((k) => files[k]).map((k) => filenameOf(files[k]));
   return [
     'BLENDER FORGE — ' + model.name,
@@ -143,14 +169,17 @@ function shareText(model, files, scene) {
     '',
     'Open preview.html in a browser to orbit the model.',
     'Import model.glb into Blender, Godot, Unity or Three.js.',
+    qr ? 'Scan qr.png (also on card.png) for a quick model summary.' : '',
     scene && scene.animation ? 'Animation: ' + scene.animation.name + ' (' + scene.animation.duration + 's)' : '',
     '',
     'Made with Blender Forge v' + PLUGIN_VERSION + ' — offline, on-device.'
   ].filter((line) => line !== '').join('\n');
 }
 
-function buildShareHtml(model, files, message, thumbPng) {
+function buildShareHtml(model, files, message, thumbPng, qr) {
   const img = thumbPng ? '<img alt="' + escapeHtml(model.name) + '" src="data:image/png;base64,' + bytesToBase64(thumbPng) + '">' : '';
+  const qrImg = qr && qr.png ? '<img alt="QR code" src="data:image/png;base64,' + bytesToBase64(qr.png) + '">' : '';
+  const qrCaption = qr ? String(qr.text || '').split('\n').slice(1).join(' · ') : '';
   const links = Object.keys(files || {}).filter((k) => files[k]).map((k) => {
     const name = filenameOf(files[k]);
     return '<a href="./' + encodeURIComponent(name) + '" target="_blank">' + escapeHtml(name) + '</a>';
@@ -168,6 +197,9 @@ function buildShareHtml(model, files, message, thumbPng) {
     '.links{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 20px}.links a{border:1px solid rgba(148,180,220,.2);background:rgba(255,255,255,.045);color:#dbe8f7;' +
     'text-decoration:none;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:600}.links a:hover{border-color:rgba(255,157,77,.55);color:#fff}' +
     'pre{white-space:pre-wrap;background:rgba(9,15,24,.8);border:1px solid rgba(148,180,220,.14);border-radius:12px;padding:14px;color:#b9c9dc;font-size:11px;line-height:1.5}' +
+    '.qr{display:flex;align-items:center;gap:14px;margin:16px 0;padding:12px;border:1px solid rgba(148,180,220,.16);border-radius:14px;background:rgba(255,255,255,.04)}' +
+    '.qr img{width:116px;height:116px;border-radius:8px;background:#fff;padding:4px}' +
+    '.qr strong{display:block;font-size:13px;margin-bottom:3px}.qr span{color:#93a4bb;font-size:11px}' +
     'footer{color:#7f92aa;font-size:11px;margin-top:18px}</style></head><body><main>' +
     '<div class="eyebrow">Blender Forge · share bundle</div><h1>' + escapeHtml(model.name) + '</h1>' +
     '<p class="sub">' + escapeHtml(model.prompt || '') + '</p>' +
@@ -176,6 +208,7 @@ function buildShareHtml(model, files, message, thumbPng) {
     model.bounds.size.map((v) => Number(v).toFixed(2)).join(' × ') + ' m</span>' +
     (model.material_lab && model.material_lab.preset !== 'original' ? '<span class="pill">' + escapeHtml(model.material_lab.label) + '</span>' : '') +
     '</div>' + (img ? '<div class="shot">' + img + '</div>' : '') +
+    (qrImg ? '<div class="qr">' + qrImg + '<div><strong>Scan this bundle</strong><span>' + escapeHtml(qrCaption) + '</span></div></div>' : '') +
     '<div class="links">' + links + '</div>' +
     '<pre>' + escapeHtml(message) + '</pre>' +
     '<footer>Generated locally by Blender Forge v' + escapeHtml(PLUGIN_VERSION) + '. No network, no upload.</footer></main></body></html>';
