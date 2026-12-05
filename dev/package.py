@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Validate the plugin package and build the release ZIP."""
+import hashlib
+import json
+import os
+import shutil
+import zipfile
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+PLUGIN = BASE / "plugin"
+if not PLUGIN.is_dir():
+    PLUGIN = BASE.parent / "blender-forge"
+DIST = BASE / "dist"
+OUT = DIST / "blender-forge"
+ZIP = DIST / "blender-forge-1.0.0.zip"
+VERSION = "1.0.0"
+
+manifest = json.loads((PLUGIN / "manifest.json").read_text())
+meta = json.loads((PLUGIN / "plugin.json").read_text())
+assert manifest["manifest_version"] == 3
+assert manifest["id"] == "blender-forge"
+assert manifest["version"] == VERSION
+assert meta["version"] == VERSION
+assert manifest["worker"] == "worker.js"
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 7
+assert meta["toolCount"] == 7
+names = [t["name"] for t in manifest["mcp_tools"]]
+assert len(names) == len(set(names)) == 7
+
+skills = PLUGIN / "skills"
+main_skills = sorted(p.stem for p in skills.glob("*.md"))
+assert main_skills == ["blender-forge"], main_skills
+for name in main_skills:
+    folder = skills / name
+    assert folder.is_dir(), folder
+details = sorted(p.name for p in (skills / "blender-forge").glob("*.md"))
+assert len(details) == 6, details
+
+for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
+    assert (PLUGIN / required).is_file(), required
+
+if DIST.exists():
+    shutil.rmtree(DIST)
+OUT.mkdir(parents=True)
+for item in PLUGIN.iterdir():
+    if item.name.startswith("."):
+        continue
+    if item.is_dir():
+        shutil.copytree(item, OUT / item.name)
+    else:
+        shutil.copy2(item, OUT / item.name)
+
+entries = []
+for path in sorted(OUT.rglob("*")):
+    if path.is_file():
+        entries.append((path.relative_to(OUT).as_posix(), path))
+
+with zipfile.ZipFile(ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+    for name, path in entries:
+        info = zipfile.ZipInfo(name, date_time=(2026, 12, 5, 12, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        zf.writestr(info, path.read_bytes())
+
+with zipfile.ZipFile(ZIP) as zf:
+    bad = zf.testzip()
+    assert bad is None, bad
+    names_in_zip = zf.namelist()
+    assert "manifest.json" in names_in_zip
+    assert "worker.js" in names_in_zip
+    assert "skills/blender-forge.md" in names_in_zip
+    assert "skills/blender-forge/modeling.md" in names_in_zip
+    assert not any(n.startswith("/") or ".." in n.split("/") for n in names_in_zip)
+
+size = ZIP.stat().st_size
+digest = hashlib.sha256(ZIP.read_bytes()).hexdigest()
+(DIST / "blender-forge-1.0.0.sha256").write_text(f"{digest}  {ZIP.name}\n")
+assert size < 128 * 1024 * 1024
+assert len(entries) <= 5000
+
+print(f"package OK: {len(entries)} files, {size} bytes")
+print(f"zip: {ZIP}")
+print(f"sha256: {digest}")
+print("top-level:", ", ".join(n for n in sorted(names_in_zip) if "/" not in n))

@@ -1,0 +1,38 @@
+/* MCP entry point. */
+
+if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!message || message.type !== 'mcp_tool_call') return false;
+    (async () => {
+      return await runTool(message.tool, message.args || {}, defaultIO());
+    })()
+      .then((result) => sendResponse({
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+        isError: false,
+        ...(result && typeof result === 'object' ? result : { value: result })
+      }))
+      .catch((err) => sendResponse({
+        isError: true,
+        error: err && err.message ? err.message : String(err),
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            success: false,
+            stop_loop: true,
+            error: err && err.message ? err.message : String(err)
+          }, null, 2)
+        }]
+      }));
+    return true;
+  });
+  console.log('[' + PLUGIN_ID + '] worker ready v' + PLUGIN_VERSION);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
+    exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
+    toolModel, toolCamera, toolScript, toolPreview, toolAndroid, toolCatalog, toolSelftest
+  };
+}

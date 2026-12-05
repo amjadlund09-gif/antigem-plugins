@@ -146,26 +146,27 @@ and WebGL HTML.
 
 ## Development
 
-The worker is built from small source files:
+The worker is built from small source files (committed under `dev/` for GPL source availability):
 
 ```
-src/00-util.js       constants, colours, prompt parsing
-src/10-geometry.js   mesh helpers and Scene
-src/20-models.js     model family builders
-src/30-export.js     GLB / OBJ / STL
-src/35-blender.js    Blender Python generation
-src/40-preview.js    offline WebGL viewer
-src/50-tools.js      tool handlers, file output, Android knowledge base
-src/90-entry.js      MCP listener
-build.py             concatenates src/*.js -> worker.js
-test/test.js         engine and exporter tests
-test/listener.js     MCP envelope and all camera presets
-test/vm.js           bare-VM test without Buffer/module/require
-test/render.js       CPU rasterizer for visual checks
-package.py           validates the package and builds the release ZIP
+dev/src/00-util.js       constants, colours, prompt parsing
+dev/src/10-geometry.js   mesh helpers and Scene
+dev/src/20-models.js     model family builders
+dev/src/30-export.js     GLB / OBJ / STL
+dev/src/35-blender.js    Blender Python generation
+dev/src/40-preview.js    offline WebGL viewer
+dev/src/50-tools.js      tool handlers, file output, Android knowledge base
+dev/src/90-entry.js      MCP listener
+dev/build.py             concatenates src/*.js -> worker.js
+dev/test/test.js         engine and exporter tests
+dev/test/listener.js     MCP envelope and all camera presets
+dev/test/vm.js           bare-VM test without Buffer/module/require
+dev/test/render.js       CPU rasterizer for visual checks
+dev/package.py           validates the plugin and builds the release ZIP
 ```
 
 ```bash
+cd dev
 python3 build.py
 node --check worker.js
 node test/test.js
@@ -173,6 +174,8 @@ node test/listener.js
 node test/vm.js
 python3 package.py
 ```
+
+See [`dev/README.md`](./dev/README.md) for the build notes.
 
 ---
 

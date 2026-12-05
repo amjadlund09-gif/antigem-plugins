@@ -1,0 +1,397 @@
+/* Self-contained WebGL preview. No CDN, no network, works from a local file. */
+
+const PREVIEW_TEMPLATE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>__TITLE__ - Blender Forge</title>
+<style>
+  :root { color-scheme: dark; --ink:#f4f7fb; --muted:#93a4bb; --line:rgba(148,180,220,.18); --accent:#ff9d4d; --accent2:#5cc8ff; }
+  * { box-sizing: border-box; }
+  html { background-color:#070a0f; }
+  body { margin:0; height:100%; overflow:hidden; background-color:#070a0f; background-image:
+    radial-gradient(circle at 50% 30%, #1b2637 0%, #0d121b 52%, #070a0f 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); }
+  #view { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+  #view:active { cursor:grabbing; }
+  .hud { position:fixed; top:18px; left:18px; pointer-events:none; max-width:72vw; }
+  .eyebrow { font-size:10px; font-weight:800; letter-spacing:.18em; color:var(--accent); text-transform:uppercase; }
+  h1 { margin:6px 0 4px; font-size:22px; line-height:1.1; font-weight:750; letter-spacing:-.02em; }
+  .sub { color:var(--muted); font-size:12px; line-height:1.45; }
+  .badges { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .badge { border:1px solid var(--line); background:rgba(10,18,29,.55); backdrop-filter:blur(8px); border-radius:999px; padding:4px 8px; font-size:10px; color:#cfe0f4; letter-spacing:.04em; }
+  .stats { position:fixed; top:18px; right:18px; text-align:right; pointer-events:none; }
+  .stats b { display:block; font-size:13px; font-weight:700; }
+  .stats span { display:block; color:var(--muted); font-size:10px; letter-spacing:.06em; margin-top:3px; }
+  .reset { pointer-events:auto; margin-top:10px; border:1px solid var(--line); background:rgba(12,20,32,.72); color:#dbe8f7; border-radius:999px; padding:7px 12px; font-size:11px; cursor:pointer; backdrop-filter:blur(8px); }
+  .dock { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(940px, calc(100vw - 24px)); border:1px solid var(--line);
+    background:rgba(9,15,24,.72); backdrop-filter:blur(14px); border-radius:16px; padding:10px; box-shadow:0 18px 60px rgba(0,0,0,.45); }
+  .presets { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+  .presets::-webkit-scrollbar { display:none; }
+  .preset { flex:0 0 auto; border:1px solid transparent; background:rgba(255,255,255,.045); color:#b9cbe0; border-radius:10px; padding:8px 11px; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .preset:hover { background:rgba(255,255,255,.08); color:#fff; }
+  .preset.active { background:linear-gradient(135deg, rgba(255,157,77,.24), rgba(92,200,255,.14)); border-color:rgba(255,157,77,.55); color:#fff; }
+  .foot { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-top:8px; padding:0 3px; color:var(--muted); font-size:10px; }
+  .auto { pointer-events:auto; border:1px solid var(--line); background:rgba(255,255,255,.04); color:#cfe0f4; border-radius:999px; padding:5px 9px; font-size:10px; cursor:pointer; }
+  .auto.off { opacity:.55; }
+  #fallback { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:30px; background:rgba(7,10,15,.9); }
+  #fallback div { max-width:420px; }
+  #fallback h2 { font-size:18px; margin:0 0 8px; }
+  #fallback p { color:var(--muted); font-size:13px; line-height:1.6; }
+  @media (max-width:640px) {
+    h1 { font-size:18px; } .sub { font-size:11px; } .stats { display:none; }
+    .hud { top:14px; left:14px; } .dock { bottom:10px; border-radius:14px; padding:8px; }
+    .preset { padding:7px 9px; font-size:10px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="hud">
+  <div class="eyebrow">Blender Forge · Low-poly studio</div>
+  <h1>__TITLE__</h1>
+  <div class="sub">__SUBTITLE__</div>
+  <div class="badges">
+    <span class="badge">GLB</span><span class="badge">OBJ</span><span class="badge">STL</span><span class="badge">BLENDER .PY</span>
+  </div>
+</div>
+<div class="stats">
+  <b>__TRIS__ tris</b>
+  <span>__VERTS__ vertices</span>
+  <span>__MATS__ materials</span>
+  <button class="reset" id="reset">Reset view</button>
+</div>
+<div class="dock">
+  <div class="presets" id="presets"></div>
+  <div class="foot">
+    <span>Drag to orbit · Pinch / wheel to zoom</span>
+    <button class="auto" id="auto">Auto camera: ON</button>
+  </div>
+</div>
+<div id="fallback"><div>
+  <h2>WebGL is not available</h2>
+  <p>Open <b>model.glb</b> in Blender, or open <b>scene.py</b> inside Blender's Scripting workspace to build the full scene.</p>
+</div></div>
+<script>
+const MODEL = __DATA__;
+
+(function () {
+  const canvas = document.getElementById('view');
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false });
+  if (!gl) { document.getElementById('fallback').style.display = 'grid'; return; }
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    canvas.style.display = 'none';
+    var fb = document.getElementById('fallback');
+    fb.style.display = 'grid';
+    var h = fb.querySelector('h2'), p = fb.querySelector('p');
+    if (h) h.textContent = 'The 3D preview stopped';
+    if (p) p.innerHTML = "The graphics context was lost. Open <b>model.glb</b> in Blender or another glTF viewer, or open <b>scene.py</b> in Blender's Scripting workspace.";
+  }, false);
+
+  function sh(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  const modelProg = program(
+    'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uProj, uView, uModel; uniform mat3 uNormal; varying vec3 vNormal; varying vec3 vWorld;' +
+    'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; vNormal = normalize(uNormal * aNormal); gl_Position = uProj * uView * wp; }',
+    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive;' +
+    'void main(){ vec3 N = normalize(vNormal); vec3 V = normalize(uCam - vWorld);' +
+    ' vec3 L1 = normalize(vec3(0.55, 0.95, 0.70)); vec3 L2 = normalize(vec3(-0.80, 0.35, -0.55));' +
+    ' float d1 = max(dot(N, L1), 0.0), d2 = max(dot(N, L2), 0.0);' +
+    ' float amb = 0.34 + 0.22 * max(N.y, 0.0);' +
+    ' vec3 col = uColor * (amb + 0.78 * d1 + 0.22 * d2);' +
+    ' float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 28.0) * 0.45;' +
+    ' col += vec3(spec); col += uColor * uEmissive * 1.6;' +
+    ' col = pow(col, vec3(0.4545)); gl_FragColor = vec4(col, uAlpha); }'
+  );
+  const gridProg = program(
+    'attribute vec3 aPos; uniform mat4 uProj, uView; void main(){ gl_Position = uProj * uView * vec4(aPos, 1.0); }',
+    'precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor = uColor; }'
+  );
+  const shadowProg = program(
+    'attribute vec3 aPos; attribute float aAlpha; uniform mat4 uProj, uView; varying float vA; void main(){ vA = aAlpha; gl_Position = uProj * uView * vec4(aPos, 1.0); }',
+    'precision mediump float; varying float vA; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, vA); }'
+  );
+
+  const U = {
+    proj: gl.getUniformLocation(modelProg, 'uProj'), view: gl.getUniformLocation(modelProg, 'uView'),
+    model: gl.getUniformLocation(modelProg, 'uModel'), normal: gl.getUniformLocation(modelProg, 'uNormal'),
+    color: gl.getUniformLocation(modelProg, 'uColor'), cam: gl.getUniformLocation(modelProg, 'uCam'),
+    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive')
+  };
+  const G = { proj: gl.getUniformLocation(gridProg, 'uProj'), view: gl.getUniformLocation(gridProg, 'uView'), color: gl.getUniformLocation(gridProg, 'uColor') };
+  const S = { proj: gl.getUniformLocation(shadowProg, 'uProj'), view: gl.getUniformLocation(shadowProg, 'uView') };
+
+  const B = MODEL.bounds;
+  const size = Math.max(B.size[0], B.size[1], B.size[2]) || 1;
+  const center = B.center.slice();
+
+  function buildGroup(g) {
+    const pos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
+    const nrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
+    const idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.indices), gl.STATIC_DRAW);
+    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0 };
+  }
+  const groups = MODEL.groups.map(buildGroup).sort(function (a, b) { return a.alpha - b.alpha; });
+
+  // Grid lines
+  const gridVertices = [];
+  const extent = Math.max(10, size * 3.2);
+  let step = 1;
+  if (size > 12) step = 5; else if (size > 5) step = 2; else if (size < 1.2) step = 0.2;
+  for (let v = -extent; v <= extent + 0.001; v += step) {
+    gridVertices.push(-extent, 0, v, extent, 0, v, v, 0, -extent, v, 0, extent);
+  }
+  const gridBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridVertices), gl.STATIC_DRAW);
+
+  // Soft contact shadow
+  const shadowPos = [], shadowAlpha = [];
+  const shadowR = Math.max(B.size[0], B.size[2]) * 0.55;
+  const shadowY = B.min[1] + 0.003;
+  for (let i = 0; i < 48; i++) {
+    const a0 = (i / 48) * Math.PI * 2, a1 = ((i + 1) / 48) * Math.PI * 2;
+    shadowPos.push(center[0], shadowY, center[2]);
+    shadowPos.push(center[0] + Math.cos(a0) * shadowR, shadowY, center[2] + Math.sin(a0) * shadowR);
+    shadowPos.push(center[0] + Math.cos(a1) * shadowR, shadowY, center[2] + Math.sin(a1) * shadowR);
+    shadowAlpha.push(0.30, 0.0, 0.0);
+  }
+  const shadowBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowPos), gl.STATIC_DRAW);
+  const shadowAlphaBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, shadowAlphaBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowAlpha), gl.STATIC_DRAW);
+
+  // matrices
+  function identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); }
+  function perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2);
+    return new Float32Array([f / aspect,0,0,0, 0,f,0,0, 0,0,(far + near) / (near - far),-1, 0,0,(2 * far * near) / (near - far),0]);
+  }
+  function lookAt(eye, target, up) {
+    const z = norm(sub(eye, target));
+    const x = norm(cross(up, z));
+    const y = cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+    ]);
+  }
+  function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
+  function normalFromModel(m) { return new Float32Array([m[0],m[1],m[2], m[4],m[5],m[6], m[8],m[9],m[10]]); }
+  function sub(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
+  function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+  function norm(a){ const l=Math.sqrt(dot(a,a))||1; return [a[0]/l,a[1]/l,a[2]/l]; }
+
+  let yaw = 0.82, pitch = 0.24, dist = size * 2.35;
+  let preset = MODEL.camera || 'orbit';
+  let auto = true;
+  let clock = 0, last = performance.now() / 1000;
+
+  function freeEye() {
+    const cp = Math.cos(pitch);
+    return [center[0] + Math.cos(yaw) * dist * cp, center[1] + Math.sin(pitch) * dist, center[2] + Math.sin(yaw) * dist * cp];
+  }
+  function presetView(t) {
+    const d = size;
+    if (preset === 'turntable') return { eye: [center[0] + d * 1.05, center[1] + d * 0.48, center[2] + d * 1.45], target: [center[0], center[1], center[2]], spin: t * 0.65 };
+    if (preset === 'dolly') { const k = 1.0 + 0.48 * (1 - 0.5 + 0.5 * Math.cos(t * 0.55)); return { eye: [center[0] + d * 1.12 * k, center[1] + d * 0.52, center[2] + d * 1.55 * k], target: center, spin: 0 }; }
+    if (preset === 'crane') { const h = 0.28 + 0.95 * (0.5 - 0.5 * Math.cos(t * 0.55)); return { eye: [center[0] + d * 1.28, center[1] + d * h, center[2] + d * 1.62], target: center, spin: 0 }; }
+    if (preset === 'flythrough') { const x = center[0] - d * 1.45 + (t * 0.18 % 1) * d * 2.9; return { eye: [x, center[1] + d * 0.14, center[2] + d * 0.95], target: [center[0], center[1], center[2]], spin: 0 }; }
+    if (preset === 'tracking') { const x = center[0] + Math.sin(t * 0.55) * d * 0.95; return { eye: [x, center[1] + d * 0.48, center[2] + d * 1.62], target: [center[0], center[1], center[2]], spin: 0 }; }
+    if (preset === 'top') return { eye: [center[0], center[1] + d * 2.45, center[2] + 0.001], target: [center[0], center[1], center[2]], spin: 0 };
+    if (preset === 'isometric') return { eye: [center[0] + d * 1.75, center[1] + d * 1.45, center[2] + d * 1.75], target: center, spin: 0 };
+    if (preset === 'static') return { eye: [center[0] + d * 1.25, center[1] + d * 0.52, center[2] + d * 1.55], target: center, spin: 0 };
+    const a = t * 0.50;
+    return { eye: [center[0] + Math.cos(a) * d * 1.62, center[1] + d * 0.52 + Math.sin(a * 0.7) * d * 0.12, center[2] + Math.sin(a) * d * 1.62], target: center, spin: 0 };
+  }
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const presetsEl = document.getElementById('presets');
+  MODEL.cameras.forEach(function (c) {
+    const b = document.createElement('button');
+    b.className = 'preset' + (c.id === preset ? ' active' : '');
+    b.textContent = c.label;
+    b.addEventListener('click', function () {
+      preset = c.id; auto = true; clock = 0;
+      Array.from(presetsEl.children).forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      document.getElementById('auto').textContent = 'Auto camera: ON';
+      document.getElementById('auto').classList.remove('off');
+    });
+    presetsEl.appendChild(b);
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    preset = 'orbit'; auto = true; clock = 0; yaw = 0.82; pitch = 0.24; dist = size * 2.35;
+    Array.from(presetsEl.children).forEach(function (x, i) { x.classList.toggle('active', i === 0); });
+  });
+  document.getElementById('auto').addEventListener('click', function () {
+    auto = !auto;
+    this.textContent = 'Auto camera: ' + (auto ? 'ON' : 'OFF');
+    this.classList.toggle('off', !auto);
+  });
+
+  // Touch / mouse controls
+  const pointers = new Map();
+  let pinchStart = 0, distStart = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 2) { const p = Array.from(pointers.values()); pinchStart = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); distStart = dist; }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size >= 2) {
+      const list = Array.from(pointers.values());
+      const d = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+      if (pinchStart > 0) dist = Math.max(size * 0.45, Math.min(size * 9, distStart * (pinchStart / Math.max(1, d))));
+    } else {
+      yaw -= dx * 0.008; pitch = Math.max(-1.15, Math.min(1.30, pitch + dy * 0.006));
+      auto = false;
+      document.getElementById('auto').textContent = 'Auto camera: OFF';
+      document.getElementById('auto').classList.add('off');
+    }
+  });
+  function endPointer(e) { pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = 0; }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    dist = Math.max(size * 0.45, Math.min(size * 9, dist * Math.exp(e.deltaY * 0.0012)));
+  }, { passive: false });
+
+  function draw(now) {
+    resize();
+    const dt = Math.min(0.05, Math.max(0, now / 1000 - last));
+    last = now / 1000;
+    if (auto) clock += dt;
+    const view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    const proj = perspective(42 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), Math.max(0.01, size * 0.01), Math.max(100, size * 30));
+    const vmat = lookAt(view.eye, view.target, [0, 1, 0]);
+    const mmat = rotY(view.spin || 0);
+    const nmat = normalFromModel(mmat);
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // grid
+    gl.useProgram(gridProg);
+    gl.uniformMatrix4fv(G.proj, false, proj);
+    gl.uniformMatrix4fv(G.view, false, vmat);
+    gl.uniform4f(G.color, 0.45, 0.60, 0.78, 0.16);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+    const gpos = gl.getAttribLocation(gridProg, 'aPos');
+    gl.enableVertexAttribArray(gpos); gl.vertexAttribPointer(gpos, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, gridVertices.length / 3);
+
+    // contact shadow
+    gl.useProgram(shadowProg);
+    gl.uniformMatrix4fv(S.proj, false, proj);
+    gl.uniformMatrix4fv(S.view, false, vmat);
+    gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+    const spos = gl.getAttribLocation(shadowProg, 'aPos');
+    gl.enableVertexAttribArray(spos); gl.vertexAttribPointer(spos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadowAlphaBuf);
+    const salpha = gl.getAttribLocation(shadowProg, 'aAlpha');
+    gl.enableVertexAttribArray(salpha); gl.vertexAttribPointer(salpha, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, shadowPos.length / 3);
+    gl.depthMask(true);
+
+    // model
+    gl.useProgram(modelProg);
+    gl.uniformMatrix4fv(U.proj, false, proj);
+    gl.uniformMatrix4fv(U.view, false, vmat);
+    gl.uniformMatrix4fv(U.model, false, mmat);
+    gl.uniformMatrix3fv(U.normal, false, nmat);
+    gl.uniform3fv(U.cam, new Float32Array(view.eye));
+    for (const g of groups) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.pos);
+      const apos = gl.getAttribLocation(modelProg, 'aPos');
+      gl.enableVertexAttribArray(apos); gl.vertexAttribPointer(apos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.nrm);
+      const anrm = gl.getAttribLocation(modelProg, 'aNormal');
+      gl.enableVertexAttribArray(anrm); gl.vertexAttribPointer(anrm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idx);
+      gl.uniform3fv(U.color, new Float32Array(hex(g.color)));
+      gl.uniform1f(U.alpha, g.alpha);
+      gl.uniform1f(U.emissive, g.emissive);
+      gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function hex(h) {
+    const s = String(h || '#ff8844').replace('#', '');
+    return [parseInt(s.slice(0,2),16)/255, parseInt(s.slice(2,4),16)/255, parseInt(s.slice(4,6),16)/255];
+  }
+
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>`;
+
+function buildPreviewHtml(model, opts) {
+  const o = opts || {};
+  const camera = normalizeCamera(o.camera || 'orbit');
+  const title = model.name || 'Blender Forge model';
+  const subtitle = titleCase(model.kind) + (model.style && model.style !== 'default' ? ' · ' + titleCase(model.style) : '') +
+    ' · generated from "' + (model.prompt || 'a prompt') + '"';
+  const data = {
+    title,
+    subtitle,
+    kind: model.kind,
+    camera,
+    bounds: model.bounds,
+    triangles: model.triangles,
+    vertices: model.vertices,
+    materials: model.groups.length,
+    cameras: CAMERA_PRESETS.map((p) => ({ id: p.id, label: p.label })),
+    groups: model.groups.map((g) => ({
+      color: g.color,
+      alpha: g.alpha == null ? 1 : g.alpha,
+      emissive: g.emissive || 0,
+      positions: g.positions,
+      normals: g.normals,
+      indices: g.indices
+    }))
+  };
+  let html = PREVIEW_TEMPLATE;
+  html = html.replace('__DATA__', function () { return JSON.stringify(data); });
+  html = html.replace(/__TITLE__/g, function () { return escapeHtml(title); });
+  html = html.replace('__SUBTITLE__', function () { return escapeHtml(subtitle); });
+  html = html.replace('__TRIS__', function () { return String(model.triangles); });
+  html = html.replace('__VERTS__', function () { return String(model.vertices); });
+  html = html.replace('__MATS__', function () { return String(model.groups.length); });
+  return html;
+}

@@ -3,3 +3,8 @@ Thumbs.db
 node_modules/
 *.zip
 *.sha256
+dev/dist/
+dev/test/out/
+dev/test/out-listener/
+dev/test/out-vm/
+dev/test/render/

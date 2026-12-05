@@ -1,0 +1,196 @@
+'use strict';
+
+const PLUGIN_ID = 'blender-forge';
+const PLUGIN_VERSION = '1.0.0';
+const FORGE_ROOT = '~/blender-forge';
+const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
+
+const NAMED_COLORS = {
+  black: '#15171C', charcoal: '#2B3038', gray: '#7A828E', grey: '#7A828E',
+  silver: '#C7CDD6', white: '#F2F4F8', ivory: '#F4EEDF', cream: '#F4EEDF',
+  red: '#D62828', crimson: '#B3122E', maroon: '#6E1423', rose: '#E0567A',
+  pink: '#E84A8A', magenta: '#C026D3', purple: '#7C3AED', violet: '#8B5CF6',
+  indigo: '#4F46E5', blue: '#2563EB', navy: '#172554', sky: '#38BDF8',
+  cyan: '#22B8CF', teal: '#14B8A6', turquoise: '#2DD4BF', mint: '#6EE7B7',
+  green: '#2E9E5B', emerald: '#10B981', lime: '#84CC16', olive: '#6B7A2F',
+  yellow: '#F4C430', gold: '#D4A017', amber: '#F59E0B', orange: '#F28C28',
+  peach: '#F7B267', coral: '#F26B5E', brown: '#8B5A2B', tan: '#C8A97E',
+  beige: '#D9C7A7', bronze: '#A97142', copper: '#B87333', wood: '#8B5A2B'
+};
+
+const DEFAULT_COLORS = {
+  car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
+  tree: '#2F9E44', robot: '#9AA7B8', mug: '#F2F4F8', sword: '#C9D1DB',
+  lamp: '#2A2E35', rocket: '#F2F4F8', plane: '#F2F4F8', human: '#2563EB',
+  cube: '#F28C28', sphere: '#2563EB', torus: '#7C3AED', abstract: '#F28C28'
+};
+
+const MODEL_KINDS = [
+  'auto', 'car', 'chair', 'table', 'house', 'tree', 'robot', 'mug', 'sword',
+  'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract'
+];
+
+const CAMERA_PRESETS = [
+  { id: 'orbit', label: 'Orbit 360', description: 'Camera circles the model once; the classic product turntable shot.' },
+  { id: 'turntable', label: 'Turntable', description: 'Camera stays put while the model rotates on a virtual turntable.' },
+  { id: 'dolly', label: 'Dolly', description: 'Camera pushes in from a wide shot to a close-up and back.' },
+  { id: 'crane', label: 'Crane', description: 'Camera rises from a low hero angle to an elevated view.' },
+  { id: 'flythrough', label: 'Fly-through', description: 'Camera glides past the model from front to back.' },
+  { id: 'tracking', label: 'Tracking', description: 'Camera slides sideways while keeping the model framed.' },
+  { id: 'static', label: 'Hero 3/4', description: 'A still three-quarter hero view with a 50 mm lens.' },
+  { id: 'top', label: 'Top-down', description: 'Overhead view, useful for cars, floor plans and props.' },
+  { id: 'isometric', label: 'Isometric', description: 'Orthographic 3/4 view for clean game-style presentation.' }
+];
+
+const CAMERA_ALIASES = {
+  '360': 'orbit', 'orbit360': 'orbit', 'orbit_360': 'orbit', 'circle': 'orbit',
+  'turn': 'turntable', 'rotate': 'turntable', 'rotation': 'turntable',
+  'push': 'dolly', 'push_in': 'dolly', 'dolly_in': 'dolly', 'zoom': 'dolly',
+  'rise': 'crane', 'crane_up': 'crane', 'jib': 'crane', 'boom': 'crane',
+  'fly': 'flythrough', 'fly_through': 'flythrough', 'fly-by': 'flythrough', 'flyby': 'flythrough',
+  'track': 'tracking', 'pan': 'tracking', 'side': 'tracking',
+  'hero': 'static', 'still': 'static', 'three_quarter': 'static', '3/4': 'static',
+  'top_down': 'top', 'topdown': 'top', 'overhead': 'top', 'bird': 'top',
+  'iso': 'isometric', 'ortho': 'isometric', 'orthographic': 'isometric'
+};
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function round(v, digits = 4) { const p = Math.pow(10, digits); return Math.round(v * p) / p; }
+function roundArray(arr, digits = 4) { return arr.map((v) => round(v, digits)); }
+function titleCase(s) {
+  return String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+}
+function slugify(s) {
+  return String(s || 'model').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'model';
+}
+function fmtBytes(n) {
+  if (!Number.isFinite(n)) return '?';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function hexToRgb(hex) {
+  let h = String(hex || '').trim();
+  if (NAMED_COLORS[h.toLowerCase()]) h = NAMED_COLORS[h.toLowerCase()];
+  h = h.replace(/^#/, '');
+  if (h.length === 3 && /^[0-9a-f]{3}$/i.test(h)) h = h.split('').map((c) => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return [0.84, 0.16, 0.16];
+  return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+}
+function rgbToHex(rgb) {
+  const c = (v) => clamp(Math.round(v * 255), 0, 255).toString(16).padStart(2, '0');
+  return '#' + c(rgb[0]) + c(rgb[1]) + c(rgb[2]);
+}
+function shade(hex, amount) {
+  const rgb = hexToRgb(hex);
+  const target = amount < 0 ? [0, 0, 0] : [1, 1, 1];
+  const t = Math.abs(amount);
+  return rgbToHex([lerp(rgb[0], target[0], t), lerp(rgb[1], target[1], t), lerp(rgb[2], target[2], t)]);
+}
+function withAlpha(hex, alpha) { const rgb = hexToRgb(hex); return [rgb[0], rgb[1], rgb[2], alpha]; }
+function detectHexColor(text) {
+  const m = String(text || '').match(/#([0-9a-f]{6}|[0-9a-f]{3})\b/i);
+  if (!m) return null;
+  return m[0].length === 4
+    ? '#' + m[1].split('').map((c) => c + c).join('').toUpperCase()
+    : m[0].toUpperCase();
+}
+function detectColor(text) {
+  const direct = detectHexColor(text);
+  if (direct) return direct;
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const names = Object.keys(NAMED_COLORS).sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    if (new RegExp('\\b' + name + '\\b').test(t)) return NAMED_COLORS[name];
+  }
+  return null;
+}
+function colorName(hex) {
+  const rgb = hexToRgb(hex);
+  let best = 'custom';
+  let bestD = Infinity;
+  for (const [name, value] of Object.entries(NAMED_COLORS)) {
+    if (name === 'grey') continue;
+    const c = hexToRgb(value);
+    const d = (rgb[0] - c[0]) ** 2 + (rgb[1] - c[1]) ** 2 + (rgb[2] - c[2]) ** 2;
+    if (d < bestD) { bestD = d; best = name; }
+  }
+  return bestD < 0.035 ? best : 'custom';
+}
+function normalizeCamera(value) {
+  const v = String(value || 'orbit').trim().toLowerCase();
+  if (CAMERA_PRESETS.some((p) => p.id === v)) return v;
+  if (CAMERA_ALIASES[v]) return CAMERA_ALIASES[v];
+  return 'orbit';
+}
+function cameraLabel(id) {
+  const p = CAMERA_PRESETS.find((x) => x.id === id);
+  return p ? p.label : 'Orbit 360';
+}
+function detectKind(text, explicit) {
+  const e = String(explicit || '').toLowerCase();
+  if (e && e !== 'auto' && MODEL_KINDS.includes(e)) return e;
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const rules = [
+    ['car', /\b(car|vehicle|automobile|sedan|suv|pickup|truck|jeep|taxi|coupe|hatchback|racecar|race car)\b/],
+    ['chair', /\b(chair|seat|stool)\b/],
+    ['table', /\b(table|desk|workbench)\b/],
+    ['house', /\b(house|home|cottage|cabin|building|villa)\b/],
+    ['tree', /\b(tree|pine|plant|forest)\b/],
+    ['robot', /\b(robot|mech|android|droid)\b/],
+    ['mug', /\b(mug|cup|coffee cup|teacup)\b/],
+    ['sword', /\b(sword|blade|katana|dagger)\b/],
+    ['lamp', /\b(lamp|light stand|floor lamp)\b/],
+    ['rocket', /\b(rocket|missile|spacecraft|spaceship)\b/],
+    ['plane', /\b(plane|aircraft|airplane|jet|fighter)\b/],
+    ['human', /\b(human|person|character|hero|figure)\b/],
+    ['torus', /\b(torus|donut|doughnut|ring)\b/],
+    ['sphere', /\b(sphere|ball|orb)\b/],
+    ['cube', /\b(cube|box|block)\b/]
+  ];
+  for (const [kind, re] of rules) if (re.test(t)) return kind;
+  return 'abstract';
+}
+function detectStyle(text, explicit, kind) {
+  const e = String(explicit || '').toLowerCase();
+  const allowed = kind === 'car' ? ['sports', 'sedan', 'suv', 'pickup', 'race'] : ['default'];
+  if (e && allowed.includes(e)) return e;
+  const t = String(text || '').toLowerCase();
+  if (kind !== 'car') return 'default';
+  if (/\b(suv|off[- ]?road|jeep|crossover)\b/.test(t)) return 'suv';
+  if (/\b(pickup|truck|ute)\b/.test(t)) return 'pickup';
+  if (/\b(sedan|saloon|family)\b/.test(t)) return 'sedan';
+  if (/\b(race|racing|track|rally|gt|formula)\b/.test(t)) return 'race';
+  return 'sports';
+}
+function cleanPrompt(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+function safeScale(v) { const n = Number(v); return Number.isFinite(n) ? clamp(n, 0.05, 100) : 1; }
+function timestamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+    p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function sceneStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    NAMED_COLORS, DEFAULT_COLORS, MODEL_KINDS, CAMERA_PRESETS, CAMERA_ALIASES,
+    clamp, lerp, round, roundArray, titleCase, slugify, fmtBytes, escapeHtml,
+    hexToRgb, rgbToHex, shade, withAlpha, detectColor, detectHexColor, colorName,
+    normalizeCamera, cameraLabel, detectKind, detectStyle, cleanPrompt, safeScale, timestamp, sceneStamp
+  };
+}
