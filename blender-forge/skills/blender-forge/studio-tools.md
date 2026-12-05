@@ -34,7 +34,7 @@ Aliases: `rotate`/`turntable`/`360` → `spin`; `bounce`/`idle` → `bob`; `swin
 `driving` → `drive`; `walking`/`run` → `walk`; `reveal`/`pop-in` → `pop`; `off`/`static` → `none`.
 
 Animation is whole-model: the root empty moves, so wheels and limbs do not rotate independently
-yet. That is intentional for v1.6.0 — the model is a single mesh with material groups.
+yet. That is intentional for v1.7.0 — the model is a single mesh with material groups.
 
 ## blender_paint
 

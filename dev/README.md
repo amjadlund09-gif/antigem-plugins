@@ -31,6 +31,7 @@ test/vm.js           bare-VM test without Buffer/module/require
 test/v14.js          animation, material and batch tests
 test/v15.js          LOD, bake, QR, share and Hinglish tests
 test/v16.js          import, weld, optimize and preserve-mesh tests
+test/v17.js          one-click game-ready pack tests
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -46,6 +47,7 @@ node test/vm.js
 node test/v14.js
 node test/v15.js
 node test/v16.js
+node test/v17.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

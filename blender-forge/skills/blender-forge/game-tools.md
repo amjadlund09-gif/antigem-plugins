@@ -2,6 +2,7 @@
 
 These tools turn a Blender Forge model into something you can ship, upload or send in a chat.
 For bringing an existing mesh in first, see `import-tools` (`blender_import`).
+For the whole pipeline in one call, see `blender_game_ready` below.
 They all work offline and accept either an existing `model_path` (a folder or `scene.json`) or a new
 `prompt`/`kind`.
 
@@ -102,6 +103,34 @@ The ZIP writer and QR encoder are dependency-free. The ZIP uses store mode, CRC3
 central directory and EOCD; the QR uses byte mode with ECC L, versions 1–5. Both work in the bare
 worker VM (no `Buffer`, `module` or `require`).
 
+## blender_game_ready
+
+Runs the full pipeline in **one call**: source model → paint → animation → texture bake →
+LOD + collision → share ZIP. The source can be a prompt, an existing Blender Forge
+`scene.json`, or an imported `.glb`/`.obj`/`.stl` file.
+
+```json
+{"tool":"blender_game_ready","args":{"prompt":"a red sports car","material":"carbon","size":1024,"levels":4,"target_tris":600}}
+{"tool":"blender_game_ready","args":{"file_path":"~/Download/race-car.glb","material":"wood","animation":"spin","gif":true}}
+```
+
+Output in `<out_dir>/`:
+
+```text
+model.glb / model.obj / model.stl / scene.py / preview.html / scene.json
+textures/basecolor.png, normal.png, orm.png + model-baked.glb + bake.json
+lod/model-lod0..3.glb + lod/collision.glb + lod/lod.json
+share/ (render.png, card.png, qr.png, share.html, share.txt) + <name>-share.zip
+game-ready.json       machine-readable report of every step
+GAME-READY.txt        human-readable pack summary
+```
+
+- `bake`, `lod`, `share` (default true) skip that step when false.
+- Paint runs when `material`/`preset`/`parts` is given; animation runs when `animation` is set.
+- `size` is the bake atlas size (default 1024); `levels`, `target_tris`, `pivot` feed the LOD step.
+- Import options (`weld`, `normals`, `target_size`, `up_axis`, ...) apply when `file_path` is used.
+- `qr`/`qr_text`, `render` and `gif_*` feed the share step; `export_downloads` copies the ZIP.
+
 ## blender_prompt
 
 Parses English, Hinglish and Devanagari prompts before generation.
@@ -130,6 +159,8 @@ Recognised model words include `gaadi`/`gadi` (car), `kursi` (chair), `mez`/`tab
 ## Recommended pipeline
 
 ```text
+blender_game_ready   (one call: model/import -> paint -> bake -> lod -> share)
+
 blender_prompt  ->  blender_model  ->  blender_paint  ->  blender_bake
                                   ->  blender_lod
                                   ->  blender_share

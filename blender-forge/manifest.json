@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF, plus Import & Optimize for existing GLB/OBJ/STL files (weld, rescale, decimate, pivot fix). Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF, one-click game-ready packs (paint, bake, LOD, collision and share in a single call), plus Import & Optimize for existing GLB/OBJ/STL files (weld, rescale, decimate, pivot fix). Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
@@ -55,7 +55,10 @@
     "stl",
     "optimize",
     "decimate",
-    "weld"
+    "weld",
+    "game-ready-pack",
+    "one-click",
+    "pipeline"
   ],
   "license": "GPL-3.0-or-later",
   "manifest_version": 3,
@@ -1973,6 +1976,376 @@
       }
     },
     {
+      "name": "blender_game_ready",
+      "description": "GAME-READY PACK - The whole pipeline in ONE call: build or import a model, apply a Material Lab preset, optionally animate it, bake PBR textures, build LOD levels + collision mesh, and pack a WhatsApp share ZIP. Accepts a prompt/kind, an existing Blender Forge scene (model_path folder/scene.json), or an imported .glb/.obj/.stl file (file_path). Writes model files, model-baked.glb + textures/, lod/model-lod*.glb + collision.glb + lod.json, share/ + *-share.zip, plus game-ready.json and GAME-READY.txt. Set bake/lod/share to false to skip a step.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale (generation scale, or import multiplier for mm files)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to import first (sibling .mtl auto-loaded for OBJ)."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Either a .glb/.obj/.stl file to import, or an existing Blender Forge folder/scene.json to start from."
+          },
+          "weld": {
+            "type": "boolean",
+            "default": true,
+            "description": "Weld duplicate vertices when importing a file."
+          },
+          "normals": {
+            "type": "string",
+            "default": "keep",
+            "enum": [
+              "keep",
+              "flat",
+              "smooth"
+            ],
+            "description": "Normal mode when importing a file."
+          },
+          "precision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 4,
+            "description": "Weld precision decimals when importing."
+          },
+          "target_size": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 10000,
+            "description": "When importing, scale so the largest dimension becomes this many metres."
+          },
+          "up_axis": {
+            "type": "string",
+            "default": "y",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "description": "Source up axis for OBJ/STL imports."
+          },
+          "z_up": {
+            "type": "boolean",
+            "description": "Alias for up_axis z."
+          },
+          "material": {
+            "type": "string",
+            "description": "Material Lab preset applied before baking (wood, gold, carbon, marble, ...)."
+          },
+          "preset": {
+            "type": "string",
+            "description": "Alias for material."
+          },
+          "finish": {
+            "type": "string",
+            "description": "Alias for material."
+          },
+          "parts": {
+            "type": "object",
+            "description": "Per-part colour overrides, e.g. {\"wheels\":\"black\"}.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "groups": {
+            "type": "object",
+            "description": "Alias for parts.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "animation": {
+            "type": "string",
+            "enum": [
+              "none",
+              "spin",
+              "hover",
+              "bob",
+              "pulse",
+              "tumble",
+              "sway",
+              "drive",
+              "walk",
+              "float",
+              "pop"
+            ],
+            "description": "Optional keyframe preset baked into the GLBs (spin, hover, walk, drive, ...)."
+          },
+          "amplitude": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "Animation strength multiplier."
+          },
+          "loop": {
+            "type": "boolean",
+            "description": "Loop the animation clip."
+          },
+          "bake": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bake PBR texture atlas + model-baked.glb."
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ],
+            "default": 1024,
+            "description": "Bake texture size in pixels."
+          },
+          "texture_size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ],
+            "description": "Alias for size."
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.3,
+            "description": "Bake atlas cell padding (0-0.3)."
+          },
+          "normal_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Baked normal map strength (0-3)."
+          },
+          "lod": {
+            "type": "boolean",
+            "default": true,
+            "description": "Build LOD levels + collision mesh."
+          },
+          "levels": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 5,
+            "default": 4,
+            "description": "Number of LOD levels including full detail."
+          },
+          "ratios": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Explicit LOD triangle ratios, highest first."
+          },
+          "target_tris": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 10000000,
+            "description": "Triangle budget for the final LOD level."
+          },
+          "collision": {
+            "type": "boolean",
+            "default": true,
+            "description": "Write collision.glb box hulls."
+          },
+          "pivot": {
+            "type": "string",
+            "default": "feet",
+            "enum": [
+              "feet",
+              "center",
+              "none"
+            ],
+            "description": "Engine pivot applied to LODs/collision and imported source."
+          },
+          "lod_format": {
+            "type": "string",
+            "enum": [
+              "glb",
+              "obj",
+              "glb_obj",
+              "all"
+            ],
+            "default": "glb",
+            "description": "LOD mesh formats."
+          },
+          "share": {
+            "type": "boolean",
+            "default": true,
+            "description": "Write share folder + WhatsApp ZIP."
+          },
+          "render": {
+            "type": "boolean",
+            "default": true,
+            "description": "Render hero render.png + card.png for the share bundle."
+          },
+          "gif": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also render a turntable GIF in the share bundle."
+          },
+          "qr": {
+            "type": "boolean",
+            "default": true,
+            "description": "Write qr.png and print the QR badge on card.png."
+          },
+          "qr_text": {
+            "type": "string",
+            "description": "Custom QR payload such as a URL (about 100 bytes max)."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 320,
+            "maximum": 1600,
+            "description": "Hero render width."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 240,
+            "maximum": 1600,
+            "description": "Hero render height."
+          },
+          "gif_size": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 800,
+            "description": "Turntable GIF width."
+          },
+          "gif_frames": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 48,
+            "description": "Turntable GIF frames."
+          },
+          "gif_fps": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 30,
+            "description": "Turntable GIF frame rate."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all",
+            "description": "Main/share mesh formats."
+          },
+          "camera": {
+            "type": "string",
+            "default": "orbit",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "description": "Camera move baked into scene.py/preview.html."
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60,
+            "description": "Animation/camera length in seconds."
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 60,
+            "description": "Frame rate."
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 360,
+            "maximum": 4096,
+            "description": "Square Blender render resolution."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Game-ready output folder (~/..., /sdcard/... or a plain name). LODs go to <out_dir>/lod, share to <out_dir>/share."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy the share ZIP to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
+    },
+    {
       "name": "blender_prompt",
       "description": "HINGLISH PROMPT ENGINE 2.0 - Parse a Hindi, Hinglish or English prompt before generating. Detects the model family (gaadi, kursi, mez, ghar, ped, talwar, batti, hawai jahaz, insaan, ...), colour words (laal, neela, hara, peela, kaala, safed, sunehra, gulabi, narangi, baingani, ...), car style, camera move and animation preset. Returns a normalised English prompt, a spec object, matched Hinglish words and ready-to-use blender_model / blender_render / blender_lod / blender_bake / blender_share calls. Use this whenever the user writes in Hinglish or Hindi, or when you want a reliable generation plan.",
       "inputSchema": {
@@ -2063,7 +2436,7 @@
   ],
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
-  "tool_count": 17,
-  "version": "1.6.0",
+  "tool_count": 18,
+  "version": "1.7.0",
   "worker": "worker.js"
 }

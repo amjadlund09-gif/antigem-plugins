@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0 — 2026-12-05
+
+One-Click Game-Ready Pack.
+
+- New `blender_game_ready` tool (18th): runs source (prompt, existing scene.json, or imported
+  GLB/OBJ/STL file) → paint → animation → texture bake → LOD + collision → share ZIP in one call.
+- Writes `game-ready.json` (machine-readable step report) and `GAME-READY.txt` next to the
+  baked textures, `lod/` set and share bundle. Steps can be skipped with `bake`/`lod`/`share: false`.
+- Step failures are reported with the failed step name; earlier outputs stay on disk.
+- `blender_catalog` documents the pipeline; `blender_selftest` runs a lightweight pack end to end.
+- 18 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.6.0 — 2026-12-05
 
 Import & Optimize: existing GLB/OBJ/STL files become Blender Forge scenes.
