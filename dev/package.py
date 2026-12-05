@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "1.8.0"
+VERSION = "2.0.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -23,11 +23,11 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 19
-assert meta["toolCount"] == 19
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 27
+assert meta["toolCount"] == 27
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 19
-for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready", "blender_platform"]:
+assert len(names) == len(set(names)) == 27
+for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready", "blender_platform", "blender_blueprint", "blender_exploded", "blender_random", "blender_transfer", "blender_variants", "blender_sprite", "blender_texture", "blender_hero"]:
     assert required_tool in names, required_tool
 
 skills = PLUGIN / "skills"
@@ -37,10 +37,11 @@ for name in main_skills:
     folder = skills / name
     assert folder.is_dir(), folder
 details = sorted(p.name for p in (skills / "blender-forge").glob("*.md"))
-assert len(details) == 9, details
+assert len(details) == 10, details
 assert "studio-tools.md" in details
 assert "game-tools.md" in details
 assert "import-tools.md" in details
+assert "pack-tools.md" in details
 
 for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
     assert (PLUGIN / required).is_file(), required
@@ -78,6 +79,7 @@ with zipfile.ZipFile(ZIP) as zf:
     assert "skills/blender-forge/modeling.md" in names_in_zip
     assert "skills/blender-forge/game-tools.md" in names_in_zip
     assert "skills/blender-forge/import-tools.md" in names_in_zip
+    assert "skills/blender-forge/pack-tools.md" in names_in_zip
     assert not any(n.startswith("/") or ".." in n.split("/") for n in names_in_zip)
 
 size = ZIP.stat().st_size

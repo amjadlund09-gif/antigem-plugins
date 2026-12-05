@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF, one-click game-ready packs (paint, bake, LOD, collision and share in a single call) with Unity/Godot/Unreal/Three.js platform presets, plus Import & Optimize for existing GLB/OBJ/STL files (weld, rescale, decimate, pivot fix). Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF, one-click game-ready packs (paint, bake, LOD, collision and share in a single call) with Unity/Godot/Unreal/Three.js platform presets, plus Import & Optimize for existing GLB/OBJ/STL files (weld, rescale, decimate, pivot fix). Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus blueprint SVG drawings, exploded views, render styles (clay/wireframe/xray/hologram), festive packs, a random dice generator, material transfer, auto variants, sprite sheets, standalone texture packs and smart hero shots, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
@@ -63,7 +63,17 @@
     "unity",
     "godot",
     "unreal",
-    "threejs"
+    "threejs",
+    "blueprint",
+    "exploded-view",
+    "render-styles",
+    "festival-pack",
+    "random-model",
+    "material-transfer",
+    "variants",
+    "sprite-sheet",
+    "texture-pack",
+    "hero-shot"
   ],
   "license": "GPL-3.0-or-later",
   "manifest_version": 3,
@@ -558,6 +568,21 @@
             "maximum": 1600,
             "minimum": 160,
             "type": "integer"
+          },
+          "render_style": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "clay",
+              "wireframe",
+              "xray",
+              "hologram"
+            ],
+            "description": "Render style: clay (matte grey), wireframe (edge overlay on dark hologram base), xray (translucent), hologram (glowing cyan)."
+          },
+          "style_mode": {
+            "type": "string",
+            "description": "Alias for render_style."
           }
         },
         "type": "object"
@@ -1235,6 +1260,16 @@
             "maximum": 640,
             "minimum": 160,
             "type": "integer"
+          },
+          "festival": {
+            "type": "string",
+            "enum": [
+              "diwali",
+              "holi",
+              "christmas",
+              "eid"
+            ],
+            "description": "Build a ready-made themed festival pack instead of prompts."
           }
         },
         "type": "object"
@@ -2743,6 +2778,1241 @@
       }
     },
     {
+      "name": "blender_blueprint",
+      "description": "BLUEPRINT EXPORT - Writes an orthographic technical drawing (front/side/top SVG) with metre dimension labels, using the model's material colours for edges. Also writes blueprint.json with dimensions/edge stats and README-BLUEPRINT.txt. Works from a prompt, an existing scene.json, or an imported .glb/.obj/.stl file.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file to import."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to import."
+          },
+          "weld": {
+            "type": "boolean",
+            "description": "Weld duplicate vertices when importing a file."
+          },
+          "normals": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "flat",
+              "smooth"
+            ],
+            "description": "Normal mode when importing a file."
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "description": "Source up axis for OBJ/STL imports."
+          },
+          "z_up": {
+            "type": "boolean",
+            "description": "Alias for up_axis z."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 720,
+            "maximum": 2400,
+            "description": "SVG width in pixels."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "description": "Accepted for compatibility; blueprint files are written to out_dir."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_exploded",
+      "description": "EXPLODED VIEW - Offsets each material group along its centroid direction to show the model taken apart. Writes GLB/OBJ/STL, scene.py, preview.html, scene.json (exploded geometry preserved), a hero render.png, exploded.json with per-part offsets and README-EXPLODED.txt. Works from a prompt, scene.json or imported file.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file to import."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to import."
+          },
+          "weld": {
+            "type": "boolean",
+            "description": "Weld duplicate vertices when importing a file."
+          },
+          "normals": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "flat",
+              "smooth"
+            ],
+            "description": "Normal mode when importing a file."
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "description": "Source up axis for OBJ/STL imports."
+          },
+          "z_up": {
+            "type": "boolean",
+            "description": "Alias for up_axis z."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "factor": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.5,
+            "default": 0.35,
+            "description": "Explosion strength: 0 assembled, 1 fully exploded."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all",
+            "description": "Mesh formats to write."
+          },
+          "camera": {
+            "type": "string",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "description": "Camera move baked into scene.py and preview.html."
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 60
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 360,
+            "maximum": 4096
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 320,
+            "maximum": 1600
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 240,
+            "maximum": 1600
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "studio",
+              "dark",
+              "light",
+              "transparent"
+            ]
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "blender_python": {
+            "type": "boolean"
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_random",
+      "description": "RANDOM DICE - Rolls a surprise model: kind, car style, colour, camera and animation from a seed. With game_ready:true it runs the full game-ready pipeline (paint/bake/LOD/share); otherwise it writes the normal Blender Forge outputs plus dice.json and README-DICE.txt. Pass seed to reproduce the exact same roll.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "seed": {
+            "description": "Seed for the roll (string or number). Omit for a fresh random roll every call."
+          },
+          "game_ready": {
+            "type": "boolean",
+            "description": "Run the full game-ready pipeline instead of a plain model export."
+          },
+          "material": {
+            "type": "string",
+            "description": "Material Lab preset (game_ready mode)."
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per-part colour overrides (game_ready mode)."
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ]
+          },
+          "levels": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 5
+          },
+          "target_tris": {
+            "type": "integer",
+            "minimum": 4
+          },
+          "pivot": {
+            "type": "string",
+            "enum": [
+              "feet",
+              "center",
+              "none"
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "unity",
+              "godot",
+              "unreal",
+              "threejs"
+            ]
+          },
+          "gif": {
+            "type": "boolean"
+          },
+          "render": {
+            "type": "boolean"
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "blender_python": {
+            "type": "boolean"
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "camera": {
+            "type": "string",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "description": "Camera move baked into scene.py and preview.html."
+          },
+          "animation": {
+            "type": "string",
+            "enum": [
+              "none",
+              "spin",
+              "hover",
+              "bob",
+              "pulse",
+              "tumble",
+              "sway",
+              "drive",
+              "walk",
+              "float",
+              "pop"
+            ]
+          },
+          "amplitude": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3
+          },
+          "loop": {
+            "type": "boolean"
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 60
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 360,
+            "maximum": 4096
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all",
+            "description": "Mesh formats to write."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_transfer",
+      "description": "MATERIAL TRANSFER - Copies material groups (colour, metallic, roughness, emissive, alpha, procedural pattern) from a source scene (from_model_path) into a target scene (model_path), matched by group name (or index), and rewrites the target model files. Reports matched/unmatched groups.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "model_path": {
+            "type": "string",
+            "description": "Target Blender Forge folder/scene.json that receives the materials."
+          },
+          "from_model_path": {
+            "type": "string",
+            "description": "Source Blender Forge folder/scene.json to copy materials from."
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "name",
+              "index"
+            ],
+            "default": "name",
+            "description": "Match groups by name, or by position in the group list."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "color",
+                "metallic",
+                "roughness",
+                "emissive",
+                "alpha",
+                "procedural"
+              ]
+            },
+            "description": "Material fields to copy. Defaults to all."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all",
+            "description": "Mesh formats to write."
+          },
+          "camera": {
+            "type": "string",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "description": "Camera move baked into scene.py and preview.html."
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 60
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 360,
+            "maximum": 4096
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "blender_python": {
+            "type": "boolean"
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_variants",
+      "description": "AUTO VARIANTS - Generates seeded colour/material variations of one model (prompt, scene or imported file): each variant gets its own folder with model files and thumb.png, plus contact-sheet.png, variants.html gallery and variants.json. Great for picking a favourite design.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file to import."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to import."
+          },
+          "weld": {
+            "type": "boolean",
+            "description": "Weld duplicate vertices when importing a file."
+          },
+          "normals": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "flat",
+              "smooth"
+            ],
+            "description": "Normal mode when importing a file."
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "description": "Source up axis for OBJ/STL imports."
+          },
+          "z_up": {
+            "type": "boolean",
+            "description": "Alias for up_axis z."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12,
+            "default": 6,
+            "description": "Number of variants (alias: variants)."
+          },
+          "variants": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12
+          },
+          "seed": {
+            "description": "Seed for reproducible variant picks."
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Material Lab preset pool. Defaults to original/wood/gold/carbon/chrome/neon/marble/matte."
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Colour pool for variants."
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "cols": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all",
+            "description": "Mesh formats to write."
+          },
+          "camera": {
+            "type": "string",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "description": "Camera move baked into scene.py and preview.html."
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 60
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 360,
+            "maximum": 4096
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "blender_python": {
+            "type": "boolean"
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "description": "Accepted for compatibility; variant folders are written to out_dir."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_sprite",
+      "description": "SPRITE SHEET - Renders a sprite atlas PNG: either a turntable rotation (mode turntable) or the standard views (mode views: hero/front/side/rear/top/isometric), with grid metadata in sprites.json. Works from a prompt, scene.json or imported file.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file to import."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to import."
+          },
+          "weld": {
+            "type": "boolean",
+            "description": "Weld duplicate vertices when importing a file."
+          },
+          "normals": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "flat",
+              "smooth"
+            ],
+            "description": "Normal mode when importing a file."
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "description": "Source up axis for OBJ/STL imports."
+          },
+          "z_up": {
+            "type": "boolean",
+            "description": "Alias for up_axis z."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "turntable",
+              "views"
+            ],
+            "default": "turntable"
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 48,
+            "default": 16,
+            "description": "Turntable frame count."
+          },
+          "frame_size": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 512,
+            "default": 256,
+            "description": "Frame width in pixels (turntable mode); height is 75%."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 160,
+            "maximum": 1200
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 48,
+            "maximum": 1200
+          },
+          "cols": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "Sprite grid columns. Defaults to a near-square grid."
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 12
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Views for views mode. Defaults to all six."
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "studio",
+              "dark",
+              "light",
+              "transparent"
+            ]
+          },
+          "shadow": {
+            "type": "boolean",
+            "default": true
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "description": "Accepted for compatibility."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_texture",
+      "description": "TEXTURE PACK - Bakes standalone procedural PBR maps (basecolor/normal/ORM PNGs) plus a textured plane GLB, without needing a full model. Presets: wood, marble, rust, carbon, holo, ice, lava, concrete and the other Material Lab finishes. Optionally bakes textures for an existing model_path/prompt instead of a plane.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "material": {
+            "type": "string",
+            "description": "Procedural pattern preset (default wood)."
+          },
+          "preset": {
+            "type": "string",
+            "description": "Alias for material."
+          },
+          "pattern": {
+            "type": "string",
+            "description": "Alias for material."
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ],
+            "default": 512
+          },
+          "texture_size": {
+            "type": "integer",
+            "enum": [
+              256,
+              512,
+              1024,
+              2048
+            ]
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.3,
+            "default": 0
+          },
+          "normal_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "color": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Optional source model prompt instead of the texture plane."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ]
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Optional existing scene.json to bake textures from."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Optional .glb/.obj/.stl to bake textures from."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "description": "Accepted for compatibility."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_hero",
+      "description": "SMART HERO SHOT - Renders all standard views, scores each by silhouette coverage and saves the best as hero.png (others as render-<view>.png) with hero.json stats. Works from a prompt, scene.json or imported file.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt when no file/scene is given. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "description": "Model family when generating, or label when importing."
+          },
+          "style": {
+            "type": "string",
+            "default": "default",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "description": "Car style when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour override."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Secondary colour override."
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 10000,
+            "description": "Uniform scale."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name. Defaults from the prompt or file name."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file to import."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to import."
+          },
+          "weld": {
+            "type": "boolean",
+            "description": "Weld duplicate vertices when importing a file."
+          },
+          "normals": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "flat",
+              "smooth"
+            ],
+            "description": "Normal mode when importing a file."
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "description": "Source up axis for OBJ/STL imports."
+          },
+          "z_up": {
+            "type": "boolean",
+            "description": "Alias for up_axis z."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or /storage/emulated/0/...; a plain name becomes ~/blender-forge/<name>."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 320,
+            "maximum": 1600,
+            "default": 960
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 240,
+            "maximum": 1600,
+            "default": 720
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Views to score. Defaults to all six."
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "studio",
+              "dark",
+              "light",
+              "transparent"
+            ]
+          },
+          "shadow": {
+            "type": "boolean",
+            "default": true
+          },
+          "ss": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "Supersampling factor."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "description": "Accepted for compatibility."
+          }
+        }
+      }
+    },
+    {
       "name": "blender_prompt",
       "description": "HINGLISH PROMPT ENGINE 2.0 - Parse a Hindi, Hinglish or English prompt before generating. Detects the model family (gaadi, kursi, mez, ghar, ped, talwar, batti, hawai jahaz, insaan, ...), colour words (laal, neela, hara, peela, kaala, safed, sunehra, gulabi, narangi, baingani, ...), car style, camera move and animation preset. Returns a normalised English prompt, a spec object, matched Hinglish words and ready-to-use blender_model / blender_render / blender_lod / blender_bake / blender_share calls. Use this whenever the user writes in Hinglish or Hindi, or when you want a reliable generation plan.",
       "inputSchema": {
@@ -2833,7 +4103,7 @@
   ],
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
-  "tool_count": 19,
-  "version": "1.8.0",
+  "tool_count": 27,
+  "version": "2.0.0",
   "worker": "worker.js"
 }

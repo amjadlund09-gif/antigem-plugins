@@ -48,6 +48,11 @@ if (typeof module !== 'undefined' && module.exports) {
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
     PLATFORM_PRESETS, normalizePlatform, platformPreset, platformCatalog, applyPlatformPreset,
     toolLOD, toolBake, toolShare, toolImport, toolGameReady, toolPlatform,
+    toolBlueprint, toolExploded, toolRandom, toolTransfer, toolVariants, toolSprite, toolTexture, toolHero,
+    normalizeRenderStyle, applyRenderStyle, drawWireframeOnPixels,
+    buildBlueprintSvg, buildExplodedModel,
+    rollDice, composeSpriteSheet, makeTextureModel, scoreStillPixels,
+    FESTIVAL_PRESETS, normalizeFestival, festivalItems, festivalCatalog,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

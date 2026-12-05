@@ -440,8 +440,46 @@ async function toolRender(args, io) {
     throw new Error('Provide model_path (a Blender Forge folder or scene.json), or a prompt/kind to build a new model.');
   }
   const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const renderStyle = normalizeRenderStyle(args && (args.render_style || args.style_mode));
+  const styledModel = renderStyle === 'normal' ? model : applyRenderStyle(model, renderStyle);
   const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
-  const out = await writeRenderOutputs(io, model, {
+  let out;
+  if (renderStyle === 'wireframe') {
+    const fmt = String((args && args.format) || 'both').toLowerCase();
+    const wWidth = clamp(Math.round(Number(args && args.width) || 960), 160, 1600);
+    const wHeight = clamp(Math.round(Number(args && args.height) || 720), 120, 1600);
+    const wBackground = normalizeRenderBackground((args && args.background) || 'studio');
+    const wViewArg = String((args && args.view) || 'hero').toLowerCase();
+    const wViewIds = wViewArg === 'all' ? RENDER_VIEWS.map((v) => v.id) : [normalizeRenderView(wViewArg)];
+    const wFiles = {};
+    if (fmt === 'png' || fmt === 'both' || fmt === 'all') {
+      const stills = rRenderStills(styledModel, {
+        width: wWidth, height: wHeight, background: wBackground,
+        shadow: args && args.shadow, views: wViewIds, ss: args && args.ss
+      });
+      for (const still of stills.views) {
+        drawWireframeOnPixels(still.pixels, wWidth, wHeight, model, still.view);
+        const png = rEncodePNG(wWidth, wHeight, still.pixels);
+        const nm = stills.views.length === 1 ? 'render.png' : 'render-' + still.view + '.png';
+        const ky = stills.views.length === 1 ? 'render_png' : 'render_' + still.view + '_png';
+        wFiles[ky] = await writeBinary(io, targetDir + '/' + nm, png);
+      }
+    }
+    let gifInfo = null;
+    if (fmt === 'gif' || fmt === 'both' || fmt === 'all') {
+      const gifW = clamp(Math.round(Number(args && args.gif_size) || 480), 200, 800);
+      const gifH = clamp(Math.round(gifW * wHeight / wWidth), 140, 800);
+      const gif = rRenderTurntable(styledModel, {
+        width: gifW, height: gifH,
+        frames: args && args.gif_frames, fps: args && args.gif_fps,
+        background: wBackground, shadow: args && args.shadow, ss: args && args.ss
+      });
+      wFiles.render_gif = await writeBinary(io, targetDir + '/turntable.gif', gif.gif);
+      gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
+    }
+    out = { dir: targetDir, files: wFiles, render: { view: wViewArg, views: wViewIds, format: fmt, width: wWidth, height: wHeight, background: wBackground, shadow: !args || args.shadow !== false, style: renderStyle, gif: gifInfo } };
+  } else {
+  out = await writeRenderOutputs(io, styledModel, {
     dir: targetDir,
     format: (args && args.format) || 'both',
     view: (args && args.view) || 'hero',
@@ -454,6 +492,8 @@ async function toolRender(args, io) {
     gif_fps: args && args.gif_fps,
     ss: args && args.ss
   });
+  out.render.style = renderStyle;
+  }
   const files = Object.assign({}, out.files);
   const newScene = Object.assign({}, scene || {
     format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: model.style,
@@ -833,8 +873,10 @@ async function exportPackDownloads(io, pack, extras) {
 
 async function toolBatch(args, io) {
   const a = args || {};
-  const items = parseBatchItems(a);
-  const packName = String(a.name || ('asset-pack-' + sceneStamp()));
+  const festivalId = a.festival ? normalizeFestival(a.festival) : null;
+  if (a.festival && !festivalId) throw new Error('Unknown festival "' + a.festival + '". Use diwali, holi, christmas or eid.');
+  const items = parseBatchItems(festivalId ? { prompts: festivalItems(festivalId) } : a);
+  const packName = String(a.name || (festivalId ? FESTIVAL_PRESETS[festivalId].label.toLowerCase() + '-pack-' + sceneStamp() : ('asset-pack-' + sceneStamp())));
   const baseDir = resolveOutDir(a.out_dir, FORGE_ROOT + '/' + slugify(packName));
   const camera = normalizeCamera(a.camera || 'orbit');
   const format = String(a.format || 'all').toLowerCase();
@@ -844,7 +886,7 @@ async function toolBatch(args, io) {
   const renderThumbs = a.render_thumbnails !== false;
   const thumbW = clamp(Math.round(Number(a.thumb_width) || 320), 160, 640);
   const thumbH = clamp(Math.round(Number(a.thumb_height) || 240), 120, 480);
-  const pack = { name: packName, created_at: timestamp(), items: [], errors: [] };
+  const pack = { name: packName, festival: festivalId, created_at: timestamp(), items: [], errors: [] };
   const thumbs = [];
 
   for (let i = 0; i < items.length; i++) {
@@ -2076,6 +2118,7 @@ function toolCatalog() {
     cameras: CAMERA_PRESETS,
     formats: ['glb', 'obj', 'stl', 'all'],
     render: {
+      styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
       formats: ['png', 'gif', 'both'],
@@ -2096,6 +2139,7 @@ function toolCatalog() {
     animations: animationCatalog(),
     materials: materialLabCatalog(),
     batch: {
+      festivals: festivalCatalog(),
       max_items: 30,
       formats: ['all', 'glb', 'obj', 'stl', 'glb_obj', 'obj_stl'],
       note: 'blender_batch builds a numbered asset pack with pack.json, pack.html and contact-sheet.png.'
@@ -2135,6 +2179,31 @@ function toolCatalog() {
       presets: platformCatalog(),
       note: 'blender_platform applies a Unity/Godot/Unreal/Three.js profile (pivot, LOD levels, bake size, collision) and runs the game-ready pipeline; with no source it only writes platform.json + PLATFORM.txt. Explicit arguments override preset defaults.'
     },
+    blueprint: {
+      views: ['front', 'side', 'top'],
+      note: 'blender_blueprint writes an orthographic SVG technical drawing (front/side/top) with metre dimension labels.'
+    },
+    exploded: {
+      note: 'blender_exploded offsets each material group along its centroid direction and writes GLB/OBJ/STL + exploded.json + hero render.'
+    },
+    dice: {
+      note: 'blender_random rolls kind/style/colour/camera/animation (seeded); pass seed to reproduce, or game_ready:true for the full pipeline.'
+    },
+    transfer: {
+      note: 'blender_transfer copies material groups (colour/metallic/roughness/emissive/alpha/procedural) from from_model_path into model_path.'
+    },
+    variants: {
+      note: 'blender_variants generates seeded colour/preset variations of one model with a contact sheet and gallery.'
+    },
+    sprites: {
+      note: 'blender_sprite renders a turntable or multi-view sprite sheet PNG with grid metadata in sprites.json.'
+    },
+    texture: {
+      note: 'blender_texture bakes standalone procedural PBR maps (basecolor/normal/ORM) for wood, marble, rust, carbon and more.'
+    },
+    hero: {
+      note: 'blender_hero renders every view, scores silhouette coverage and saves the best as hero.png.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
@@ -2149,6 +2218,15 @@ function toolCatalog() {
       'Import: blender_import {file_path:"~/Downloads/my-model.glb", target_tris:2000, pivot:"feet"}',
       'Game-ready: blender_game_ready {prompt:"a red sports car", material:"carbon", size:1024, levels:4, target_tris:600}',
       'Platform: blender_platform {platform:"unreal", prompt:"a low-poly cottage", material:"wood"}',
+      'Blueprint: blender_blueprint {prompt:"a red sports car"}',
+      'Exploded: blender_exploded {model_path:".../scene.json", factor:0.5}',
+      'Dice: blender_random {seed:42}',
+      'Transfer: blender_transfer {model_path:".../scene.json", from_model_path:".../scene.json"}',
+      'Variants: blender_variants {prompt:"a friendly robot", count:6, seed:7}',
+      'Sprites: blender_sprite {model_path:".../scene.json", mode:"views"}',
+      'Texture: blender_texture {material:"marble", size:512}',
+      'Hero: blender_hero {prompt:"a red sports car"}',
+      'Festive pack: blender_batch {festival:"diwali"}',
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
@@ -2193,6 +2271,13 @@ async function toolSelftest(args, io) {
   const platUnreal = platformPreset('ue5');
   const platThree = platformPreset('three');
   const platMerged = applyPlatformPreset({ platform: 'godot', levels: 2 });
+  const bpCheck = buildBlueprintSvg(buildModel({ prompt: 'a red cube', kind: 'cube' }));
+  const explodedCheck = buildExplodedModel(buildModel({ prompt: 'a red sports car', kind: 'car' }), { factor: 0.5 });
+  const diceA = rollDice({ seed: 42 }), diceB = rollDice({ seed: 42 });
+  const spriteCheck = composeSpriteSheet([new Uint8Array(16 * 16 * 4).fill(255)], 16, 16, 1);
+  const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
+  const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
+  const textureCheckModel = makeTextureModel('wood');
   let gameReadyOk = false;
   try {
     const gr = await toolGameReady({
@@ -2237,6 +2322,14 @@ async function toolSelftest(args, io) {
     import_target_tris: impCarOpt.model.triangles > 0 && impCarOpt.model.triangles <= 600,
     import_pivot_feet: Math.abs(impCarOpt.model.bounds.min[1]) < 0.001,
     game_ready_pack: gameReadyOk,
+    blueprint_svg: bpCheck.svg.includes('<svg') && bpCheck.svg.includes('FRONT') && bpCheck.stats.edges > 0,
+    exploded_geom: explodedCheck.model.triangles === explodedCheck.model.triangles && explodedCheck.model.bounds.size[0] > 0 && explodedCheck.parts.length > 1,
+    dice_seeded: JSON.stringify(diceA) === JSON.stringify(diceB) && DICE_KINDS.includes(diceA.kind),
+    sprite_sheet: spriteCheck.width === 16 && spriteCheck.height === 16,
+    hero_score: heroCheck.coverage === 0,
+    render_style_clay: clayModel.groups.every((g) => g.color === '#8E97A3'),
+    texture_model: textureCheckModel.groups[0].procedural === 'wood',
+    festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
       platMerged.args.levels === 2 && platMerged.args.pivot === 'feet' && platMerged.args.size === 1024,
@@ -2283,6 +2376,14 @@ async function runTool(name, args, io) {
     case 'blender_gameReady': return await toolGameReady(input, IO);
     case 'blender_game_ready': return await toolGameReady(input, IO);
     case 'blender_platform': return await toolPlatform(input, IO);
+    case 'blender_blueprint': return await toolBlueprint(input, IO);
+    case 'blender_exploded': return await toolExploded(input, IO);
+    case 'blender_random': return await toolRandom(input, IO);
+    case 'blender_transfer': return await toolTransfer(input, IO);
+    case 'blender_variants': return await toolVariants(input, IO);
+    case 'blender_sprite': return await toolSprite(input, IO);
+    case 'blender_texture': return await toolTexture(input, IO);
+    case 'blender_hero': return await toolHero(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.0 — 2026-12-05
+
+Ten-Pack: ten updates in one release.
+
+1. **Blueprint export** (`blender_blueprint`): orthographic front/side/top SVG drawings with metre dimensions.
+2. **Exploded view** (`blender_exploded`): per-group centroid offsets, hero render and `exploded.json`.
+3. **Render styles** (`blender_render` + `render_style`): clay, wireframe (edge overlay), xray and hologram.
+4. **Festive packs** (`blender_batch` + `festival`): ready-made Diwali, Holi, Christmas and Eid packs.
+5. **Random dice** (`blender_random`): seeded kind/style/colour/camera/animation rolls, optional game-ready pipeline.
+6. **Material transfer** (`blender_transfer`): copy material groups between scenes with matched/unmatched report.
+7. **Auto variants** (`blender_variants`): seeded preset/colour variations with contact sheet and gallery.
+8. **Sprite sheets** (`blender_sprite`): turntable or six-view sprite atlas PNG + `sprites.json`.
+9. **Texture pack** (`blender_texture`): standalone procedural basecolor/normal/ORM maps and a textured plane GLB.
+10. **Smart hero shot** (`blender_hero`): best view chosen by silhouette coverage, all angles saved.
+- New `pack-tools` skill detail file; catalog documents every addition.
+- 27 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.8.0 — 2026-12-05
 
 Platform Presets for Unity, Godot, Unreal and Three.js.

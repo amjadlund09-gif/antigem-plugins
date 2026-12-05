@@ -4,9 +4,9 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 1.8.0
-- **Tools:** 19
-- **Skills:** 10 guides (1 main + 9 detail files) + upstream reference material
+- **Version:** 2.0.0
+- **Tools:** 27
+- **Skills:** 11 guides (1 main + 10 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-1.8.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-2.0.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -56,6 +56,14 @@ any time.
 | `blender_import` | Load a GLB/OBJ/STL file, weld/rescale/decimate it and fix the pivot. |
 | `blender_game_ready` | One call: generate/import → paint → bake → LOD + collision → share ZIP. |
 | `blender_platform` | Apply a Unity/Godot/Unreal/Three.js profile and run the game-ready pipeline. |
+| `blender_blueprint` | Orthographic SVG technical drawing with dimensions. |
+| `blender_exploded` | Exploded view with a hero render. |
+| `blender_random` | Seeded random model dice roll. |
+| `blender_transfer` | Copy materials between scenes. |
+| `blender_variants` | Auto colour/preset variations with contact sheet. |
+| `blender_sprite` | Sprite-sheet PNG atlas. |
+| `blender_texture` | Standalone procedural PBR texture maps. |
+| `blender_hero` | Smart best-angle hero shot. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -76,6 +84,8 @@ any time.
 {"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true,"qr":true}}
 {"tool":"blender_game_ready","args":{"prompt":"a red sports car","material":"carbon","size":1024,"levels":4,"target_tris":600}}
 {"tool":"blender_platform","args":{"platform":"unreal","prompt":"a low-poly cottage","material":"wood"}}
+{"tool":"blender_blueprint","args":{"prompt":"a red sports car"}}
+{"tool":"blender_random","args":{"seed":42}}
 {"tool":"blender_import","args":{"file_path":"~/Download/my-car.glb","target_tris":2000,"pivot":"feet"}}
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
@@ -120,6 +130,7 @@ render setup. The preview plays the same moves in real time.
 - `studio-tools` — animation presets, Material Lab presets and per-part colours, batch packs
 - `game-tools` — LODs, collision meshes, texture baking, share bundles and Hinglish prompts
 - `import-tools` — GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes
+- `pack-tools` — blueprint, exploded, render styles, festive packs, dice, transfer, variants, sprites, textures, hero shots
 - `blender-scene` — `scene.py` internals, axis conversion, rendering, troubleshooting
 - `blender-android` — build, package, deploy and crash-debug the Blender for Android port
 - `3d-model-animation` — low-poly, GLB, engine and animation conventions
@@ -154,6 +165,7 @@ src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
 src/32-prompt.js     Hinglish/Hindi prompt engine
 src/35-blender.js    Blender Python generation
 src/36-platform.js   Unity/Godot/Unreal/Three.js presets
+src/37-pack10.js     Ten-Pack tools (blueprint, dice, transfer, …)
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
@@ -164,6 +176,7 @@ test/v15.js          LOD, bake, QR, share and Hinglish tests
 test/v16.js          import, weld, optimize and preserve-mesh tests
 test/v17.js          one-click game-ready pack tests
 test/v18.js          platform preset tests
+test/v19.js          Ten-Pack (v2.0) tests for all ten updates
 test/render.js       CPU rasterizer for visual checks
 ```
 
