@@ -4,7 +4,7 @@
 low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camera move already set up.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
 [![Tools](https://img.shields.io/badge/MCP%20tools-8-purple)](./blender-forge/manifest.json)
 [![Skills](https://img.shields.io/badge/skills-7-teal)](./blender-forge/skills)
@@ -30,7 +30,7 @@ low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camer
 
 ### From the release ZIP
 
-1. Download [`blender-forge-1.1.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v1.1.0/blender-forge-1.1.0.zip).
+1. Download [`blender-forge-1.2.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v1.2.0/blender-forge-1.2.0.zip).
 2. AntiGem → **Settings → Custom AntiGem Plugins → Install ZIP**.
 3. Choose a folder name, enable the plugin, and add its MCP connection if it is not added automatically.
 

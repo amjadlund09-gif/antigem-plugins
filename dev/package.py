@@ -13,8 +13,8 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-ZIP = DIST / "blender-forge-1.1.0.zip"
-VERSION = "1.1.0"
+ZIP = DIST / "blender-forge-1.2.0.zip"
+VERSION = "1.2.0"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
 meta = json.loads((PLUGIN / "plugin.json").read_text())

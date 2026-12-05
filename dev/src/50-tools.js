@@ -486,6 +486,42 @@ function toolAndroid(args) {
   };
 }
 
+async function toolStyle(args, io) {
+  let scene = null, scenePath = '', dir = '';
+  if (args && args.model_path) {
+    const r = await readScene(io, args.model_path);
+    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  }
+  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
+  const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  const style = String((args && args.style) || 'default').toLowerCase();
+  const allowed = model.kind === 'car' ? ['sports', 'sedan', 'suv', 'pickup', 'race'] : ['default'];
+  const finalStyle = allowed.includes(style) ? style : 'default';
+  const preset = stylePreset(model.kind, finalStyle, args && args.color, args && args.accent_color);
+  // Apply preset to ALL groups using the preset values
+  for (const g of model.groups) {
+    g.metallic = preset.metallic;
+    g.roughness = preset.roughness;
+    g.emissive = preset.emissive || 0;
+    // Keep original material name but apply preset values
+  }
+  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const py = exportBlenderPython(model, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
+  const html = buildPreviewHtml(model, { camera: 'orbit' });
+  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
+    preview_html: await writeText(io, targetDir + '/preview.html', html) };
+  const newScene = Object.assign({}, scene || {
+    format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: finalStyle,
+    prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
+    created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
+  }, { style: finalStyle, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files) });
+  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
+  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, newScene.files, newScene.camera || 'orbit'));
+  return { success: true, model: { name: model.name, kind: model.kind, style: finalStyle },
+    files, folder: targetDir,
+    next_steps: ['Style preset applied. Open scene.py in Blender to edit materials.'] };
+}
+
 function toolCatalog() {
   return {
     success: true,
@@ -503,8 +539,21 @@ function toolCatalog() {
       formats: ['png', 'gif', 'both'],
       note: 'blender_render rasterises PNG stills and a looping turntable GIF on the CPU; no Blender install or WebGL needed.'
     },
+    styles: [
+      { id: 'chrome', label: 'Chrome', description: 'Mirror-like reflective finish' },
+      { id: 'matte', label: 'Matte', description: 'Flat, non-shiny paint' },
+      { id: 'carbon', label: 'Carbon Fiber', description: 'Woven carbon texture' },
+      { id: 'copper', label: 'Copper', description: 'Metallic copper finish' },
+      { id: 'gold', label: 'Gold', description: 'Gold paint with glow' },
+      { id: 'neon', label: 'Neon', description: 'Emissive neon effect' },
+      { id: 'toon', label: 'Toon', description: 'Cel-shaded cartoon look' },
+      { id: 'camo', label: 'Camo', description: 'Military camouflage pattern' },
+      { id: 'marble', label: 'Marble', description: 'White marble texture' },
+      { id: 'wood', label: 'Wood', description: 'Wood grain finish' }
+    ],
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
+      'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
       'Render: blender_render {prompt:"red sports car", view:"all", format:"both"}',
       'Camera: blender_camera {model_path:"~/blender-forge/red-sports-car-...", camera:"orbit"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
@@ -569,6 +618,7 @@ async function runTool(name, args, io) {
     case 'blender_script': return await toolScript(input, IO);
     case 'blender_preview': return await toolPreview(input, IO);
     case 'blender_render': return await toolRender(input, IO);
+    case 'blender_style': return await toolStyle(input, IO);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
     case 'blender_selftest': return await toolSelftest(input, IO);

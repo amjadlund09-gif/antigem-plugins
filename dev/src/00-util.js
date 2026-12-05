@@ -1,7 +1,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '1.1.0';
+const PLUGIN_VERSION = '1.2.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -169,6 +169,32 @@ function detectStyle(text, explicit, kind) {
   if (/\b(sedan|saloon|family)\b/.test(t)) return 'sedan';
   if (/\b(race|racing|track|rally|gt|formula)\b/.test(t)) return 'race';
   return 'sports';
+}
+function stylePreset(kind, style, color, accent) {
+  const base = detectColor(color) || { r: 0.84, g: 0.16, b: 0.16 };
+  const a = accent ? detectColor(accent) || { r: 0.7, g: 0.7, b: 0.7 } : base;
+  const presets = {
+    chrome: { metallic: 1.0, roughness: 0.1, emissive: 0 },
+    matte: { metallic: 0.0, roughness: 0.9, emissive: 0 },
+    carbon: { metallic: 0.8, roughness: 0.3, emissive: 0 },
+    copper: { metallic: 0.6, roughness: 0.4, emissive: 0 },
+    gold: { metallic: 0.9, roughness: 0.2, emissive: 0.2 },
+    neon: { metallic: 0.0, roughness: 0.3, emissive: 1.0 },
+    toon: { metallic: 0.0, roughness: 0.95, emissive: 0 },
+    camo: { metallic: 0.2, roughness: 0.7, emissive: 0 },
+    marble: { metallic: 0.0, roughness: 0.5, emissive: 0 },
+    wood: { metallic: 0.0, roughness: 0.8, emissive: 0 },
+    silver: { metallic: 0.9, roughness: 0.2, emissive: 0 },
+    aluminum: { metallic: 0.85, roughness: 0.25, emissive: 0 },
+    pearl: { metallic: 0.3, roughness: 0.4, emissive: 0 },
+    obsidian: { metallic: 0.5, roughness: 0.3, emissive: 0.1 },
+    ice: { metallic: 0.0, roughness: 0.1, emissive: 0 },
+    fire: { metallic: 0.4, roughness: 0.3, emissive: 0.5 },
+    seafoam: { metallic: 0.0, roughness: 0.6, emissive: 0 },
+    sunset: { metallic: 0.2, roughness: 0.4, emissive: 0.15 },
+    midnight: { metallic: 0.1, roughness: 0.3, emissive: 0.05 },
+  };
+  return presets[String(style).toLowerCase()] || { metallic: 0.55, roughness: 0.32, emissive: 0 };
 }
 function cleanPrompt(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
