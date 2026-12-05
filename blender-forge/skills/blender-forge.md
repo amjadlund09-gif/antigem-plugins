@@ -1,6 +1,6 @@
 ---
 name: Blender Forge — real 3D models & camera moves
-description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, and to render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
 ---
 
 # Blender Forge
@@ -26,8 +26,9 @@ for an asset. When in doubt, generate.
 | `blender_camera` | Rebuilds an existing model from `scene.json` and rewrites `scene.py` + `preview.html` with another camera move. |
 | `blender_script` | Writes only the Blender Python scene (`scene.py`) for an existing or new model. |
 | `blender_preview` | Writes only the offline WebGL viewer (`preview.html`). |
+| `blender_render` | Renders PNG stills (hero/front/side/rear/top/isometric) and a looping 360° turntable GIF on the CPU. No Blender or WebGL needed. |
 | `blender_android` | Returns exact commands and traps for building, packaging, installing and debugging the Blender for Android port. |
-| `blender_catalog` | Lists supported model families, car styles, camera presets and formats. |
+| `blender_catalog` | Lists supported model families, car styles, camera presets, render views and formats. |
 | `blender_selftest` | Builds a test car in memory and checks GLB/OBJ/STL/Python/HTML output. Run it if something looks broken. |
 
 ## Quick workflows
@@ -54,6 +55,14 @@ A folder also works. The tool rebuilds the same geometry deterministically and r
 ```json
 {"prompt": "a wooden dining chair", "camera": "dolly"}
 ```
+
+**A PNG render or turntable GIF**
+```json
+{"model_path": "~/blender-forge/red-car-20261205-112924/scene.json", "view": "all", "format": "both", "background": "studio"}
+```
+`view` accepts `hero`, `front`, `side`, `rear`, `top`, `isometric` or `all`; `format` accepts `png`,
+`gif` or `both`. Use `background: "transparent"` for alpha PNGs. `width`/`height` set the PNG size;
+`gif_size`, `gif_frames` and `gif_fps` control the turntable.
 
 **Blender for Android help**
 ```json
@@ -89,6 +98,8 @@ Every generated folder contains:
 | `model.stl` | Binary STL for 3D printing |
 | `scene.py` | Blender 4.x/5.x Python: mesh, materials, lights, ground, animated camera |
 | `preview.html` | Offline WebGL viewer with all nine camera presets; no internet needed |
+| `render.png` / `render-<view>.png` | CPU-rendered PNG stills; transparent background supported |
+| `turntable.gif` | Looping 360° turntable for chat, thumbnails and product previews |
 | `scene.json` | Prompt, colours, scale, camera and file paths for regeneration |
 | `README.txt` | Human-readable summary and open instructions |
 
@@ -100,9 +111,9 @@ under `~/blender-forge/`. Set `export_downloads: false` to skip the `/sdcard/Dow
 After a call, report in the user's language:
 
 1. what was generated (kind/style, triangle count, size in metres);
-2. the folder path and the key files;
-3. the one-line next step — tap `preview.html` to see it, or open `scene.py` in Blender and press
-   **Alt+P**, then **Space** to play the camera move.
+2. the folder path and the key files — for renders, name the PNG view(s) and the GIF;
+3. the one-line next step — tap `render.png` or `turntable.gif` for an instant look, tap
+   `preview.html` to orbit, or open `scene.py` in Blender and press **Alt+P**, then **Space**.
 
 Do not paste the whole `scene.py` or base64 data. Do not claim a file exists unless the tool result
 contains its path.

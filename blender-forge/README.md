@@ -4,8 +4,8 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 1.0.0
-- **Tools:** 7
+- **Version:** 1.1.0
+- **Tools:** 8
 - **Skills:** 7 guides (1 main + 6 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-1.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-1.1.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -45,9 +45,10 @@ any time.
 | `blender_camera` | Change the camera move on an existing scene, or build a new model with a move. |
 | `blender_script` | Write only the Blender Python scene. |
 | `blender_preview` | Write only the offline WebGL viewer. |
+| `blender_render` | Render PNG stills (6 views) and a 360° turntable GIF on the CPU. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
-| `blender_catalog` | List model families, car styles, camera presets and formats. |
-| `blender_selftest` | Check the exporters with a built-in test car. |
+| `blender_catalog` | List model families, car styles, camera presets, render views and formats. |
+| `blender_selftest` | Check the exporters and PNG/GIF renderer with a built-in test car. |
 
 ### Example calls
 
@@ -55,6 +56,7 @@ any time.
 {"tool":"blender_model","args":{"prompt":"a red sports car","camera":"turntable"}}
 {"tool":"blender_model","args":{"prompt":"a low-poly pine tree","camera":"crane","resolution":1440}}
 {"tool":"blender_model","args":{"prompt":"a friendly blue robot","camera":"orbit","duration":8}}
+{"tool":"blender_render","args":{"prompt":"a red sports car","view":"all","format":"both"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
 {"tool":"blender_android","args":{"task":"repackage","config":"full"}}
 ```

@@ -13,8 +13,8 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-ZIP = DIST / "blender-forge-1.0.0.zip"
-VERSION = "1.0.0"
+ZIP = DIST / "blender-forge-1.1.0.zip"
+VERSION = "1.1.0"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
 meta = json.loads((PLUGIN / "plugin.json").read_text())
@@ -23,10 +23,10 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 7
-assert meta["toolCount"] == 7
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 8
+assert meta["toolCount"] == 8
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 7
+assert len(names) == len(set(names)) == 8
 
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))
@@ -75,7 +75,7 @@ with zipfile.ZipFile(ZIP) as zf:
 
 size = ZIP.stat().st_size
 digest = hashlib.sha256(ZIP.read_bytes()).hexdigest()
-(DIST / "blender-forge-1.0.0.sha256").write_text(f"{digest}  {ZIP.name}\n")
+(DIST / "blender-forge-1.1.0.sha256").write_text(f"{digest}  {ZIP.name}\n")
 assert size < 128 * 1024 * 1024
 assert len(entries) <= 5000
 

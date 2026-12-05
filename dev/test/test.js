@@ -114,7 +114,23 @@ function parseGLB(buf) {
 
   const catalog = await forge.runTool('blender_catalog', {});
   assert(catalog.success && catalog.models.length >= 10 && catalog.cameras.length === 9);
-  console.log('OK toolCatalog ->', catalog.models.length, 'models', catalog.cameras.length, 'cameras');
+  assert(catalog.render && catalog.render.views.length === 6);
+  console.log('OK toolCatalog ->', catalog.models.length, 'models', catalog.cameras.length, 'cameras', catalog.render.views.length, 'render views');
+
+  const render = await forge.runTool('blender_render', {
+    model_path: res.folder + '/scene.json', view: 'all', format: 'both',
+    width: 320, height: 240, gif_size: 200, gif_frames: 6, gif_fps: 8,
+    background: 'transparent', export_downloads: false
+  }, io);
+  assert(render.success, 'render success');
+  assert(render.render.views.length === 6);
+  for (const view of render.render.views) assert(render.files['render_' + view + '_png'], 'missing render ' + view);
+  assert(fs.existsSync(render.files.render_gif));
+  const png = fs.readFileSync(render.files.render_hero_png);
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
+  const gif = fs.readFileSync(render.files.render_gif);
+  assert.equal(gif.toString('ascii', 0, 6), 'GIF89a');
+  console.log('OK toolRender ->', render.render.views.length, 'PNGs,', gif.length, 'byte GIF');
 
   const selftest = await forge.runTool('blender_selftest', {}, io);
   assert(selftest.success && selftest.checks.all_ok);

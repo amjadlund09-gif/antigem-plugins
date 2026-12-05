@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+
+Render Studio.
+
+- New `blender_render` tool: CPU-rasterised PNG stills and a looping 360° turntable GIF.
+- Six render views: hero 3/4, front, side, rear, top and isometric (or `all` in one call).
+- Studio, dark, light and transparent backgrounds; transparent PNG output; soft contact shadow.
+- Automatic framing from the real model vertices, supersampled anti-aliasing and per-pixel
+  Blinn-Phong-style shading.
+- PNG encoder (lossless, no zlib dependency) and a 256-colour GIF encoder with median-cut palette,
+  LZW compression and verified clean decoding.
+- `blender_selftest` now also checks PNG and GIF output.
+- 8 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.0.0 — 2026-12-05
 
 First public release.

@@ -124,7 +124,31 @@ function call(tool, args) {
   const self = await call('blender_selftest', {});
   assert.equal(self.isError, false);
   assert.equal(self.structuredContent.checks.all_ok, true);
-  console.log('VM OK selftest', self.structuredContent.checks.glb_size, 'byte GLB');
+  console.log('VM OK selftest', self.structuredContent.checks.glb_size, 'byte GLB', self.structuredContent.checks.png_size, 'byte PNG');
+
+  const render = await call('blender_render', {
+    model_path: scene.files.scene_json,
+    view: 'hero',
+    format: 'both',
+    width: 320,
+    height: 240,
+    gif_size: 200,
+    gif_frames: 6,
+    gif_fps: 8,
+    out_dir: '~/vm-render',
+    export_downloads: false
+  });
+  assert.equal(render.isError, false, JSON.stringify(render));
+  const rr = render.structuredContent;
+  assert(rr.files.render_png && rr.files.render_gif);
+  const png = fs.readFileSync(rr.files.render_png);
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
+  assert.equal(png.toString('ascii', 12, 16), 'IHDR');
+  const gif = fs.readFileSync(rr.files.render_gif);
+  assert.equal(gif.toString('ascii', 0, 6), 'GIF89a');
+  assert.equal(gif.readUInt16LE(6), 200);
+  assert.equal(rr.render.gif.frames, 6);
+  console.log('VM OK render', png.length, 'byte PNG,', gif.length, 'byte GIF');
 
   const bad = await call('blender_camera', {});
   assert.equal(bad.isError, true);

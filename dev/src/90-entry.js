@@ -33,6 +33,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
     exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
-    toolModel, toolCamera, toolScript, toolPreview, toolAndroid, toolCatalog, toolSelftest
+    RENDER_VIEWS, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF, writeRenderOutputs,
+    toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAndroid, toolCatalog, toolSelftest
   };
 }

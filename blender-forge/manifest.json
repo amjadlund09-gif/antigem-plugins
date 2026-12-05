@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x Python scene with materials, lights and an animated camera, and a self-contained WebGL preview. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves (orbit, turntable, dolly, crane, fly-through, tracking, hero, top, isometric), prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, and CPU-rendered PNG stills plus a 360-degree turntable GIF. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
@@ -28,7 +28,11 @@
     "camera",
     "animation",
     "turntable",
-    "blender-android"
+    "blender-android",
+    "render",
+    "png",
+    "gif",
+    "thumbnail"
   ],
   "license": "GPL-3.0-or-later",
   "manifest_version": 3,
@@ -377,6 +381,159 @@
       "name": "blender_preview"
     },
     {
+      "description": "RENDER STUDIO - PNG stills + 360-degree GIF. Renders a Blender Forge model on the CPU into lossless PNG views (hero 3/4, front, side, rear, top, isometric or all six) and a looping turntable GIF. No Blender install, GPU, WebGL or internet needed. Pass model_path to render an existing model, or prompt/kind to build and render a new one in one call. Supports studio/dark/light/transparent backgrounds, a contact shadow, custom sizes and transparent PNGs. Use this whenever the user asks for a render, image, thumbnail, product shot, preview or animated turntable of a 3D model.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "model_path": {
+            "description": "Existing Blender Forge folder or scene.json path, e.g. ~/blender-forge/red-car-20261205-112924.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Build a new model from this prompt when no model_path is given.",
+            "type": "string"
+          },
+          "kind": {
+            "default": "auto",
+            "description": "Model family when building a new model.",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "default",
+            "description": "Car style when building a new model.",
+            "enum": [
+              "default",
+              "sports",
+              "sedan",
+              "suv",
+              "pickup",
+              "race"
+            ],
+            "type": "string"
+          },
+          "color": {
+            "description": "Main colour when building a new model.",
+            "type": "string"
+          },
+          "accent_color": {
+            "description": "Secondary colour when building a new model.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Uniform scale when building a new model.",
+            "maximum": 100,
+            "minimum": 0.05,
+            "type": "number"
+          },
+          "view": {
+            "default": "hero",
+            "description": "'all' writes six PNGs (hero, front, side, rear, top, isometric); any single view writes render.png. Ignored for GIF-only output.",
+            "enum": [
+              "hero",
+              "front",
+              "side",
+              "rear",
+              "top",
+              "isometric",
+              "all"
+            ],
+            "type": "string"
+          },
+          "format": {
+            "default": "both",
+            "description": "Output type: PNG stills, turntable GIF, or both.",
+            "enum": [
+              "png",
+              "gif",
+              "both"
+            ],
+            "type": "string"
+          },
+          "width": {
+            "default": 960,
+            "description": "PNG width in pixels, 160-1600.",
+            "maximum": 1600,
+            "minimum": 160,
+            "type": "integer"
+          },
+          "height": {
+            "default": 720,
+            "description": "PNG height in pixels, 120-1600.",
+            "maximum": 1600,
+            "minimum": 120,
+            "type": "integer"
+          },
+          "background": {
+            "default": "studio",
+            "description": "studio = dark blue gradient; dark = near-black; light = bright studio; transparent = alpha PNG (GIF uses dark).",
+            "enum": [
+              "studio",
+              "dark",
+              "light",
+              "transparent"
+            ],
+            "type": "string"
+          },
+          "shadow": {
+            "default": true,
+            "description": "Draw a soft contact shadow under the model.",
+            "type": "boolean"
+          },
+          "gif_size": {
+            "default": 480,
+            "description": "Turntable GIF width in pixels, 200-800; height follows the PNG aspect ratio.",
+            "maximum": 800,
+            "minimum": 200,
+            "type": "integer"
+          },
+          "gif_frames": {
+            "default": 24,
+            "description": "Turntable frames, 6-48. More frames = smoother but larger GIF.",
+            "maximum": 48,
+            "minimum": 6,
+            "type": "integer"
+          },
+          "gif_fps": {
+            "default": 12,
+            "description": "Turntable playback speed, 4-30 fps.",
+            "maximum": 30,
+            "minimum": 4,
+            "type": "integer"
+          },
+          "out_dir": {
+            "description": "Output folder. Defaults to the model folder (or a new ~/blender-forge/<name> folder).",
+            "type": "string"
+          },
+          "export_downloads": {
+            "default": true,
+            "description": "Copy the rendered PNG/GIF to /sdcard/Download/BlenderForge/<slug>/.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "blender_render"
+    },
+    {
       "description": "Blender for Android build/debug assistant. Returns exact shell commands, environment values and the project's silent traps for a chosen task: full build, repackage (Python/assets/datafiles), reconfigure (version/DNA/feature flags), dependencies, adb install/run, crash log, screenshot, payload reset, payload push, or source map. Use the bundled blender-android-build skill for the full context. This tool returns commands; it does not execute them.",
       "inputSchema": {
         "additionalProperties": false,
@@ -449,7 +606,7 @@
   ],
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
-  "tool_count": 7,
-  "version": "1.0.0",
+  "tool_count": 8,
+  "version": "1.1.0",
   "worker": "worker.js"
 }
