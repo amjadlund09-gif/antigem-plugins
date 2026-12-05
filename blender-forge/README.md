@@ -4,8 +4,8 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 1.7.0
-- **Tools:** 18
+- **Version:** 1.8.0
+- **Tools:** 19
 - **Skills:** 10 guides (1 main + 9 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-1.7.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-1.8.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -55,6 +55,7 @@ any time.
 | `blender_prompt` | Parse Hinglish/Hindi prompts and return a ready-to-use `blender_model` call. |
 | `blender_import` | Load a GLB/OBJ/STL file, weld/rescale/decimate it and fix the pivot. |
 | `blender_game_ready` | One call: generate/import → paint → bake → LOD + collision → share ZIP. |
+| `blender_platform` | Apply a Unity/Godot/Unreal/Three.js profile and run the game-ready pipeline. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -74,6 +75,7 @@ any time.
 {"tool":"blender_bake","args":{"prompt":"a wooden chair","material":"wood","size":1024}}
 {"tool":"blender_share","args":{"prompt":"a low-poly cottage","render":true,"gif":true,"qr":true}}
 {"tool":"blender_game_ready","args":{"prompt":"a red sports car","material":"carbon","size":1024,"levels":4,"target_tris":600}}
+{"tool":"blender_platform","args":{"platform":"unreal","prompt":"a low-poly cottage","material":"wood"}}
 {"tool":"blender_import","args":{"file_path":"~/Download/my-car.glb","target_tris":2000,"pivot":"feet"}}
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
@@ -151,6 +153,7 @@ src/30-export.js     GLB / OBJ / STL, UVs and embedded textures
 src/31-bake.js       procedural atlas, normal/ORM maps, PNG bake
 src/32-prompt.js     Hinglish/Hindi prompt engine
 src/35-blender.js    Blender Python generation
+src/36-platform.js   Unity/Godot/Unreal/Three.js presets
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
@@ -160,6 +163,7 @@ test/v14.js          animation, material and batch tests
 test/v15.js          LOD, bake, QR, share and Hinglish tests
 test/v16.js          import, weld, optimize and preserve-mesh tests
 test/v17.js          one-click game-ready pack tests
+test/v18.js          platform preset tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

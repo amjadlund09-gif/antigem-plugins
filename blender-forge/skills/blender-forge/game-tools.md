@@ -131,6 +131,33 @@ GAME-READY.txt        human-readable pack summary
 - Import options (`weld`, `normals`, `target_size`, `up_axis`, ...) apply when `file_path` is used.
 - `qr`/`qr_text`, `render` and `gif_*` feed the share step; `export_downloads` copies the ZIP.
 
+## Platform presets (Unity / Godot / Unreal / Three.js)
+
+Pass `platform` to `blender_game_ready`, or call `blender_platform` directly. A preset supplies
+defaults only — explicit arguments always win.
+
+| Preset | Pivot | LOD levels | Bake size | Collision |
+| --- | --- | --- | --- | --- |
+| `generic` | feet | 4 | 1024 | yes |
+| `unity` | feet | 4 | 1024 | yes |
+| `godot` | feet | 4 | 1024 | yes |
+| `unreal` | feet | 5 | 2048 | yes |
+| `threejs` | center | 3 | 1024 | no |
+
+```json
+{"tool":"blender_platform","args":{"platform":"unreal","prompt":"a low-poly cottage","material":"wood"}}
+{"tool":"blender_game_ready","args":{"platform":"threejs","prompt":"a friendly robot","levels":2}}
+{"tool":"blender_platform","args":{"platform":"unity"}}
+```
+
+- With a source (prompt, scene or file) `blender_platform` runs the full game-ready pipeline;
+  `game-ready.json` records the effective platform profile.
+- With only `platform` it writes `platform.json` + `PLATFORM.txt` describing the profile.
+- Aliases: `ue5`, `three`, `webgl` etc. are understood. Unknown values fall back to `generic`.
+- Unreal note: the engine works in centimetres and its glTF importer converts from metres —
+  do not scale GLBs by 100.
+- Three.js note: centre pivot keeps OrbitControls centred; collision is off by default.
+
 ## blender_prompt
 
 Parses English, Hinglish and Devanagari prompts before generation.

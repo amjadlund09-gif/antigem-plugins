@@ -46,7 +46,8 @@ if (typeof module !== 'undefined' && module.exports) {
     parseGLB, parseOBJ, parseSTL, parseImported, importedToModel, modelFromImportedGroups,
     optimizeImportedModel, impWeldGroup,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
-    toolLOD, toolBake, toolShare, toolImport, toolGameReady,
+    PLATFORM_PRESETS, normalizePlatform, platformPreset, platformCatalog, applyPlatformPreset,
+    toolLOD, toolBake, toolShare, toolImport, toolGameReady, toolPlatform,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

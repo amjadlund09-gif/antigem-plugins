@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '1.7.0';
+const PLUGIN_VERSION = '1.8.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -4616,6 +4616,105 @@ print("Blender Forge: built " + DATA["name"] + " with " + str(DATA.get("triangle
   return py;
 }
 
+/* ===== 36-platform.js ===== */
+
+/* Platform Presets: Unity / Godot / Unreal / Three.js export profiles.
+   A preset only supplies defaults (pivot, LOD levels, bake size, LOD format,
+   collision) — every explicit argument still wins. */
+
+const PLATFORM_PRESETS = [
+  {
+    id: 'generic', label: 'Generic', units: 'metres', up_axis: 'Y',
+    pivot: 'feet', levels: 4, bake_size: 1024, lod_format: 'glb', collision: true,
+    notes: [
+      'GLB is the interchange format; OBJ copies are available with lod_format "glb_obj".',
+      'Feet pivot: drop the model at the origin and it stands on the ground.'
+    ]
+  },
+  {
+    id: 'unity', label: 'Unity', units: 'metres', up_axis: 'Y',
+    pivot: 'feet', levels: 4, bake_size: 1024, lod_format: 'glb', collision: true,
+    notes: [
+      'Import with glTFast or UnityGLTF; metres and Y-up are native to glTF.',
+      'Assign collision.glb (or a part of it) to a Mesh Collider or Rigidbody.',
+      'Feed model-lod0..3.glb into an LOD Group with your screen-relative transition heights.'
+    ]
+  },
+  {
+    id: 'godot', label: 'Godot 4', units: 'metres', up_axis: 'Y',
+    pivot: 'feet', levels: 4, bake_size: 1024, lod_format: 'glb', collision: true,
+    notes: [
+      'Godot 4 imports .glb directly; keep the feet pivot for StaticBody3D placement.',
+      'Use visibility ranges (or an LOD node) to switch between lod0..3.',
+      'Convert collision.glb to a CollisionShape3D with a ConvexPolygon/Box shape.'
+    ]
+  },
+  {
+    id: 'unreal', label: 'Unreal Engine', units: 'centimetres in-engine (glTF importer converts from metres)', up_axis: 'Y',
+    pivot: 'feet', levels: 5, bake_size: 2048, lod_format: 'glb', collision: true,
+    notes: [
+      'Unreal works in centimetres: the glTF importer converts metre assets automatically — do not scale the GLB by 100.',
+      'Use 2048px baked textures for hero-tier desktop meshes.',
+      'Assign LODs in the Static Mesh editor; use collision.glb as generated collision or a UCX hull.'
+    ]
+  },
+  {
+    id: 'threejs', label: 'Three.js / Web', units: 'metres', up_axis: 'Y',
+    pivot: 'center', levels: 3, bake_size: 1024, lod_format: 'glb', collision: false,
+    notes: [
+      'Load model-baked.glb with GLTFLoader; embedded PNG textures need no extra requests.',
+      'Centre pivot keeps OrbitControls rotating around the model centre.',
+      'Use THREE.LOD with distance thresholds for lod0..2; collision mesh is optional on the web.'
+    ]
+  }
+];
+
+const PLATFORM_ALIASES = {
+  generic: 'generic', auto: 'generic', default: 'generic',
+  unity: 'unity', unity3d: 'unity', u3d: 'unity',
+  godot: 'godot', godot4: 'godot',
+  unreal: 'unreal', unrealengine: 'unreal', ue: 'unreal', ue5: 'unreal', ue4: 'unreal',
+  threejs: 'threejs', three: 'threejs', three_js: 'threejs', web: 'threejs', webgl: 'threejs'
+};
+
+function normalizePlatform(value) {
+  const v = String(value == null ? 'generic' : value).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return PLATFORM_ALIASES[v] || 'generic';
+}
+
+function platformPreset(value) {
+  const id = normalizePlatform(value);
+  const preset = PLATFORM_PRESETS.find((p) => p.id === id) || PLATFORM_PRESETS[0];
+  return Object.assign({}, preset, { notes: preset.notes.slice() });
+}
+
+function platformCatalog() {
+  return PLATFORM_PRESETS.map((p) => ({
+    id: p.id,
+    label: p.label,
+    units: p.units,
+    up_axis: p.up_axis,
+    pivot: p.pivot,
+    levels: p.levels,
+    bake_size: p.bake_size,
+    lod_format: p.lod_format,
+    collision: p.collision
+  }));
+}
+
+function applyPlatformPreset(args) {
+  const a = Object.assign({}, args || {});
+  const requested = a.platform || a.preset || 'generic';
+  const preset = platformPreset(requested);
+  if (a.pivot == null) a.pivot = preset.pivot;
+  if (a.levels == null) a.levels = preset.levels;
+  if (a.size == null && a.texture_size == null) a.size = preset.bake_size;
+  if (!a.lod_format) a.lod_format = preset.lod_format;
+  if (a.collision == null) a.collision = preset.collision;
+  a.platform = preset.id;
+  return { args: a, preset: Object.assign({}, preset, { requested: String(requested) }) };
+}
+
 /* ===== 40-preview.js ===== */
 
 /* Self-contained WebGL preview. No CDN, no network, works from a local file. */
@@ -7700,6 +7799,7 @@ function gameReadyReadme(report) {
     'Model    : ' + report.model.name + ' (' + report.model.kind + ')',
     'Mesh     : ' + report.model.triangles + ' triangles, ' + report.model.vertices + ' vertices, ' + report.model.materials + ' materials',
     'Pivot    : ' + report.pivot,
+    'Platform : ' + (report.platform ? report.platform.label + ' (' + report.platform.id + ') · ' + report.platform.units : 'Generic'),
     'Source   : ' + (report.source.type === 'import'
       ? 'imported file ' + report.source.file
       : report.source.type === 'scene'
@@ -7730,6 +7830,7 @@ function gameReadyReadme(report) {
     ...Object.entries(report.files || {}).filter(([, v]) => v && typeof v === 'string').map(([k, v]) => '  ' + (k + ':').padEnd(18) + v),
     '',
     'ENGINE NOTES',
+    ...(report.platform && Array.isArray(report.platform.notes) ? report.platform.notes.map((n) => '  • ' + n) : []),
     '  • Unity: import the LOD GLBs with glTFast/UnityGLTF; assign collision.glb to a Mesh Collider.',
     '  • Godot 4: import the GLBs, use visibility ranges for LODs and a StaticBody3D shape for collision.',
     '  • Unreal: import via the glTF importer; assign LODs in the Static Mesh editor.',
@@ -7743,7 +7844,9 @@ function gameReadyReadme(report) {
 }
 
 async function toolGameReady(args, io) {
-  const a = args || {};
+  const applied = applyPlatformPreset(args || {});
+  const a = applied.args;
+  const platformInfo = applied.preset;
   const pivot = String(a.pivot || 'feet').toLowerCase();
   const rootDir = a.out_dir ? resolveOutDir(a.out_dir, '') : '';
   const wantBake = a.bake !== false;
@@ -7918,6 +8021,11 @@ async function toolGameReady(args, io) {
     created_at: timestamp(),
     source,
     pivot,
+    platform: Object.assign({}, platformInfo, {
+      pivot,
+      bake_size: bakeInfo ? bakeInfo.texture_size : platformInfo.bake_size,
+      levels: lodInfo ? lodInfo.levels.length : platformInfo.levels
+    }),
     model: modelInfo,
     steps: {
       paint: paintInfo,
@@ -7958,6 +8066,77 @@ async function toolGameReady(args, io) {
       'The full manifest is saved as game-ready.json.'
     ].filter((s) => s !== '')
   };
+}
+
+function platformReadme(preset) {
+  const lines = [
+    'BLENDER FORGE — PLATFORM PRESET',
+    '='.repeat(48),
+    '',
+    'Platform : ' + preset.label + ' (' + preset.id + ')',
+    'Units    : ' + preset.units,
+    'Up axis  : ' + preset.up_axis,
+    'Pivot    : ' + preset.pivot,
+    'LOD levels: ' + preset.levels,
+    'Bake size: ' + preset.bake_size + 'px',
+    'LOD format: ' + preset.lod_format,
+    'Collision: ' + (preset.collision ? 'yes' : 'no'),
+    '',
+    'ENGINE NOTES',
+    ...preset.notes.map((n) => '  • ' + n),
+    '',
+    'USE IT',
+    '  Pass platform:"' + preset.id + '" to blender_game_ready, or call blender_platform',
+    '  with a prompt/file_path/model_path to run the full game-ready pipeline with this',
+    '  profile. Explicit arguments (pivot, levels, size, ...) always override the preset.',
+    '',
+    'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(),
+    ''
+  ];
+  return lines.join('\n');
+}
+
+async function toolPlatform(args, io) {
+  const a = args || {};
+  if (!a.platform && !a.preset) {
+    throw new Error('Provide platform (unity, godot, unreal or threejs) — optionally with a prompt, file_path or model_path to build the pack.');
+  }
+  const applied = applyPlatformPreset(a);
+  const preset = applied.preset;
+  const merged = applied.args;
+  const hasSource = !!(merged.file_path || merged.path || merged.file || merged.model_path || merged.prompt || merged.kind);
+
+  if (!hasSource) {
+    const dir = resolveOutDir(a.out_dir, FORGE_ROOT + '/platform-' + preset.id + '-' + sceneStamp());
+    const files = {};
+    files.platform_json = await writeText(io, dir + '/platform.json', JSON.stringify({
+      format: 'blender-forge-platform',
+      version: 1,
+      plugin_version: PLUGIN_VERSION,
+      created_at: timestamp(),
+      platform: preset
+    }, null, 2));
+    files.readme = await writeText(io, dir + '/PLATFORM.txt', platformReadme(preset));
+    return {
+      success: true,
+      platform: preset,
+      files,
+      folder: dir,
+      downloads: null,
+      next_steps: [
+        'Call blender_platform again with a prompt, file_path or model_path to build a ' + preset.label + ' game-ready pack.',
+        'Or pass platform:"' + preset.id + '" to blender_game_ready directly.'
+      ]
+    };
+  }
+
+  let r;
+  try {
+    r = await toolGameReady(merged, io);
+  } catch (e) {
+    throw new Error('Platform game-ready failed: ' + (e && e.message ? e.message : e));
+  }
+  return Object.assign({}, r, { platform: r.game_ready.platform });
 }
 
 /* Helper: parse scene prompt for multiple objects */
@@ -8125,7 +8304,11 @@ function toolCatalog() {
       steps: ['source (prompt, scene or imported file)', 'paint', 'animation', 'bake', 'lod + collision', 'share ZIP'],
       pivots: ['feet', 'center', 'none'],
       bake_sizes: [256, 512, 1024, 2048],
-      note: 'blender_game_ready runs the whole pipeline in one call and writes game-ready.json + GAME-READY.txt. Set bake/lod/share to false to skip a step.'
+      note: 'blender_game_ready runs the whole pipeline in one call and writes game-ready.json + GAME-READY.txt. Set bake/lod/share to false to skip a step. Pass platform to apply an engine profile.'
+    },
+    platforms: {
+      presets: platformCatalog(),
+      note: 'blender_platform applies a Unity/Godot/Unreal/Three.js profile (pivot, LOD levels, bake size, collision) and runs the game-ready pipeline; with no source it only writes platform.json + PLATFORM.txt. Explicit arguments override preset defaults.'
     },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
@@ -8140,6 +8323,7 @@ function toolCatalog() {
       'Share: blender_share {model_path:".../scene.json", render:true, gif:true}',
       'Import: blender_import {file_path:"~/Downloads/my-model.glb", target_tris:2000, pivot:"feet"}',
       'Game-ready: blender_game_ready {prompt:"a red sports car", material:"carbon", size:1024, levels:4, target_tris:600}',
+      'Platform: blender_platform {platform:"unreal", prompt:"a low-poly cottage", material:"wood"}',
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
@@ -8181,6 +8365,9 @@ async function toolSelftest(args, io) {
   const impStlTris = impStlRaw.groups.reduce((n, g) => n + g.indices.length / 3, 0);
   const impCarModel = importedToModel(impGlbRaw, { name: 'Red Car', sourceName: 'red-car.glb' });
   const impCarOpt = optimizeImportedModel(impCarModel, { weld: true, normals: 'keep', target_tris: 600, pivot: 'feet' });
+  const platUnreal = platformPreset('ue5');
+  const platThree = platformPreset('three');
+  const platMerged = applyPlatformPreset({ platform: 'godot', levels: 2 });
   let gameReadyOk = false;
   try {
     const gr = await toolGameReady({
@@ -8225,6 +8412,9 @@ async function toolSelftest(args, io) {
     import_target_tris: impCarOpt.model.triangles > 0 && impCarOpt.model.triangles <= 600,
     import_pivot_feet: Math.abs(impCarOpt.model.bounds.min[1]) < 0.001,
     game_ready_pack: gameReadyOk,
+    platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
+      platThree.id === 'threejs' && platThree.pivot === 'center' &&
+      platMerged.args.levels === 2 && platMerged.args.pivot === 'feet' && platMerged.args.size === 1024,
     hinglish: normalizeSpec({ prompt: 'laal gaadi' }).kind === 'car'
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
@@ -8267,6 +8457,7 @@ async function runTool(name, args, io) {
     case 'blender_import': return await toolImport(input, IO);
     case 'blender_gameReady': return await toolGameReady(input, IO);
     case 'blender_game_ready': return await toolGameReady(input, IO);
+    case 'blender_platform': return await toolPlatform(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
@@ -8325,7 +8516,8 @@ if (typeof module !== 'undefined' && module.exports) {
     parseGLB, parseOBJ, parseSTL, parseImported, importedToModel, modelFromImportedGroups,
     optimizeImportedModel, impWeldGroup,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
-    toolLOD, toolBake, toolShare, toolImport, toolGameReady,
+    PLATFORM_PRESETS, normalizePlatform, platformPreset, platformCatalog, applyPlatformPreset,
+    toolLOD, toolBake, toolShare, toolImport, toolGameReady, toolPlatform,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

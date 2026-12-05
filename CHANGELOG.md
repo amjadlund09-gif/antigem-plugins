@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0 — 2026-12-05
+
+Platform Presets for Unity, Godot, Unreal and Three.js.
+
+- New `blender_platform` tool (19th): applies an engine profile and runs the game-ready
+  pipeline; with no source it writes `platform.json` + `PLATFORM.txt`.
+- `blender_game_ready` accepts `platform`: unity/godot (feet pivot, 4 LODs, 1024px bake),
+  unreal (feet, 5 LODs, 2048px), threejs (centre pivot, 3 LODs, no collision by default).
+  Explicit arguments always override preset defaults; effective profile is saved in
+  `game-ready.json` and printed in `GAME-READY.txt`.
+- Aliases (`ue5`, `three`, `webgl`) are normalised; unknown platforms fall back to generic.
+- `blender_catalog` lists all presets; `blender_selftest` checks aliases and override rules.
+- 19 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 1.7.0 — 2026-12-05
 
 One-Click Game-Ready Pack.

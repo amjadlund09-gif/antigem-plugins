@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -23,11 +23,11 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 18
-assert meta["toolCount"] == 18
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 19
+assert meta["toolCount"] == 19
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 18
-for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready"]:
+assert len(names) == len(set(names)) == 19
+for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready", "blender_platform"]:
     assert required_tool in names, required_tool
 
 skills = PLUGIN / "skills"

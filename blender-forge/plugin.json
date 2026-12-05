@@ -1,7 +1,7 @@
 {
   "name": "blender-forge",
   "displayName": "Blender Forge · AI 3D Model & Camera Studio",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, and WhatsApp-ready share bundles with a ZIP, card and turntable GIF. 16 model families, 9 camera moves, 6 render views, Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela), plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "logo": "icon.png",
   "author": {
@@ -51,7 +51,12 @@
     "decimate",
     "game-ready-pack",
     "one-click",
-    "pipeline"
+    "pipeline",
+    "platform-presets",
+    "unity",
+    "godot",
+    "unreal",
+    "threejs"
   ],
   "suggestedPrompts": [
     "Make me a red sports car with an orbit camera and export the GLB",
@@ -62,10 +67,11 @@
     "neela robot ka LOD aur collision mesh banao",
     "peela ghar bake karke WhatsApp share bundle banao",
     "Build a batch pack of 6 game-ready props with LODs",
-    "Import my car.glb, weld it and decimate to 2000 triangles with feet pivot"
+    "Import my car.glb, weld it and decimate to 2000 triangles with feet pivot",
+    "Make an Unreal game-ready pack for a low-poly cottage with wood paint"
   ],
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "license": "GPL-3.0-or-later",
-  "toolCount": 18
+  "toolCount": 19
 }
