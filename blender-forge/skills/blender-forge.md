@@ -1,6 +1,6 @@
 ---
 name: Blender Forge — real 3D models & camera moves
-description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, import and optimize existing GLB/OBJ/STL files, build one-click game-ready packs (paint + bake + LOD + collision + share) with Unity/Godot/Unreal/Three.js platform presets, export blueprints and exploded views, roll a random model, transfer materials, auto-generate variants, bake texture packs, sprite sheets and smart hero shots, use clay/wireframe/xray/hologram render styles and Diwali/Holi/Christmas/Eid festive packs, parse Hinglish/Hindi prompts, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, import a GLB/OBJ/STL file and clean/decimate/rescale it, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, import and optimize existing GLB/OBJ/STL files, build one-click game-ready packs (paint + bake + LOD + collision + share) with Unity/Godot/Unreal/Three.js platform presets, export blueprints and exploded views, roll a random model, transfer materials, auto-generate variants, bake texture packs, sprite sheets and smart hero shots, use clay/wireframe/xray/hologram render styles and Diwali/Holi/Christmas/Eid festive packs, auto-layout multi-object scenes, cutaway and mirror/array views, brand-kit watermarks and scale references, parse Hinglish/Hindi prompts, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, import a GLB/OBJ/STL file and clean/decimate/rescale it, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
 ---
 
 # Blender Forge
@@ -43,6 +43,10 @@ for an asset. When in doubt, generate.
 | `blender_sprite` | Turntable or multi-view sprite-sheet PNG with grid metadata. |
 | `blender_texture` | Standalone procedural PBR texture maps (wood, marble, carbon…). |
 | `blender_hero` | Best-angle hero shot chosen by silhouette coverage. |
+| `blender_cutaway` | Clips a model with a plane (axis/at/keep) and writes section GLB + render. |
+| `blender_array` | Mirror/flip across an axis plane or centred grid of copies. |
+| `blender_brand` | Hero render with a burnt-in name/tagline brand bar. |
+| `blender_measure` | Model next to a 1.87 m human silhouette + 0.5 m ruler for true scale. |
 | `blender_prompt` | Parses Hinglish/Hindi prompts and returns a ready-to-use `blender_model` call. |
 | `blender_import` | Loads a GLB/OBJ/STL file, welds vertices, rescales/decimates and fixes the pivot; the result feeds paint/LOD/bake/share. |
 | `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
@@ -168,6 +172,16 @@ game-ready pipeline. `platform` also works inside `blender_game_ready`; explicit
 Blueprint SVGs, exploded views, seeded dice rolls, festive batch packs and clay/wireframe/
 xray/hologram renders — plus material transfer, auto variants, sprite sheets, standalone
 texture packs and smart hero shots. See `pack-tools` for all ten.
+
+**Pack 2.1 extras**
+```json
+{"tool":"blender_sceneComposer","args":{"prompt":"a red car and a blue robot and a pine tree","layout":"grid"}}
+{"tool":"blender_cutaway","args":{"model_path":".../scene.json","axis":"x","at":0.5}}
+{"tool":"blender_brand","args":{"prompt":"a red sports car","brand_name":"My Garage","tagline":"Est 2026"}}
+{"tool":"blender_measure","args":{"prompt":"a low-poly cottage"}}
+```
+Auto-layout scenes, cutaway sections, mirror/array copies, branded renders and scale
+references. See `pack-tools` (Pack 2.1 section).
 
 **Hinglish prompt parsing**
 ```json

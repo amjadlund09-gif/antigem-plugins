@@ -4,8 +4,8 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 2.0.0
-- **Tools:** 27
+- **Version:** 2.1.0
+- **Tools:** 31
 - **Skills:** 11 guides (1 main + 10 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-2.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-2.1.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -64,6 +64,10 @@ any time.
 | `blender_sprite` | Sprite-sheet PNG atlas. |
 | `blender_texture` | Standalone procedural PBR texture maps. |
 | `blender_hero` | Smart best-angle hero shot. |
+| `blender_cutaway` | Plane-clipped cutaway section view. |
+| `blender_array` | Mirror/flip or grid of copies. |
+| `blender_brand` | Branded render with name/tagline bar. |
+| `blender_measure` | Human + ruler scale reference render. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -86,6 +90,8 @@ any time.
 {"tool":"blender_platform","args":{"platform":"unreal","prompt":"a low-poly cottage","material":"wood"}}
 {"tool":"blender_blueprint","args":{"prompt":"a red sports car"}}
 {"tool":"blender_random","args":{"seed":42}}
+{"tool":"blender_measure","args":{"prompt":"a low-poly cottage"}}
+{"tool":"blender_cutaway","args":{"model_path":".../scene.json","axis":"x","at":0.5}}
 {"tool":"blender_import","args":{"file_path":"~/Download/my-car.glb","target_tris":2000,"pivot":"feet"}}
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
@@ -166,6 +172,7 @@ src/32-prompt.js     Hinglish/Hindi prompt engine
 src/35-blender.js    Blender Python generation
 src/36-platform.js   Unity/Godot/Unreal/Three.js presets
 src/37-pack10.js     Ten-Pack tools (blueprint, dice, transfer, …)
+src/38-pack5.js      cutaway, mirror/array, brand kit, scale reference
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
@@ -177,6 +184,7 @@ test/v16.js          import, weld, optimize and preserve-mesh tests
 test/v17.js          one-click game-ready pack tests
 test/v18.js          platform preset tests
 test/v19.js          Ten-Pack (v2.0) tests for all ten updates
+test/v20.js          Pack 2.1 tests (composer 2.0, cutaway, array, brand, measure)
 test/render.js       CPU rasterizer for visual checks
 ```
 

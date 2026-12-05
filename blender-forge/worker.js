@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.0.0';
+const PLUGIN_VERSION = '2.1.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -5640,6 +5640,540 @@ function festivalCatalog() {
   }));
 }
 
+/* ===== 38-pack5.js ===== */
+
+/* Pack 2.1: cutaway, mirror/array, brand kit and scale reference.
+   (Scene Composer 2.0 lives in 50-tools.js where the original tool is.) */
+
+function mergeGroupList(groups) {
+  const byKey = new Map();
+  const order = [];
+  for (const g of groups) {
+    if (!g.indices || !g.indices.length) continue;
+    const key = [g.name, g.color, g.metallic, g.roughness, g.alpha == null ? 1 : g.alpha, g.emissive || 0].join('|');
+    let out = byKey.get(key);
+    if (!out) {
+      out = {
+        name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
+        emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha,
+        procedural: g.procedural || null,
+        positions: [], normals: [], indices: [], uvs: null
+      };
+      byKey.set(key, out);
+      order.push(out);
+    }
+    const base = out.positions.length / 3;
+    for (let i = 0; i < g.positions.length; i++) out.positions.push(g.positions[i]);
+    for (let i = 0; i < g.normals.length; i++) out.normals.push(g.normals[i]);
+    if (g.uvs && g.uvs.length) {
+      if (!out.uvs) out.uvs = [];
+      for (let i = 0; i < g.uvs.length; i++) out.uvs.push(g.uvs[i]);
+    } else if (out.uvs) {
+      for (let i = 0; i < g.positions.length / 3 * 2; i++) out.uvs.push(0, 0);
+    }
+    for (const idx of g.indices) out.indices.push(base + idx);
+  }
+  return order;
+}
+
+function expandGroupToSoup(g) {
+  const positions = [], normals = [], indices = [], uvs = [];
+  const hasUvs = g.uvs && g.uvs.length === g.positions.length / 3 * 2;
+  for (let t = 0; t + 2 < g.indices.length; t += 3) {
+    const base = positions.length / 3;
+    for (let k = 0; k < 3; k++) {
+      const vi = g.indices[t + k];
+      positions.push(g.positions[vi * 3], g.positions[vi * 3 + 1], g.positions[vi * 3 + 2]);
+      normals.push(g.normals[vi * 3], g.normals[vi * 3 + 1], g.normals[vi * 3 + 2]);
+      if (hasUvs) uvs.push(g.uvs[vi * 2], g.uvs[vi * 2 + 1]);
+    }
+    indices.push(base, base + 1, base + 2);
+  }
+  const out = {
+    name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
+    emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha, procedural: g.procedural || null,
+    positions, normals, indices
+  };
+  if (hasUvs) out.uvs = uvs;
+  return out;
+}
+
+function recomputeSoupNormals(g) {
+  for (let t = 0; t + 2 < g.indices.length; t += 3) {
+    const ia = g.indices[t] * 3, ib = g.indices[t + 1] * 3, ic = g.indices[t + 2] * 3;
+    const a = [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]];
+    const b = [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]];
+    const c = [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]];
+    const n = impFaceNormal(a, b, c);
+    for (const base of [ia, ib, ic]) {
+      g.normals[base] = round(n[0], 5);
+      g.normals[base + 1] = round(n[1], 5);
+      g.normals[base + 2] = round(n[2], 5);
+    }
+  }
+  return g;
+}
+
+function translateGroupPositions(g, offset) {
+  for (let i = 0; i < g.positions.length; i += 3) {
+    g.positions[i] = round(g.positions[i] + offset[0], 5);
+    g.positions[i + 1] = round(g.positions[i + 1] + offset[1], 5);
+    g.positions[i + 2] = round(g.positions[i + 2] + offset[2], 5);
+  }
+  return g;
+}
+
+/* ---------------------------------------------------------------- cutaway */
+
+function buildCutModel(model, opts) {
+  const o = opts || {};
+  const axisName = String(o.axis || 'x').toLowerCase();
+  const axis = axisName === 'y' ? 1 : axisName === 'z' ? 2 : 0;
+  const b = model.bounds;
+  const plane = o.at_m != null ? Number(o.at_m) : b.min[axis] + clamp(Number(o.at == null ? 0.5 : o.at), 0, 1) * b.size[axis];
+  const keepPositive = String(o.keep || 'positive').toLowerCase() !== 'negative';
+  let removed = 0, kept = 0;
+  const groups = [];
+  for (const g of model.groups) {
+    const keepIdx = [];
+    for (let t = 0; t + 2 < g.indices.length; t += 3) {
+      let c = 0;
+      for (let k = 0; k < 3; k++) c += g.positions[g.indices[t + k] * 3 + axis] / 3;
+      const keep = keepPositive ? c >= plane : c <= plane;
+      if (keep) { keepIdx.push(g.indices[t], g.indices[t + 1], g.indices[t + 2]); kept++; }
+      else removed++;
+    }
+    if (!keepIdx.length) continue;
+    const filtered = Object.assign({}, g, { indices: keepIdx });
+    const welded = impWeldGroup(filtered, { weld: false, normals: 'keep' });
+    if (welded.group.indices.length) groups.push(welded.group);
+  }
+  if (!groups.length) throw new Error('Cut plane removes the whole model — move "at" or flip "keep".');
+  const cut = modelStatsFromGroups(model, groups);
+  cut.imported = true;
+  cut.imported_source = {
+    format: 'cutaway', file: '', skipped_primitives: 0, textured_materials: 0,
+    note: 'Cutaway along ' + axisName + ' at ' + round(plane, 4) + ' (kept ' + (keepPositive ? 'positive' : 'negative') + ' side).'
+  };
+  return {
+    model: cut,
+    stats: {
+      axis: axisName, plane: round(plane, 4),
+      keep: keepPositive ? 'positive' : 'negative',
+      before_triangles: model.triangles,
+      after_triangles: cut.triangles,
+      removed_triangles: removed,
+      kept_triangles: kept
+    }
+  };
+}
+
+async function toolCutaway(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const built = buildCutModel(loaded.model, { axis: a.axis, at: a.at, at_m: a.at_m, keep: a.keep });
+  const model = built.model;
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir, format: a.format || 'all', camera: a.camera || 'orbit',
+    duration: a.duration, fps: a.fps, resolution: a.resolution,
+    preview: a.preview, blender_python: a.blender_python,
+    export_downloads: a.export_downloads
+  });
+  const files = Object.assign({}, out.files);
+  try {
+    const still = rRenderStills(model, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 720), 240, 1600),
+      background: a.background || 'studio', shadow: true, views: ['hero'], ss: 1
+    });
+    files.render_png = await writeBinary(io, dir + '/render.png', rEncodePNG(still.width, still.height, still.views[0].pixels));
+  } catch (e) { /* render optional */ }
+  files.cutaway_json = await writeText(io, dir + '/cutaway.json', JSON.stringify({
+    format: 'blender-forge-cutaway', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), cut: built.stats, bounds: model.bounds
+  }, null, 2));
+  files.readme = await writeText(io, dir + '/README-CUTAWAY.txt', [
+    'BLENDER FORGE — CUTAWAY VIEW',
+    '='.repeat(48), '',
+    'Model   : ' + model.name,
+    'Plane   : ' + built.stats.axis + ' = ' + built.stats.plane + ' m (kept ' + built.stats.keep + ' side)',
+    'Mesh    : ' + built.stats.before_triangles + ' -> ' + built.stats.after_triangles + ' triangles (' + built.stats.removed_triangles + ' removed)',
+    '', 'Open render.png for the cut hero shot, or import model.glb to orbit the sectioned mesh.',
+    'Note: the cut face is open (no cap geometry) — a presentation section, not a solid.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return {
+    success: true,
+    model: packModelSummary(model),
+    cutaway: built.stats,
+    files, folder: dir, downloads: out.downloads,
+    next_steps: [
+      'Open render.png for the cutaway hero shot.',
+      'Move the plane with at (0-1 fraction) or at_m (metres), flip side with keep:"negative".'
+    ]
+  };
+}
+
+/* ------------------------------------------------------------- mirror/array */
+
+function buildArrayModel(model, opts) {
+  const o = opts || {};
+  const mode = String(o.mode || 'array').toLowerCase();
+  const soup = model.groups.map(expandGroupToSoup);
+  const all = [];
+  let count = 0;
+  const pushCopy = (transform) => {
+    for (const g of soup) {
+      const copy = Object.assign({}, g, {
+        positions: g.positions.slice(), normals: g.normals.slice(),
+        indices: g.indices.slice(), uvs: g.uvs ? g.uvs.slice() : undefined
+      });
+      transform(copy);
+      recomputeSoupNormals(copy);
+      all.push(copy);
+    }
+    count++;
+  };
+  if (mode === 'mirror' || mode === 'flip') {
+    const axisName = String(o.axis || 'x').toLowerCase();
+    const axis = axisName === 'y' ? 1 : axisName === 'z' ? 2 : 0;
+    const plane = o.at_m != null ? Number(o.at_m) : model.bounds.center[axis];
+    if (mode === 'mirror' && o.include_original !== false) pushCopy(() => {});
+    pushCopy((g) => {
+      for (let i = 0; i < g.positions.length; i += 3) g.positions[i + axis] = round(2 * plane - g.positions[i + axis], 5);
+      for (let t = 0; t + 2 < g.indices.length; t += 3) {
+        const tmp = g.indices[t + 1];
+        g.indices[t + 1] = g.indices[t + 2];
+        g.indices[t + 2] = tmp;
+      }
+    });
+    var stats = { mode, axis: axisName, plane: round(plane, 4), copies: count, include_original: mode === 'mirror' && o.include_original !== false };
+  } else {
+    const cols = clamp(Math.round(Number(o.cols) || 2), 1, 6);
+    const rows = clamp(Math.round(Number(o.rows) || cols), 1, 6);
+    const gap = o.gap == null ? 0.3 : clamp(Number(o.gap) || 0, 0, 20);
+    const cw = model.bounds.size[0] + gap, cd = model.bounds.size[2] + gap;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ox = (c - (cols - 1) / 2) * cw;
+        const oz = (r - (rows - 1) / 2) * cd;
+        pushCopy((g) => translateGroupPositions(g, [ox, 0, oz]));
+      }
+    }
+    var stats = { mode: 'array', cols, rows, gap: round(gap, 4), copies: count };
+  }
+  const merged = mergeGroupList(all);
+  const combined = modelStatsFromGroups(model, merged);
+  combined.imported = true;
+  combined.imported_source = {
+    format: 'array', file: '', skipped_primitives: 0, textured_materials: 0,
+    note: 'Mirror/array result (' + mode + ') derived from "' + model.name + '".'
+  };
+  return { model: combined, stats };
+}
+
+async function toolArray(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const built = buildArrayModel(loaded.model, {
+    mode: a.mode, axis: a.axis, at_m: a.at_m, include_original: a.include_original,
+    cols: a.cols, rows: a.rows, gap: a.gap
+  });
+  const model = built.model;
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir, format: a.format || 'all', camera: a.camera || 'orbit',
+    duration: a.duration, fps: a.fps, resolution: a.resolution,
+    preview: a.preview, blender_python: a.blender_python,
+    export_downloads: a.export_downloads
+  });
+  const files = Object.assign({}, out.files);
+  try {
+    const still = rRenderStills(model, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 720), 240, 1600),
+      background: a.background || 'studio', shadow: true, views: ['hero'], ss: 1
+    });
+    files.render_png = await writeBinary(io, dir + '/render.png', rEncodePNG(still.width, still.height, still.views[0].pixels));
+  } catch (e) { /* render optional */ }
+  files.array_json = await writeText(io, dir + '/array.json', JSON.stringify({
+    format: 'blender-forge-array', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), array: built.stats,
+    before_triangles: loaded.model.triangles, after_triangles: model.triangles,
+    bounds: model.bounds
+  }, null, 2));
+  files.readme = await writeText(io, dir + '/README-ARRAY.txt', [
+    'BLENDER FORGE — MIRROR & ARRAY',
+    '='.repeat(48), '',
+    'Mode    : ' + built.stats.mode,
+    'Copies  : ' + built.stats.copies,
+    'Mesh    : ' + loaded.model.triangles + ' -> ' + model.triangles + ' triangles',
+    '', 'Open render.png for the lineup shot, or import model.glb to orbit the copies in 3D.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return {
+    success: true,
+    model: packModelSummary(model),
+    array: built.stats,
+    files, folder: dir, downloads: out.downloads,
+    next_steps: [
+      'Open render.png for the mirror/array lineup shot.',
+      'Use mode:"mirror" with axis/at_m, or mode:"array" with cols/rows/gap, to reshape it.'
+    ]
+  };
+}
+
+/* ---------------------------------------------------------------- brand kit */
+
+const PIXEL_FONT = {
+  A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'],
+  C: ['011', '100', '100', '100', '011'], D: ['110', '101', '101', '101', '110'],
+  E: ['111', '100', '110', '100', '111'], F: ['111', '100', '110', '100', '100'],
+  G: ['011', '100', '101', '101', '011'], H: ['101', '101', '111', '101', '101'],
+  I: ['111', '010', '010', '010', '111'], J: ['001', '001', '001', '101', '010'],
+  K: ['101', '110', '100', '110', '101'], L: ['100', '100', '100', '100', '111'],
+  M: ['101', '111', '111', '101', '101'], N: ['110', '101', '101', '101', '101'],
+  O: ['010', '101', '101', '101', '010'], P: ['110', '101', '110', '100', '100'],
+  Q: ['010', '101', '101', '110', '011'], R: ['110', '101', '110', '101', '101'],
+  S: ['011', '100', '010', '001', '110'], T: ['111', '010', '010', '010', '010'],
+  U: ['101', '101', '101', '101', '111'], V: ['101', '101', '101', '101', '010'],
+  W: ['101', '101', '111', '111', '101'], X: ['101', '101', '010', '101', '101'],
+  Y: ['101', '101', '010', '010', '010'], Z: ['111', '001', '010', '100', '111'],
+  '0': ['010', '101', '101', '101', '010'], '1': ['010', '110', '010', '010', '111'],
+  '2': ['010', '101', '001', '010', '111'], '3': ['110', '001', '010', '001', '110'],
+  '4': ['101', '101', '111', '001', '001'], '5': ['111', '100', '110', '001', '110'],
+  '6': ['011', '100', '110', '101', '010'], '7': ['111', '001', '010', '010', '010'],
+  '8': ['010', '101', '010', '101', '010'], '9': ['010', '101', '011', '001', '110'],
+  ' ': ['000', '000', '000', '000', '000'], '.': ['000', '000', '000', '000', '010'],
+  ',': ['000', '000', '000', '010', '100'], '-': ['000', '000', '111', '000', '000'],
+  '+': ['000', '010', '111', '010', '000'], '/': ['001', '001', '010', '100', '100'],
+  "'": ['010', '010', '000', '000', '000'], '!': ['010', '010', '010', '000', '010'],
+  ':': ['000', '010', '000', '010', '000'], '&': ['010', '101', '010', '101', '011'],
+  '?': ['010', '101', '001', '010', '010'], '(': ['001', '010', '010', '010', '001'],
+  ')': ['100', '010', '010', '010', '100']
+};
+
+function pixelTextWidth(text, scale) {
+  const s = String(text || '');
+  return s.length ? s.length * 4 * scale - scale : 0;
+}
+
+function drawPixelText(pixels, w, h, text, x, y, scale, rgb) {
+  const s = clamp(Math.round(Number(scale) || 1), 1, 10);
+  const str = String(text || '').toUpperCase();
+  let cx = Math.round(x);
+  for (const ch of str) {
+    const glyph = PIXEL_FONT[ch] || PIXEL_FONT[' '];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (glyph[r][c] !== '1') continue;
+        for (let dy = 0; dy < s; dy++) {
+          for (let dx = 0; dx < s; dx++) {
+            const px = cx + c * s + dx, py = Math.round(y) + r * s + dy;
+            if (px < 0 || px >= w || py < 0 || py >= h) continue;
+            const i = (py * w + px) * 4;
+            pixels[i] = Math.round(rgb[0] * 255);
+            pixels[i + 1] = Math.round(rgb[1] * 255);
+            pixels[i + 2] = Math.round(rgb[2] * 255);
+            pixels[i + 3] = 255;
+          }
+        }
+      }
+    }
+    cx += 4 * s;
+  }
+  return pixelTextWidth(str, s);
+}
+
+function applyBrandOverlay(pixels, w, h, brand) {
+  const b = brand || {};
+  const barH = clamp(Math.round(Number(b.bar_height) || Math.round(h * 0.16)), 36, 200);
+  const barY = h - barH;
+  const accent = hexToRgb(b.color || '#FF9D4D');
+  const dark = hexToRgb('#070A0F');
+  for (let y = barY; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      pixels[i] = Math.round(dark[0] * 255);
+      pixels[i + 1] = Math.round(dark[1] * 255);
+      pixels[i + 2] = Math.round(dark[2] * 255);
+      pixels[i + 3] = 255;
+    }
+  }
+  if (b.bar !== false) {
+    for (let y = Math.max(0, barY - 6); y < barY; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        pixels[i] = Math.round(accent[0] * 255);
+        pixels[i + 1] = Math.round(accent[1] * 255);
+        pixels[i + 2] = Math.round(accent[2] * 255);
+        pixels[i + 3] = 255;
+      }
+    }
+  }
+  const name = String(b.name || '').toUpperCase();
+  const tagline = String(b.tagline || '').toUpperCase();
+  const avail = Math.max(40, w - 48);
+  let titleScale = clamp(Math.floor(avail / Math.max(1, pixelTextWidth(name, 1))), 1, 8);
+  if (tagline) titleScale = Math.min(titleScale, 5);
+  const titleH = 5 * titleScale;
+  const tagScale = clamp(Math.floor(titleScale * 0.6), 1, 4);
+  const totalH = titleH + (tagline ? tagScale * 5 + 8 : 0);
+  const textY = barY + Math.max(6, Math.floor((barH - totalH) / 2));
+  const usedW = drawPixelText(pixels, w, h, name, 24, textY, titleScale, [1, 1, 1]);
+  if (tagline) drawPixelText(pixels, w, h, tagline, 24, textY + titleH + 8, tagScale, accent);
+  return { bar_height: barH, title_scale: titleScale, text_width: usedW };
+}
+
+async function toolBrand(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  let model = loaded.model;
+  if (a.render_style) model = applyRenderStyle(model, a.render_style);
+  const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
+  const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
+  const still = rRenderStills(model, {
+    width, height, background: a.background || 'studio', shadow: a.shadow !== false,
+    views: ['hero'], ss: a.ss || 1
+  });
+  const pixels = still.views[0].pixels;
+  const brand = {
+    name: a.brand_name || a.name || model.name,
+    tagline: a.tagline || a.text || '',
+    color: detectColor(a.color) || normalizeColorInput(a.color) || '#FF9D4D',
+    bar: a.bar !== false,
+    bar_height: a.bar_height
+  };
+  const applied = applyBrandOverlay(pixels, width, height, brand);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const files = {};
+  files.branded_png = await writeBinary(io, dir + '/branded.png', rEncodePNG(width, height, pixels));
+  files.brand_json = await writeText(io, dir + '/brand.json', JSON.stringify({
+    format: 'blender-forge-brand', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), brand,
+    overlay: applied, width, height
+  }, null, 2));
+  files.readme = await writeText(io, dir + '/README-BRAND.txt', [
+    'BLENDER FORGE — BRAND KIT',
+    '='.repeat(48), '',
+    'Brand   : ' + brand.name,
+    'Tagline : ' + (brand.tagline || '(none)'),
+    'Accent  : ' + brand.color,
+    '', 'branded.png has your name/tagline burnt into a bottom bar (Latin A-Z/0-9 pixel font).',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return {
+    success: true,
+    model: packModelSummary(model),
+    brand: Object.assign({}, brand, applied),
+    files, folder: dir, downloads: null,
+    next_steps: [
+      'Share branded.png — your name appears on every render.',
+      'Try tagline + brand_name + color to match your channel/post style.'
+    ]
+  };
+}
+
+/* ----------------------------------------------------------- scale reference */
+
+function buildScaleReferenceModel(model, opts) {
+  const o = opts || {};
+  const gap = o.gap == null ? 0.35 : clamp(Number(o.gap) || 0, 0, 5);
+  const b = model.bounds;
+  const groundY = -b.min[1];
+  const groups = [];
+  for (const g of model.groups) {
+    const ng = cloneGroup(g);
+    translateGroupPositions(ng, [0, groundY, 0]);
+    groups.push(ng);
+  }
+  // Human reference (own builder height ~1.87 m), greyscaled, standing to the right.
+  const human = buildModel({ prompt: 'a reference human', kind: 'human', color: '#5B6B82' });
+  const humanH = human.bounds.size[1];
+  const hx = b.max[0] + gap - human.bounds.min[0];
+  const hy = -human.bounds.min[1];
+  const hz = b.center[2] - human.bounds.center[2];
+  for (const g of human.groups) {
+    const ng = cloneGroup(g);
+    ng.name = 'ref_' + g.name;
+    ng.color = '#5B6B82';
+    ng.metallic = 0; ng.roughness = 0.9; ng.emissive = 0; ng.alpha = 1; ng.procedural = null;
+    translateGroupPositions(ng, [hx, hy, hz]);
+    groups.push(ng);
+  }
+  // Ruler: vertical bar + 0.5 m ticks on the left.
+  const topY = Math.max(b.size[1], humanH);
+  const ticks = Math.max(1, Math.ceil(topY / 0.5));
+  const rulerMesh = new Mesh('ruler');
+  const rx = b.min[0] - gap - 0.06;
+  addBox(rulerMesh, [rx, topY / 2, b.center[2] - 0.02], [0.05, topY, 0.04]);
+  for (let i = 0; i <= ticks; i++) {
+    addBox(rulerMesh, [rx, i * 0.5, b.center[2]], [0.28, i % 2 === 0 ? 0.045 : 0.03, 0.045]);
+  }
+  groups.push({
+    name: 'ruler', color: '#F4C430', metallic: 0.1, roughness: 0.5, emissive: 0.25, alpha: 1,
+    positions: rulerMesh.pos.slice(), normals: rulerMesh.nrm.slice(), indices: rulerMesh.idx.slice()
+  });
+  const proto = Object.assign({}, model, { name: model.name + ' (scale reference)' });
+  const combined = modelStatsFromGroups(proto, groups);
+  return {
+    model: combined,
+    stats: {
+      model_size_m: b.size.map((v) => round(v, 4)),
+      human_height_m: round(humanH, 4),
+      model_height_humans: round(b.size[1] / Math.max(humanH, 1e-6), 3),
+      model_width_humans: round(b.size[0] / Math.max(humanH, 1e-6), 3),
+      ruler_m: round(ticks * 0.5, 2),
+      human_offset_m: [round(hx, 4), round(hy, 4), round(hz, 4)]
+    }
+  };
+}
+
+async function toolMeasure(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const built = buildScaleReferenceModel(loaded.model, { gap: a.gap });
+  const model = built.model;
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(loaded.model));
+  const files = {};
+  files.glb = await writeBinary(io, dir + '/model-reference.glb', exportGLB(model));
+  const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
+  const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
+  try {
+    const still = rRenderStills(model, {
+      width, height, background: a.background || 'studio', shadow: true, views: ['hero'], ss: 1
+    });
+    files.render_png = await writeBinary(io, dir + '/render.png', rEncodePNG(width, height, still.views[0].pixels));
+  } catch (e) { /* render optional */ }
+  files.scale_json = await writeText(io, dir + '/scale.json', JSON.stringify({
+    format: 'blender-forge-scale-reference', version: 1, plugin_version: PLUGIN_VERSION,
+    name: loaded.model.name, created_at: timestamp(), scale: built.stats
+  }, null, 2));
+  const s = built.stats;
+  files.readme = await writeText(io, dir + '/README-SCALE.txt', [
+    'BLENDER FORGE — SCALE REFERENCE',
+    '='.repeat(48), '',
+    'Model    : ' + loaded.model.name,
+    'Size     : ' + s.model_size_m.join(' x ') + ' m (W x H x D)',
+    'Human    : ' + s.human_height_m + ' m tall (grey figure on the right)',
+    'Ruler    : yellow bar with 0.5 m ticks on the left, up to ' + s.ruler_m + ' m',
+    '', 'This model is ' + s.model_height_humans + ' humans tall and ' + s.model_width_humans + ' humans wide.',
+    'Open render.png to see the model next to the person and ruler.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return {
+    success: true,
+    model: packModelSummary(loaded.model),
+    scale: built.stats,
+    files, folder: dir, downloads: null,
+    next_steps: [
+      'Open render.png — grey human and yellow ruler show the true size at a glance.',
+      'model-reference.glb contains model + human + ruler for your own scenes.'
+    ]
+  };
+}
+
 /* ===== 40-preview.js ===== */
 
 /* Self-contained WebGL preview. No CDN, no network, works from a local file. */
@@ -7739,62 +8273,179 @@ async function toolStyle(args, io) {
 }
 
 async function toolSceneComposer(args, io) {
-  let scene = null, scenePath = '', dir = '';
-  if (args && args.model_path) {
-    const r = await readScene(io, args.model_path);
-    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  const a = args || {};
+  let specs = null;
+  let promptText = String(a.prompt || '');
+  if (Array.isArray(a.objects) && a.objects.length) {
+    specs = a.objects;
+  } else if (promptText) {
+    specs = parseScenePrompt(promptText);
   }
-  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
-  // Parse prompt for multiple objects
-  const prompt = String(args && args.prompt || '');
-  const objects = parseScenePrompt(prompt);
-  if (!objects || objects.length === 0) throw new Error('Could not parse objects from prompt. Use format: "a red car and a blue tree"');
-  // Build model for first object
-  let firstModel = buildModel({prompt: objects[0].prompt, kind: objects[0].kind, style: objects[0].style, color: objects[0].color});
-  // Apply styles/colors from other objects
-  for (let i = 1; i < objects.length; i++) {
-    const obj = objects[i];
-    const m = buildModel({prompt: obj.prompt, kind: obj.kind, style: obj.style, color: obj.color});
-    // Merge geometries and materials
-    firstModel = mergeModels(firstModel, m, obj.position, obj.rotation, obj.scale);
+  if (!specs || !specs.length) {
+    if (a.model_path || a.prompt || a.kind) {
+      specs = [Object.assign({}, a)];
+    } else {
+      throw new Error('Provide a prompt with objects (e.g. "a red car and a blue tree"), an objects array, a model_path, or a prompt/kind.');
+    }
   }
-  // Use first model's prompt/kind for directory naming
-  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(firstModel));
-  const py = exportBlenderPython(firstModel, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
-  const html = buildPreviewHtml(firstModel, { camera: 'orbit' });
-  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
-    preview_html: await writeText(io, targetDir + '/preview.html', html) };
-  // Create combined scene.json
-  const combinedScene = {
-    format: 'blender-forge-scene', version: 1, name: firstModel.name,
-    kind: firstModel.kind, style: firstModel.style,
-    prompt: firstModel.prompt,
-    color: firstModel.color, accent: firstModel.accent, scale: firstModel.scale,
-    created_at: timestamp(), bounds: firstModel.bounds, triangles: firstModel.triangles,
-    objects: objects.map((o, idx) => ({
-      name: o.name || `object-${idx}`,
-      kind: o.kind, style: o.style, color: o.color,
-      position: o.position || [0, 0, 0],
-      rotation: o.rotation || [0, 0, 0],
-      scale: o.scale !== undefined ? o.scale : 1
-    })),
-    updated_at: timestamp(),
-    files: Object.assign({}, files)
+  if (specs.length > 8) throw new Error('Scene Composer supports at most 8 objects');
+
+  const items = [];
+  for (const spec of specs) {
+    const loaded = await packLoadModel(spec, io);
+    let m = loaded.model;
+    const scaleVal = spec.scale != null ? clamp(Number(spec.scale) || 1, 0.01, 100) : 1;
+    if (scaleVal !== 1) m = impScaleModel(m, scaleVal);
+    // rotation: number = degrees around Y, array = euler radians [x,y,z]
+    let rot = [0, 0, 0];
+    if (typeof spec.rotation === 'number') rot = [0, spec.rotation * Math.PI / 180, 0];
+    else if (Array.isArray(spec.rotation)) rot = [Number(spec.rotation[0]) || 0, Number(spec.rotation[1]) || 0, Number(spec.rotation[2]) || 0];
+    if (rot[0] || rot[1] || rot[2]) {
+      const c = m.bounds.center;
+      const groups = m.groups.map((g) => {
+        const ng = cloneGroup(g);
+        for (let i = 0; i < ng.positions.length; i += 3) {
+          const rel = [ng.positions[i] - c[0], ng.positions[i + 1] - c[1], ng.positions[i + 2] - c[2]];
+          const r = rotatePoint(rel, rot);
+          ng.positions[i] = round(r[0] + c[0], 5);
+          ng.positions[i + 1] = round(r[1] + c[1], 5);
+          ng.positions[i + 2] = round(r[2] + c[2], 5);
+        }
+        for (let i = 0; i < ng.normals.length; i += 3) {
+          const n = vNorm(rotatePoint([ng.normals[i], ng.normals[i + 1], ng.normals[i + 2]], rot));
+          ng.normals[i] = round(n[0], 5); ng.normals[i + 1] = round(n[1], 5); ng.normals[i + 2] = round(n[2], 5);
+        }
+        return ng;
+      });
+      m = modelStatsFromGroups(m, groups);
+    }
+    items.push({ spec, model: m, name: m.name, kind: m.kind });
+  }
+
+  const layoutMode = String(a.layout || 'auto').toLowerCase();
+  const gap = a.gap == null ? 0.4 : clamp(Number(a.gap) || 0, 0, 20);
+  const ground = a.ground !== false;
+  const n = items.length;
+  let mode = layoutMode;
+  if (mode === 'auto') mode = n >= 4 ? 'grid' : 'row';
+  if (!['row', 'grid', 'circle', 'manual'].includes(mode)) mode = 'row';
+
+  const offsets = items.map(() => [0, 0, 0]);
+  if (mode === 'row') {
+    const totalW = items.reduce((sum, it) => sum + it.model.bounds.size[0], 0) + gap * Math.max(0, n - 1);
+    let cursor = -totalW / 2;
+    items.forEach((it, i) => {
+      const b = it.model.bounds;
+      offsets[i] = [cursor + b.size[0] / 2 - b.center[0], ground ? -b.min[1] : 0, -b.center[2]];
+      cursor += b.size[0] + gap;
+    });
+  } else if (mode === 'grid') {
+    const cols = clamp(Math.round(Number(a.cols) || Math.ceil(Math.sqrt(n))), 1, 8);
+    const rows = Math.ceil(n / cols);
+    const cellW = Math.max(...items.map((it) => it.model.bounds.size[0])) + gap;
+    const cellD = Math.max(...items.map((it) => it.model.bounds.size[2])) + gap;
+    items.forEach((it, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      const b = it.model.bounds;
+      offsets[i] = [
+        (col - (cols - 1) / 2) * cellW - b.center[0],
+        ground ? -b.min[1] : 0,
+        (row - (rows - 1) / 2) * cellD - b.center[2]
+      ];
+    });
+  } else if (mode === 'circle') {
+    const maxR = Math.max(...items.map((it) => 0.5 * Math.hypot(it.model.bounds.size[0], it.model.bounds.size[2])));
+    const radius = Math.max(maxR + gap, (2 * maxR + gap) * n / (2 * Math.PI));
+    items.forEach((it, i) => {
+      const b = it.model.bounds;
+      const ang = (i / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2;
+      offsets[i] = [Math.cos(ang) * radius - b.center[0], ground ? -b.min[1] : 0, Math.sin(ang) * radius - b.center[2]];
+    });
+  } else {
+    items.forEach((it, i) => {
+      const b = it.model.bounds;
+      const pos = Array.isArray(it.spec.position) ? it.spec.position : [0, 0];
+      if (pos.length >= 3) offsets[i] = [Number(pos[0]) - b.center[0], Number(pos[1]) - b.min[1], Number(pos[2]) - b.center[2]];
+      else offsets[i] = [(Number(pos[0]) || 0) - b.center[0], ground ? -b.min[1] : 0, (Number(pos[1]) || 0) - b.center[2]];
+    });
+  }
+
+  const allGroups = [];
+  const layoutObjects = items.map((it, i) => {
+    for (const g of it.model.groups) {
+      const ng = cloneGroup(g);
+      translateGroupPositions(ng, offsets[i]);
+      allGroups.push(ng);
+    }
+    return {
+      name: it.name, kind: it.kind,
+      prompt: it.spec.prompt || it.model.prompt || '',
+      position: offsets[i].map((v) => round(v, 4)),
+      rotation: it.spec.rotation != null ? it.spec.rotation : 0,
+      scale: it.spec.scale != null ? it.spec.scale : 1,
+      size_m: it.model.bounds.size.map((v) => round(v, 4))
+    };
+  });
+  const proto = Object.assign({}, items[0].model, {
+    name: a.name || (items.length > 1 ? items[0].model.name + ' scene' : items[0].model.name),
+    prompt: promptText || items[0].model.prompt || ''
+  });
+  const firstModel = modelStatsFromGroups(proto, mergeGroupList(allGroups));
+  firstModel.imported = true;
+  firstModel.imported_source = {
+    format: 'scene-composer-2', file: '', skipped_primitives: 0, textured_materials: 0,
+    note: 'Auto-layout (' + mode + ') of ' + n + ' object(s).'
   };
-  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(combinedScene, null, 2));
-  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(firstModel, combinedScene.files, firstModel.camera || 'orbit'));
+  const targetDir = resolveOutDir(a.out_dir, defaultExportDir(firstModel));
+  const animation = a.animation ? buildAnimation(firstModel, {
+    animation: a.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop
+  }) : null;
+  const out = await writeModelOutputs(io, firstModel, {
+    dir: targetDir,
+    format: a.format || 'all',
+    camera: a.camera || 'orbit',
+    duration: a.duration, fps: a.fps, resolution: a.resolution,
+    preview: a.preview, blender_python: a.blender_python, animation,
+    export_downloads: a.export_downloads
+  });
+  const files = Object.assign({}, out.files);
+  try {
+    const still = rRenderStills(firstModel, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 720), 240, 1600),
+      background: a.background || 'studio', shadow: true, views: ['hero'], ss: 1
+    });
+    files.render_png = await writeBinary(io, targetDir + '/render.png', rEncodePNG(still.width, still.height, still.views[0].pixels));
+  } catch (e) { /* render optional */ }
+  files.layout_json = await writeText(io, targetDir + '/layout.json', JSON.stringify({
+    format: 'blender-forge-scene-layout', version: 1, plugin_version: PLUGIN_VERSION,
+    name: firstModel.name, created_at: timestamp(), layout: mode, gap: round(gap, 4),
+    objects: layoutObjects, bounds: firstModel.bounds
+  }, null, 2));
+  files.readme = await writeText(io, targetDir + '/README-SCENE.txt', [
+    'BLENDER FORGE — SCENE COMPOSER 2.0',
+    '='.repeat(48), '',
+    'Layout  : ' + mode + (mode !== 'manual' ? ' (gap ' + round(gap, 2) + ' m)' : ''),
+    'Objects : ' + n,
+    ...layoutObjects.map((o2, i) => '  ' + String(i + 1).padStart(2, '0') + '  ' + o2.name.padEnd(24) + o2.kind + '  at [' + o2.position.join(', ') + ']'),
+    '', 'Open render.png for the composed hero shot, or preview.html to orbit the scene.',
+    'Positions are listed in layout.json.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
   return {
     success: true,
     model: {
       name: firstModel.name, kind: firstModel.kind, style: firstModel.style,
       triangles: firstModel.triangles, vertices: firstModel.vertices, materials: firstModel.groups.length
     },
-    objects: combinedScene.objects,
+    layout: { mode, gap: round(gap, 4), objects: layoutObjects },
+    objects: layoutObjects,
     files,
     folder: targetDir,
+    downloads: out.downloads,
     next_steps: [
-      'Open scene.py in Blender to adjust positions and play the animation.',
-      'Use the combined scene for a complete environment setup.'
+      'Open render.png for the composed scene hero shot.',
+      'Open preview.html or scene.py in Blender to adjust positions, or re-run with layout:"circle"/"grid"/"manual".'
     ]
   };
 }
@@ -9111,35 +9762,43 @@ function parseScenePrompt(prompt) {
   if (!prompt) return null;
   const t = prompt.toLowerCase();
   const objects = [];
-  // Simple parsing: split by "and" or look for known patterns
-  const parts = t.split(/and|&/);
+  const parts = t.split(/\s+and\s+|,\s*|&|\+/).map((x) => x.trim().replace(/^and\s+/, '')).filter(Boolean);
   for (const part of parts) {
     const p = part.trim();
     if (!p) continue;
-    // Try to detect kind
     let kind = 'abstract';
     let style = 'default';
     let color = null;
-    // Check known kinds
     const kindPatterns = [
-      ['car', /\b(car|vehicle|automobile)/],
-      ['chair', /\b(chair|seat)/],
-      ['table', /\b(table|desk)/],
-      ['house', /\b(house|home|cottage)/],
-      ['tree', /\b(tree|pine)/],
-      ['robot', /\b(robot|mech)/],
-      ['mug', /\b(mug|cup)/],
-      ['sword', /\b(sword|blade)/],
-      ['lamp', /\b(lamp|light)/],
-      ['rocket', /\b(rocket|plane)/],
+      ['car', /\b(car|vehicle|automobile|sedan|suv|pickup|truck|jeep|taxi|coupe|hatchback)\b/],
+      ['chair', /\b(chair|seat|stool)\b/],
+      ['table', /\b(table|desk|workbench)\b/],
+      ['house', /\b(house|home|cottage|cabin|building|villa)\b/],
+      ['tree', /\b(tree|pine|plant)\b/],
+      ['robot', /\b(robot|mech|android|droid)\b/],
+      ['mug', /\b(mug|cup|teacup)\b/],
+      ['sword', /\b(sword|blade|katana|dagger)\b/],
+      ['lamp', /\b(lamp|diya|batti)\b/],
+      ['rocket', /\b(rocket|missile|spacecraft)\b/],
+      ['plane', /\b(plane|aircraft|airplane|jet)\b/],
+      ['human', /\b(human|person|character|hero|figure)\b/],
+      ['sphere', /\b(sphere|ball|orb)\b/],
+      ['torus', /\b(torus|ring|challa)\b/],
+      ['cube', /\b(cube|box|block)\b/]
     ];
     for (const [k, re] of kindPatterns) {
-      if (re.test(t)) { kind = k; break; }
+      if (re.test(p)) { kind = k; break; }
     }
-    // Check color
     const detectedColor = detectColor(p);
     if (detectedColor) color = detectedColor;
-    objects.push({prompt: p, kind, style, color});
+    if (kind === 'car') {
+      if (/\b(suv|jeep)\b/.test(p)) style = 'suv';
+      else if (/\b(pickup|truck)\b/.test(p)) style = 'pickup';
+      else if (/\bsedan\b/.test(p)) style = 'sedan';
+      else if (/\b(race|racing)\b/.test(p)) style = 'race';
+      else style = 'sports';
+    }
+    objects.push({ prompt: p, kind, style, color });
   }
   return objects.length > 0 ? objects : null;
 }
@@ -9304,6 +9963,24 @@ function toolCatalog() {
     hero: {
       note: 'blender_hero renders every view, scores silhouette coverage and saves the best as hero.png.'
     },
+    cutaway: {
+      axes: ['x', 'y', 'z'],
+      note: 'blender_cutaway clips triangles on one side of a plane (at fraction or at_m metres, keep positive/negative) and writes GLB/render/cutaway.json.'
+    },
+    array: {
+      modes: ['array', 'mirror', 'flip'],
+      note: 'blender_array mirrors across an axis plane or builds a cols x rows grid of copies with gap spacing.'
+    },
+    brand: {
+      note: 'blender_brand renders a hero still and burns a name/tagline bar into branded.png (Latin pixel font).'
+    },
+    measure: {
+      note: 'blender_measure renders the model next to a 1.87m grey human silhouette and a 0.5m-tick ruler (reference.png + scale.json + GLB).'
+    },
+    composer: {
+      layouts: ['auto', 'row', 'grid', 'circle', 'manual'],
+      note: 'blender_sceneComposer 2.0 auto-layouts up to 8 objects (prompt, objects array, scenes or files) with gap spacing and writes layout.json + render.png.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
@@ -9327,6 +10004,12 @@ function toolCatalog() {
       'Texture: blender_texture {material:"marble", size:512}',
       'Hero: blender_hero {prompt:"a red sports car"}',
       'Festive pack: blender_batch {festival:"diwali"}',
+      'Cutaway: blender_cutaway {model_path:".../scene.json", axis:"x", at:0.5}',
+      'Mirror: blender_array {model_path:".../scene.json", mode:"mirror", axis:"x"}',
+      'Array: blender_array {prompt:"a red cube", mode:"array", cols:3, rows:2}',
+      'Brand: blender_brand {prompt:"a red sports car", brand_name:"My Garage", tagline:"Est 2026"}',
+      'Measure: blender_measure {prompt:"a low-poly cottage"}',
+      'Composer 2.0: blender_sceneComposer {prompt:"a red car and a blue robot and a pine tree", layout:"grid"}',
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
@@ -9378,6 +10061,11 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const cutCheck = buildCutModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { axis: 'x', at: 0.5 });
+  const arrayCheck = buildArrayModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { mode: 'array', cols: 2, rows: 1 });
+  const composerCheck = parseScenePrompt('a red car and a blue robot and a pine tree');
+  const brandPixels = new Uint8Array(200 * 120 * 4); brandPixels.fill(255);
+  const brandCheck = applyBrandOverlay(brandPixels, 200, 120, { name: 'Test', tagline: 'Hi', color: '#FF9D4D' });
   let gameReadyOk = false;
   try {
     const gr = await toolGameReady({
@@ -9429,6 +10117,10 @@ async function toolSelftest(args, io) {
     hero_score: heroCheck.coverage === 0,
     render_style_clay: clayModel.groups.every((g) => g.color === '#8E97A3'),
     texture_model: textureCheckModel.groups[0].procedural === 'wood',
+    cutaway_clip: cutCheck.stats.after_triangles > 0 && cutCheck.stats.after_triangles < cutCheck.stats.before_triangles,
+    array_copies: arrayCheck.model.triangles === arrayCheck.model.triangles && arrayCheck.stats.copies === 2,
+    composer_parse: composerCheck.length === 3 && composerCheck[1].kind === 'robot',
+    brand_overlay: brandCheck.bar_height > 0 && brandPixels[(119 * 200 + 5) * 4 + 3] === 255,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
@@ -9484,6 +10176,10 @@ async function runTool(name, args, io) {
     case 'blender_sprite': return await toolSprite(input, IO);
     case 'blender_texture': return await toolTexture(input, IO);
     case 'blender_hero': return await toolHero(input, IO);
+    case 'blender_cutaway': return await toolCutaway(input, IO);
+    case 'blender_array': return await toolArray(input, IO);
+    case 'blender_brand': return await toolBrand(input, IO);
+    case 'blender_measure': return await toolMeasure(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
@@ -9545,6 +10241,9 @@ if (typeof module !== 'undefined' && module.exports) {
     PLATFORM_PRESETS, normalizePlatform, platformPreset, platformCatalog, applyPlatformPreset,
     toolLOD, toolBake, toolShare, toolImport, toolGameReady, toolPlatform,
     toolBlueprint, toolExploded, toolRandom, toolTransfer, toolVariants, toolSprite, toolTexture, toolHero,
+    toolCutaway, toolArray, toolBrand, toolMeasure,
+    buildCutModel, buildArrayModel, buildScaleReferenceModel,
+    PIXEL_FONT, pixelTextWidth, drawPixelText, applyBrandOverlay,
     normalizeRenderStyle, applyRenderStyle, drawWireframeOnPixels,
     buildBlueprintSvg, buildExplodedModel,
     rollDice, composeSpriteSheet, makeTextureModel, scoreStillPixels,

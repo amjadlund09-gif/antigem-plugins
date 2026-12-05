@@ -118,3 +118,62 @@ blender_texture            -> standalone maps for your own project
 blender_blueprint/-exploded-> docs and presentation shots
 blender_hero               -> best thumbnail for the share bundle
 ```
+
+## Pack 2.1 extras (v2.1.0)
+
+### Scene Composer 2.0 — `blender_sceneComposer`
+
+Auto-layouts up to 8 objects from a multi-object prompt, an explicit `objects` array
+(each item may have `prompt`/`kind`/`model_path`/`file_path`, `position`, `rotation`,
+`scale`), or a single scene/prompt.
+
+```json
+{"tool":"blender_sceneComposer","args":{"prompt":"a red car and a blue robot and a pine tree","layout":"grid"}}
+{"tool":"blender_sceneComposer","args":{"objects":[{"prompt":"a red car","position":[0,0]},{"prompt":"a blue robot","position":[3,0]}],"layout":"manual"}}
+```
+
+Layouts: `auto` (row under 4 objects, grid from 4), `row`, `grid`, `circle`, `manual`.
+`gap` (metres, default 0.4) and `ground` (drop bases to Y=0) apply to auto layouts.
+Writes the normal export set, `render.png`, `layout.json` and `README-SCENE.txt`.
+Rotation accepts degrees (number, around Y) or euler radians `[x,y,z]`.
+
+### Cutaway view — `blender_cutaway`
+
+```json
+{"tool":"blender_cutaway","args":{"model_path":".../scene.json","axis":"x","at":0.5}}
+```
+
+Clips triangles on one side of a plane (`axis` x/y/z, `at` 0–1 fraction or `at_m` metres,
+`keep` positive/negative). Writes the export set, `render.png`, `cutaway.json` and
+`README-CUTAWAY.txt`. The cut face is open presentation geometry (no cap).
+
+### Mirror & array — `blender_array`
+
+```json
+{"tool":"blender_array","args":{"prompt":"a red cube","mode":"mirror","axis":"x"}}
+{"tool":"blender_array","args":{"prompt":"a red cube","mode":"array","cols":3,"rows":2,"gap":0.5}}
+```
+
+`mirror` adds a mirrored copy across the centre (or `at_m`) plane, `flip` keeps only the
+mirror, `array` builds a centred cols×rows grid. Writes `array.json`, `render.png` and
+`README-ARRAY.txt`.
+
+### Brand kit — `blender_brand`
+
+```json
+{"tool":"blender_brand","args":{"prompt":"a red sports car","brand_name":"My Garage","tagline":"Est 2026"}}
+```
+
+Renders a hero still and burns a dark bottom bar with accent stripe plus name/tagline
+(Latin A–Z/0–9 pixel font) into `branded.png`. Options: `color` accent, `bar`,
+`bar_height`, `render_style`, `width`/`height`/`background`.
+
+### Scale reference — `blender_measure`
+
+```json
+{"tool":"blender_measure","args":{"prompt":"a low-poly cottage"}}
+```
+
+Places the model (grounded) next to a grey 1.87 m human silhouette and a yellow ruler
+with 0.5 m ticks. Writes `model-reference.glb`, `render.png`, `scale.json`
+(model size in metres and in humans) and `README-SCALE.txt`.

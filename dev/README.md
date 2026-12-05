@@ -22,6 +22,7 @@ src/34-import.js     GLB/OBJ/STL import, weld, optimize and decimate
 src/35-blender.js    Blender Python generation
 src/36-platform.js   Unity/Godot/Unreal/Three.js presets
 src/37-pack10.js     Ten-Pack helpers and tools
+src/38-pack5.js      cutaway, mirror/array, brand kit, scale reference
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
@@ -36,6 +37,7 @@ test/v16.js          import, weld, optimize and preserve-mesh tests
 test/v17.js          one-click game-ready pack tests
 test/v18.js          platform preset tests
 test/v19.js          Ten-Pack (v2.0) tests for all ten updates
+test/v20.js          Pack 2.1 tests
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -54,6 +56,7 @@ node test/v16.js
 node test/v17.js
 node test/v18.js
 node test/v19.js
+node test/v20.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

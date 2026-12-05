@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.0 — 2026-12-05
+
+Pack 2.1: five more updates.
+
+- **Scene Composer 2.0** (`blender_sceneComposer` rewritten): auto-layout (row/grid/circle/manual)
+  for up to 8 objects from a multi-object prompt, an explicit `objects` array, scenes or files;
+  gap spacing, ground alignment, per-object scale/rotation, `layout.json` + hero render.
+  The old merge bug (NaN positions) is fixed.
+- **Cutaway view** (`blender_cutaway`): plane clipping by axis/fraction/metres with kept-side
+  choice, triangle stats in `cutaway.json`.
+- **Mirror & Array** (`blender_array`): mirror/flip across an axis plane or a centred
+  cols×rows grid of copies with gap spacing.
+- **Brand kit** (`blender_brand`): hero render with a burnt-in name/tagline bar (Latin pixel font).
+- **Scale reference** (`blender_measure`): model beside a 1.87 m human silhouette and a
+  0.5 m-tick ruler; size reported in metres and in humans.
+- 31 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 2.0.0 — 2026-12-05
 
 Ten-Pack: ten updates in one release.

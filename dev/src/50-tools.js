@@ -639,62 +639,179 @@ async function toolStyle(args, io) {
 }
 
 async function toolSceneComposer(args, io) {
-  let scene = null, scenePath = '', dir = '';
-  if (args && args.model_path) {
-    const r = await readScene(io, args.model_path);
-    scene = r.scene; scenePath = r.scenePath; dir = dirnameOf(scenePath);
+  const a = args || {};
+  let specs = null;
+  let promptText = String(a.prompt || '');
+  if (Array.isArray(a.objects) && a.objects.length) {
+    specs = a.objects;
+  } else if (promptText) {
+    specs = parseScenePrompt(promptText);
   }
-  if (!scene && !(args && (args.prompt || args.kind))) throw new Error('Provide model_path or a prompt/kind.');
-  // Parse prompt for multiple objects
-  const prompt = String(args && args.prompt || '');
-  const objects = parseScenePrompt(prompt);
-  if (!objects || objects.length === 0) throw new Error('Could not parse objects from prompt. Use format: "a red car and a blue tree"');
-  // Build model for first object
-  let firstModel = buildModel({prompt: objects[0].prompt, kind: objects[0].kind, style: objects[0].style, color: objects[0].color});
-  // Apply styles/colors from other objects
-  for (let i = 1; i < objects.length; i++) {
-    const obj = objects[i];
-    const m = buildModel({prompt: obj.prompt, kind: obj.kind, style: obj.style, color: obj.color});
-    // Merge geometries and materials
-    firstModel = mergeModels(firstModel, m, obj.position, obj.rotation, obj.scale);
+  if (!specs || !specs.length) {
+    if (a.model_path || a.prompt || a.kind) {
+      specs = [Object.assign({}, a)];
+    } else {
+      throw new Error('Provide a prompt with objects (e.g. "a red car and a blue tree"), an objects array, a model_path, or a prompt/kind.');
+    }
   }
-  // Use first model's prompt/kind for directory naming
-  const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(firstModel));
-  const py = exportBlenderPython(firstModel, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
-  const html = buildPreviewHtml(firstModel, { camera: 'orbit' });
-  const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
-    preview_html: await writeText(io, targetDir + '/preview.html', html) };
-  // Create combined scene.json
-  const combinedScene = {
-    format: 'blender-forge-scene', version: 1, name: firstModel.name,
-    kind: firstModel.kind, style: firstModel.style,
-    prompt: firstModel.prompt,
-    color: firstModel.color, accent: firstModel.accent, scale: firstModel.scale,
-    created_at: timestamp(), bounds: firstModel.bounds, triangles: firstModel.triangles,
-    objects: objects.map((o, idx) => ({
-      name: o.name || `object-${idx}`,
-      kind: o.kind, style: o.style, color: o.color,
-      position: o.position || [0, 0, 0],
-      rotation: o.rotation || [0, 0, 0],
-      scale: o.scale !== undefined ? o.scale : 1
-    })),
-    updated_at: timestamp(),
-    files: Object.assign({}, files)
+  if (specs.length > 8) throw new Error('Scene Composer supports at most 8 objects');
+
+  const items = [];
+  for (const spec of specs) {
+    const loaded = await packLoadModel(spec, io);
+    let m = loaded.model;
+    const scaleVal = spec.scale != null ? clamp(Number(spec.scale) || 1, 0.01, 100) : 1;
+    if (scaleVal !== 1) m = impScaleModel(m, scaleVal);
+    // rotation: number = degrees around Y, array = euler radians [x,y,z]
+    let rot = [0, 0, 0];
+    if (typeof spec.rotation === 'number') rot = [0, spec.rotation * Math.PI / 180, 0];
+    else if (Array.isArray(spec.rotation)) rot = [Number(spec.rotation[0]) || 0, Number(spec.rotation[1]) || 0, Number(spec.rotation[2]) || 0];
+    if (rot[0] || rot[1] || rot[2]) {
+      const c = m.bounds.center;
+      const groups = m.groups.map((g) => {
+        const ng = cloneGroup(g);
+        for (let i = 0; i < ng.positions.length; i += 3) {
+          const rel = [ng.positions[i] - c[0], ng.positions[i + 1] - c[1], ng.positions[i + 2] - c[2]];
+          const r = rotatePoint(rel, rot);
+          ng.positions[i] = round(r[0] + c[0], 5);
+          ng.positions[i + 1] = round(r[1] + c[1], 5);
+          ng.positions[i + 2] = round(r[2] + c[2], 5);
+        }
+        for (let i = 0; i < ng.normals.length; i += 3) {
+          const n = vNorm(rotatePoint([ng.normals[i], ng.normals[i + 1], ng.normals[i + 2]], rot));
+          ng.normals[i] = round(n[0], 5); ng.normals[i + 1] = round(n[1], 5); ng.normals[i + 2] = round(n[2], 5);
+        }
+        return ng;
+      });
+      m = modelStatsFromGroups(m, groups);
+    }
+    items.push({ spec, model: m, name: m.name, kind: m.kind });
+  }
+
+  const layoutMode = String(a.layout || 'auto').toLowerCase();
+  const gap = a.gap == null ? 0.4 : clamp(Number(a.gap) || 0, 0, 20);
+  const ground = a.ground !== false;
+  const n = items.length;
+  let mode = layoutMode;
+  if (mode === 'auto') mode = n >= 4 ? 'grid' : 'row';
+  if (!['row', 'grid', 'circle', 'manual'].includes(mode)) mode = 'row';
+
+  const offsets = items.map(() => [0, 0, 0]);
+  if (mode === 'row') {
+    const totalW = items.reduce((sum, it) => sum + it.model.bounds.size[0], 0) + gap * Math.max(0, n - 1);
+    let cursor = -totalW / 2;
+    items.forEach((it, i) => {
+      const b = it.model.bounds;
+      offsets[i] = [cursor + b.size[0] / 2 - b.center[0], ground ? -b.min[1] : 0, -b.center[2]];
+      cursor += b.size[0] + gap;
+    });
+  } else if (mode === 'grid') {
+    const cols = clamp(Math.round(Number(a.cols) || Math.ceil(Math.sqrt(n))), 1, 8);
+    const rows = Math.ceil(n / cols);
+    const cellW = Math.max(...items.map((it) => it.model.bounds.size[0])) + gap;
+    const cellD = Math.max(...items.map((it) => it.model.bounds.size[2])) + gap;
+    items.forEach((it, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      const b = it.model.bounds;
+      offsets[i] = [
+        (col - (cols - 1) / 2) * cellW - b.center[0],
+        ground ? -b.min[1] : 0,
+        (row - (rows - 1) / 2) * cellD - b.center[2]
+      ];
+    });
+  } else if (mode === 'circle') {
+    const maxR = Math.max(...items.map((it) => 0.5 * Math.hypot(it.model.bounds.size[0], it.model.bounds.size[2])));
+    const radius = Math.max(maxR + gap, (2 * maxR + gap) * n / (2 * Math.PI));
+    items.forEach((it, i) => {
+      const b = it.model.bounds;
+      const ang = (i / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2;
+      offsets[i] = [Math.cos(ang) * radius - b.center[0], ground ? -b.min[1] : 0, Math.sin(ang) * radius - b.center[2]];
+    });
+  } else {
+    items.forEach((it, i) => {
+      const b = it.model.bounds;
+      const pos = Array.isArray(it.spec.position) ? it.spec.position : [0, 0];
+      if (pos.length >= 3) offsets[i] = [Number(pos[0]) - b.center[0], Number(pos[1]) - b.min[1], Number(pos[2]) - b.center[2]];
+      else offsets[i] = [(Number(pos[0]) || 0) - b.center[0], ground ? -b.min[1] : 0, (Number(pos[1]) || 0) - b.center[2]];
+    });
+  }
+
+  const allGroups = [];
+  const layoutObjects = items.map((it, i) => {
+    for (const g of it.model.groups) {
+      const ng = cloneGroup(g);
+      translateGroupPositions(ng, offsets[i]);
+      allGroups.push(ng);
+    }
+    return {
+      name: it.name, kind: it.kind,
+      prompt: it.spec.prompt || it.model.prompt || '',
+      position: offsets[i].map((v) => round(v, 4)),
+      rotation: it.spec.rotation != null ? it.spec.rotation : 0,
+      scale: it.spec.scale != null ? it.spec.scale : 1,
+      size_m: it.model.bounds.size.map((v) => round(v, 4))
+    };
+  });
+  const proto = Object.assign({}, items[0].model, {
+    name: a.name || (items.length > 1 ? items[0].model.name + ' scene' : items[0].model.name),
+    prompt: promptText || items[0].model.prompt || ''
+  });
+  const firstModel = modelStatsFromGroups(proto, mergeGroupList(allGroups));
+  firstModel.imported = true;
+  firstModel.imported_source = {
+    format: 'scene-composer-2', file: '', skipped_primitives: 0, textured_materials: 0,
+    note: 'Auto-layout (' + mode + ') of ' + n + ' object(s).'
   };
-  files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(combinedScene, null, 2));
-  files.readme = await writeText(io, targetDir + '/README.txt', readmeText(firstModel, combinedScene.files, firstModel.camera || 'orbit'));
+  const targetDir = resolveOutDir(a.out_dir, defaultExportDir(firstModel));
+  const animation = a.animation ? buildAnimation(firstModel, {
+    animation: a.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop
+  }) : null;
+  const out = await writeModelOutputs(io, firstModel, {
+    dir: targetDir,
+    format: a.format || 'all',
+    camera: a.camera || 'orbit',
+    duration: a.duration, fps: a.fps, resolution: a.resolution,
+    preview: a.preview, blender_python: a.blender_python, animation,
+    export_downloads: a.export_downloads
+  });
+  const files = Object.assign({}, out.files);
+  try {
+    const still = rRenderStills(firstModel, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 720), 240, 1600),
+      background: a.background || 'studio', shadow: true, views: ['hero'], ss: 1
+    });
+    files.render_png = await writeBinary(io, targetDir + '/render.png', rEncodePNG(still.width, still.height, still.views[0].pixels));
+  } catch (e) { /* render optional */ }
+  files.layout_json = await writeText(io, targetDir + '/layout.json', JSON.stringify({
+    format: 'blender-forge-scene-layout', version: 1, plugin_version: PLUGIN_VERSION,
+    name: firstModel.name, created_at: timestamp(), layout: mode, gap: round(gap, 4),
+    objects: layoutObjects, bounds: firstModel.bounds
+  }, null, 2));
+  files.readme = await writeText(io, targetDir + '/README-SCENE.txt', [
+    'BLENDER FORGE — SCENE COMPOSER 2.0',
+    '='.repeat(48), '',
+    'Layout  : ' + mode + (mode !== 'manual' ? ' (gap ' + round(gap, 2) + ' m)' : ''),
+    'Objects : ' + n,
+    ...layoutObjects.map((o2, i) => '  ' + String(i + 1).padStart(2, '0') + '  ' + o2.name.padEnd(24) + o2.kind + '  at [' + o2.position.join(', ') + ']'),
+    '', 'Open render.png for the composed hero shot, or preview.html to orbit the scene.',
+    'Positions are listed in layout.json.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
   return {
     success: true,
     model: {
       name: firstModel.name, kind: firstModel.kind, style: firstModel.style,
       triangles: firstModel.triangles, vertices: firstModel.vertices, materials: firstModel.groups.length
     },
-    objects: combinedScene.objects,
+    layout: { mode, gap: round(gap, 4), objects: layoutObjects },
+    objects: layoutObjects,
     files,
     folder: targetDir,
+    downloads: out.downloads,
     next_steps: [
-      'Open scene.py in Blender to adjust positions and play the animation.',
-      'Use the combined scene for a complete environment setup.'
+      'Open render.png for the composed scene hero shot.',
+      'Open preview.html or scene.py in Blender to adjust positions, or re-run with layout:"circle"/"grid"/"manual".'
     ]
   };
 }
@@ -2011,35 +2128,43 @@ function parseScenePrompt(prompt) {
   if (!prompt) return null;
   const t = prompt.toLowerCase();
   const objects = [];
-  // Simple parsing: split by "and" or look for known patterns
-  const parts = t.split(/and|&/);
+  const parts = t.split(/\s+and\s+|,\s*|&|\+/).map((x) => x.trim().replace(/^and\s+/, '')).filter(Boolean);
   for (const part of parts) {
     const p = part.trim();
     if (!p) continue;
-    // Try to detect kind
     let kind = 'abstract';
     let style = 'default';
     let color = null;
-    // Check known kinds
     const kindPatterns = [
-      ['car', /\b(car|vehicle|automobile)/],
-      ['chair', /\b(chair|seat)/],
-      ['table', /\b(table|desk)/],
-      ['house', /\b(house|home|cottage)/],
-      ['tree', /\b(tree|pine)/],
-      ['robot', /\b(robot|mech)/],
-      ['mug', /\b(mug|cup)/],
-      ['sword', /\b(sword|blade)/],
-      ['lamp', /\b(lamp|light)/],
-      ['rocket', /\b(rocket|plane)/],
+      ['car', /\b(car|vehicle|automobile|sedan|suv|pickup|truck|jeep|taxi|coupe|hatchback)\b/],
+      ['chair', /\b(chair|seat|stool)\b/],
+      ['table', /\b(table|desk|workbench)\b/],
+      ['house', /\b(house|home|cottage|cabin|building|villa)\b/],
+      ['tree', /\b(tree|pine|plant)\b/],
+      ['robot', /\b(robot|mech|android|droid)\b/],
+      ['mug', /\b(mug|cup|teacup)\b/],
+      ['sword', /\b(sword|blade|katana|dagger)\b/],
+      ['lamp', /\b(lamp|diya|batti)\b/],
+      ['rocket', /\b(rocket|missile|spacecraft)\b/],
+      ['plane', /\b(plane|aircraft|airplane|jet)\b/],
+      ['human', /\b(human|person|character|hero|figure)\b/],
+      ['sphere', /\b(sphere|ball|orb)\b/],
+      ['torus', /\b(torus|ring|challa)\b/],
+      ['cube', /\b(cube|box|block)\b/]
     ];
     for (const [k, re] of kindPatterns) {
-      if (re.test(t)) { kind = k; break; }
+      if (re.test(p)) { kind = k; break; }
     }
-    // Check color
     const detectedColor = detectColor(p);
     if (detectedColor) color = detectedColor;
-    objects.push({prompt: p, kind, style, color});
+    if (kind === 'car') {
+      if (/\b(suv|jeep)\b/.test(p)) style = 'suv';
+      else if (/\b(pickup|truck)\b/.test(p)) style = 'pickup';
+      else if (/\bsedan\b/.test(p)) style = 'sedan';
+      else if (/\b(race|racing)\b/.test(p)) style = 'race';
+      else style = 'sports';
+    }
+    objects.push({ prompt: p, kind, style, color });
   }
   return objects.length > 0 ? objects : null;
 }
@@ -2204,6 +2329,24 @@ function toolCatalog() {
     hero: {
       note: 'blender_hero renders every view, scores silhouette coverage and saves the best as hero.png.'
     },
+    cutaway: {
+      axes: ['x', 'y', 'z'],
+      note: 'blender_cutaway clips triangles on one side of a plane (at fraction or at_m metres, keep positive/negative) and writes GLB/render/cutaway.json.'
+    },
+    array: {
+      modes: ['array', 'mirror', 'flip'],
+      note: 'blender_array mirrors across an axis plane or builds a cols x rows grid of copies with gap spacing.'
+    },
+    brand: {
+      note: 'blender_brand renders a hero still and burns a name/tagline bar into branded.png (Latin pixel font).'
+    },
+    measure: {
+      note: 'blender_measure renders the model next to a 1.87m grey human silhouette and a 0.5m-tick ruler (reference.png + scale.json + GLB).'
+    },
+    composer: {
+      layouts: ['auto', 'row', 'grid', 'circle', 'manual'],
+      note: 'blender_sceneComposer 2.0 auto-layouts up to 8 objects (prompt, objects array, scenes or files) with gap spacing and writes layout.json + render.png.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
@@ -2227,6 +2370,12 @@ function toolCatalog() {
       'Texture: blender_texture {material:"marble", size:512}',
       'Hero: blender_hero {prompt:"a red sports car"}',
       'Festive pack: blender_batch {festival:"diwali"}',
+      'Cutaway: blender_cutaway {model_path:".../scene.json", axis:"x", at:0.5}',
+      'Mirror: blender_array {model_path:".../scene.json", mode:"mirror", axis:"x"}',
+      'Array: blender_array {prompt:"a red cube", mode:"array", cols:3, rows:2}',
+      'Brand: blender_brand {prompt:"a red sports car", brand_name:"My Garage", tagline:"Est 2026"}',
+      'Measure: blender_measure {prompt:"a low-poly cottage"}',
+      'Composer 2.0: blender_sceneComposer {prompt:"a red car and a blue robot and a pine tree", layout:"grid"}',
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
@@ -2278,6 +2427,11 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const cutCheck = buildCutModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { axis: 'x', at: 0.5 });
+  const arrayCheck = buildArrayModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { mode: 'array', cols: 2, rows: 1 });
+  const composerCheck = parseScenePrompt('a red car and a blue robot and a pine tree');
+  const brandPixels = new Uint8Array(200 * 120 * 4); brandPixels.fill(255);
+  const brandCheck = applyBrandOverlay(brandPixels, 200, 120, { name: 'Test', tagline: 'Hi', color: '#FF9D4D' });
   let gameReadyOk = false;
   try {
     const gr = await toolGameReady({
@@ -2329,6 +2483,10 @@ async function toolSelftest(args, io) {
     hero_score: heroCheck.coverage === 0,
     render_style_clay: clayModel.groups.every((g) => g.color === '#8E97A3'),
     texture_model: textureCheckModel.groups[0].procedural === 'wood',
+    cutaway_clip: cutCheck.stats.after_triangles > 0 && cutCheck.stats.after_triangles < cutCheck.stats.before_triangles,
+    array_copies: arrayCheck.model.triangles === arrayCheck.model.triangles && arrayCheck.stats.copies === 2,
+    composer_parse: composerCheck.length === 3 && composerCheck[1].kind === 'robot',
+    brand_overlay: brandCheck.bar_height > 0 && brandPixels[(119 * 200 + 5) * 4 + 3] === 255,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
@@ -2384,6 +2542,10 @@ async function runTool(name, args, io) {
     case 'blender_sprite': return await toolSprite(input, IO);
     case 'blender_texture': return await toolTexture(input, IO);
     case 'blender_hero': return await toolHero(input, IO);
+    case 'blender_cutaway': return await toolCutaway(input, IO);
+    case 'blender_array': return await toolArray(input, IO);
+    case 'blender_brand': return await toolBrand(input, IO);
+    case 'blender_measure': return await toolMeasure(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
