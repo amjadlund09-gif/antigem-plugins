@@ -254,3 +254,24 @@ Tune `resolution`, `width_m`, `height_m`/`thickness`, `color`.
 - `blender_lod_demo {levels}`: LOD levels ping-pong with burnt-in "LOD0 2124 TRIS" labels.
 
 All three write a GIF plus a JSON manifest (frames/factors/levels).
+
+## Deca Pack 2 (v2.6.0)
+
+- **Photo composite** (`blender_composite`): PNG photo + transparent model render
+  (ground shadow included) blended at `x`/`y`; PNG photos only.
+- **Ink outline + pixel art** (render opts): `ink:true` Sobel edge darkening,
+  `pixelate:N` chunky pixel-art downsample — on render/share/hero/brand/game-ready.
+- **360° panorama** (`blender_panorama`): turntable centre strips stitched into a
+  seamless cylindrical panorama PNG.
+- **Waveform sculpture** (`blender_wave`): WAV (PCM/float) RMS envelope extruded as
+  colour-banded bars on a base plate — GLB/STL to print.
+- **Snow globe** (`blender_snowglobe`): model inside a glass sphere with seeded
+  snowflakes on a wooden base.
+- **Compare card** (`blender_compare`): `left`/`right` specs rendered side by side
+  with labels + divider.
+- **Filament estimator** (`blender_estimate`): mesh volume → grams, metres, time, cost
+  (material presets pla/abs/petg/tpu/resin, infill, price).
+- **AR marker card** (`blender_marker`): printable A4-ratio card with finder corners,
+  model render, QR payload and scan instructions.
+- **Diorama base** (`blender_diorama`): model grounded on a soil/grass disc with rocks
+  and mini pine trees.

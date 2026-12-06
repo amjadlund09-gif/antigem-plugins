@@ -395,7 +395,9 @@ async function toolBrand(args, io) {
     width, height, background: a.background || 'studio', shadow: a.shadow !== false,
     views: ['hero'], ss: a.ss || 1,
     grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
-    fog: a.fog, fog_density: a.fog_density
+    fog: a.fog, fog_density: a.fog_density,
+    ink: a.ink, pixelate: a.pixelate,
+    weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
   });
   const pixels = still.views[0].pixels;
   const brand = {

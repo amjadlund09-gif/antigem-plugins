@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.6.0 — 2026-12-06
+
+Deca Pack 2: ten more updates.
+
+1. **Photo composite** (`blender_composite`): model render alpha-blended onto a PNG photo with ground shadow.
+2. **Ink outline** (`ink` on renders): Sobel edge darkening for a comic look.
+3. **Pixel art mode** (`pixelate:N` on renders): chunky retro downsample-upscale.
+4. **360° panorama** (`blender_panorama`): seamless cylindrical stitch of turntable strips.
+5. **Waveform sculpture** (`blender_wave`): WAV RMS envelope extruded as printable bars.
+6. **Snow globe** (`blender_snowglobe`): model in a glass sphere with seeded flakes on a wooden base.
+7. **Compare card** (`blender_compare`): left/right specs on one labelled split image.
+8. **Filament estimator** (`blender_estimate`): mesh volume → grams, metres, time and cost.
+9. **AR marker card** (`blender_marker`): printable card with finder corners, hero render and QR payload.
+10. **Diorama base** (`blender_diorama`): model grounded on a soil/grass disc with rocks and mini trees.
+- 47 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 2.5.0 — 2026-12-06
 
 Deca Pack: ten more updates.

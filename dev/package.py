@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "2.5.0"
+VERSION = "2.6.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -23,11 +23,11 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 39
-assert meta["toolCount"] == 39
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 47
+assert meta["toolCount"] == 47
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 39
-for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready", "blender_platform", "blender_blueprint", "blender_exploded", "blender_random", "blender_transfer", "blender_variants", "blender_sprite", "blender_texture", "blender_hero", "blender_cutaway", "blender_array", "blender_brand", "blender_measure", "blender_qr3d", "blender_storyboard", "blender_sticker", "blender_terrain", "blender_relief", "blender_assembly", "blender_timelapse", "blender_lod_demo"]:
+assert len(names) == len(set(names)) == 47
+for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready", "blender_platform", "blender_blueprint", "blender_exploded", "blender_random", "blender_transfer", "blender_variants", "blender_sprite", "blender_texture", "blender_hero", "blender_cutaway", "blender_array", "blender_brand", "blender_measure", "blender_qr3d", "blender_storyboard", "blender_sticker", "blender_terrain", "blender_relief", "blender_assembly", "blender_timelapse", "blender_lod_demo", "blender_composite", "blender_panorama", "blender_wave", "blender_snowglobe", "blender_compare", "blender_estimate", "blender_marker", "blender_diorama"]:
     assert required_tool in names, required_tool
 
 skills = PLUGIN / "skills"

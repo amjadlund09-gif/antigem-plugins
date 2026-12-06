@@ -1077,6 +1077,47 @@ function rApplyGrade(pixels, w, h, grade) {
   return pixels;
 }
 
+function rApplyInk(pixels, w, h, strength) {
+  const k = clamp(Number(strength == null ? 1 : strength) || 0, 0, 2);
+  if (k <= 0) return pixels;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) lum[i] = (0.299 * pixels[i * 4] + 0.587 * pixels[i * 4 + 1] + 0.114 * pixels[i * 4 + 2]) / 255;
+  const src = new Uint8Array(pixels);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const xm = Math.max(0, x - 1), xp = Math.min(w - 1, x + 1);
+      const ym = Math.max(0, y - 1), yp = Math.min(h - 1, y + 1);
+      const gx = (lum[y * w + xp] - lum[y * w + xm]) + 0.5 * (lum[ym * w + xp] - lum[ym * w + xm] + lum[yp * w + xp] - lum[yp * w + xm]);
+      const gy = (lum[yp * w + x] - lum[ym * w + x]) + 0.5 * (lum[yp * w + xp] - lum[ym * w + xp] + lum[yp * w + xm] - lum[ym * w + xm]);
+      const mag = Math.sqrt(gx * gx + gy * gy);
+      const edge = clamp(mag * 2.4 * k, 0, 0.88);
+      if (edge <= 0.003) continue;
+      const i = (y * w + x) * 4;
+      pixels[i] = Math.round(src[i] * (1 - edge) + 8 * edge);
+      pixels[i + 1] = Math.round(src[i + 1] * (1 - edge) + 9 * edge);
+      pixels[i + 2] = Math.round(src[i + 2] * (1 - edge) + 14 * edge);
+    }
+  }
+  return pixels;
+}
+
+function rApplyPixelate(pixels, w, h, cells) {
+  const gw = clamp(Math.round(Number(cells) || 48), 8, 320);
+  const gh = Math.max(1, Math.round(gw * h / Math.max(1, w)));
+  const small = rDownsample(pixels, w, h, gw, gh);
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const sy = Math.min(gh - 1, Math.floor(y * gh / h));
+    for (let x = 0; x < w; x++) {
+      const sx = Math.min(gw - 1, Math.floor(x * gw / w));
+      const si = (sy * gw + sx) * 4;
+      const di = (y * w + x) * 4;
+      out[di] = small[si]; out[di + 1] = small[si + 1]; out[di + 2] = small[si + 2]; out[di + 3] = small[si + 3];
+    }
+  }
+  return out;
+}
+
 function rDownsampleDepth(src, sw, sh, dw, dh) {
   const out = new Float32Array(dw * dh);
   const sx = sw / dw, sy = sh / dh;
@@ -1143,7 +1184,9 @@ function rRenderStills(model, opts) {
     }
     if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
     if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
+    if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
     if (o.weather) pixels = rApplyWeather(pixels, width, height, o.weather, { seed: o.weather_seed, amount: o.weather_amount });
+    if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
     out.push({ view: id, pixels });
   }
   return { width, height, background: bg, grade, fog: fogDensity, views: out };
@@ -1174,7 +1217,9 @@ function rRenderTurntable(model, opts) {
     if (o.shadow !== false) rDrawShadow(target, model, cam);
     rDrawModel(target, model, cam, spin, bg, o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6), o.light_angle || 0);
     let framePixels = rDownsample(target.color, iw, ih, width, height);
+    if (o.ink) framePixels = rApplyInk(framePixels, width, height, o.ink === true ? 1 : o.ink);
     if (o.weather) framePixels = rApplyWeather(framePixels, width, height, o.weather, { seed: (Number(o.weather_seed) || 12345) + f * 7, amount: o.weather_amount });
+    if (o.pixelate) framePixels = rApplyPixelate(framePixels, width, height, o.pixelate);
     frames.push(normalizeRenderGrade(o.grade) === 'normal' ? framePixels : rApplyGrade(framePixels, width, height, o.grade));
   }
   const palette = rBuildPalette(frames, bgSmall, width, height);
@@ -1208,7 +1253,7 @@ async function writeRenderOutputs(io, model, opts) {
       width, height, background, shadow, views: viewIds, ss: o.ss,
       grade: o.grade, bloom: o.bloom, dof: o.dof, dof_strength: o.dof_strength,
       fog: o.fog, fog_density: o.fog_density, weather: o.weather, weather_seed: o.weather_seed,
-      weather_amount: o.weather_amount, light_angle: o.light_angle
+      weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate
     });
     for (const still of stills.views) {
       const png = rEncodePNG(width, height, still.pixels);
@@ -1226,7 +1271,8 @@ async function writeRenderOutputs(io, model, opts) {
     const gif = rRenderTurntable(model, {
       width: gifWidth, height: gifHeight, frames, fps, background, shadow, ss: o.ss,
       grade: o.grade, fog: o.fog, fog_density: o.fog_density,
-      weather: o.weather, weather_seed: o.weather_seed, weather_amount: o.weather_amount
+      weather: o.weather, weather_seed: o.weather_seed, weather_amount: o.weather_amount,
+      ink: o.ink, pixelate: o.pixelate
     });
     files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
     gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -1255,7 +1301,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     RENDER_VIEWS, normalizeRenderView, normalizeRenderBackground,
     rBackgroundImage, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF,
-    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade, RENDER_WEATHERS, normalizeWeather, rApplyWeather,
+    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade, RENDER_WEATHERS, normalizeWeather, rApplyWeather, rApplyInk, rApplyPixelate,
     rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth
   };
 }

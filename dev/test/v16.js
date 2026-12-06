@@ -220,8 +220,8 @@ function makeTransformGlb() {
   assert(catalog.import && catalog.import.formats.join(',') === 'glb,obj,stl');
   assert(catalog.workflows.some((w) => w.startsWith('Import:')));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.tool_count, 39);
-  assert.equal(manifest.version, '2.5.0');
+  assert.equal(manifest.tool_count, 47);
+  assert.equal(manifest.version, '2.6.0');
   const names = manifest.mcp_tools.map((t) => t.name);
   assert(names.includes('blender_import'));
   const schema = manifest.mcp_tools.find((t) => t.name === 'blender_import').inputSchema;

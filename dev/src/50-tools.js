@@ -465,7 +465,9 @@ async function toolRender(args, io) {
         width: wWidth, height: wHeight, background: wBackground,
         shadow: args && args.shadow, views: wViewIds, ss: args && args.ss,
         grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
-        dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density
+        dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
+        ink: args && args.ink, pixelate: args && args.pixelate,
+        weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount
       });
       for (const still of stills.views) {
         drawWireframeOnPixels(still.pixels, wWidth, wHeight, model, still.view);
@@ -503,6 +505,8 @@ async function toolRender(args, io) {
     gif_fps: args && args.gif_fps,
     grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
     dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
+    ink: args && args.ink, pixelate: args && args.pixelate,
+    weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount,
     ss: args && args.ss
   });
   out.render.style = renderStyle;
@@ -1575,7 +1579,11 @@ async function toolShare(args, io) {
     const still = rRenderStills(model, {
       width, height, background: 'studio', shadow: true, views: ['hero'], ss: 2,
       grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
-      fog: a.fog, fog_density: a.fog_density
+      fog: a.fog, fog_density: a.fog_density,
+      ink: a.ink, pixelate: a.pixelate,
+      weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount,
+      ink: a.ink, pixelate: a.pixelate,
+      weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
     });
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
@@ -2394,6 +2402,14 @@ function toolCatalog() {
     assembly: { note: 'blender_assembly animates the exploded view assembling/disassembling as a GIF.' },
     timelapse: { note: 'blender_timelapse orbits the key light through a day cycle as a GIF.' },
     lod_demo: { note: 'blender_lod_demo ping-pongs LOD levels as a labelled GIF so triangle savings are visible.' },
+    composite: { note: 'blender_composite alpha-blends a transparent model render (with ground shadow) onto a PNG photo at x/y.' },
+    panorama: { note: 'blender_panorama stitches turntable centre strips into a seamless cylindrical panorama PNG.' },
+    waveform: { note: 'blender_wave turns a WAV file into an extruded waveform sculpture (bars coloured by amplitude).' },
+    snowglobe: { note: 'blender_snowglobe puts the model inside a glass sphere with snowflakes on a wooden base.' },
+    compare: { note: 'blender_compare renders left/right specs side by side with labels and a divider.' },
+    estimate: { note: 'blender_estimate computes solid volume, filament grams/metres, print time and cost from mesh volume.' },
+    marker: { note: 'blender_marker builds a printable A4-style card: finder corners, model render, QR payload and scan instructions.' },
+    diorama: { note: 'blender_diorama grounds the model on a soil/grass disc base with rocks and mini trees.' },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
@@ -2431,6 +2447,11 @@ function toolCatalog() {
       'Terrain: blender_terrain {seed:7, resolution:64, height_m:5}',
       'Relief: blender_relief {file_path:"~/Pictures/photo.png", resolution:96}',
       'QR plaque: blender_qr3d {text:"https://example.com/car"}',
+      'Composite: blender_composite {photo_path:"~/Pictures/street.png", prompt:"a red car"}',
+      'Ink/pixel: blender_render {prompt:"a friendly robot", ink:true, pixelate:48}',
+      'Terrain relief: blender_relief {file_path:"~/Pictures/photo.png"}',
+      'Snow globe: blender_snowglobe {prompt:"a low-poly cottage"}',
+      'Measure print: blender_estimate {model_path:".../scene.json", material:"pla", infill:0.2}',
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
@@ -2509,6 +2530,17 @@ async function toolSelftest(args, io) {
   const heightCheck = buildHeightfieldModel(proceduralHeights(10, 42), 10, {});
   const gifTiny = encodeGifFromFrames([new Uint8Array(16 * 16 * 4).fill(255), new Uint8Array(16 * 16 * 4).fill(128)], 16, 16, 8);
   const pngRt = decodePngImage(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
+  const pngRgbaRt = decodePngRgba(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
+  const inkPx = new Uint8Array(16 * 16 * 4);
+  for (let i = 0; i < inkPx.length; i += 4) { const xv = (i / 4) % 16; const iv = xv < 8 ? 0 : 255; inkPx[i] = inkPx[i + 1] = inkPx[i + 2] = iv; inkPx[i + 3] = 255; }
+  const inkBefore = inkPx[(8 * 16 + 8) * 4];
+  rApplyInk(inkPx, 16, 16, 1);
+  const pixSmall = rApplyPixelate(new Uint8Array(32 * 32 * 4).fill(128), 32, 32, 8);
+  const snowCheck = buildSnowGlobeModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), {});
+  const dioCheck = buildDioramaModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), {});
+  const estCube = estimateFilament(buildModel({ prompt: 'a red cube', kind: 'cube' }), {});
+  const wavBytes = (() => { const sr = 8000, n = 2000; const buf = new Uint8Array(44 + n * 2); const dv2 = new DataView(buf.buffer); const wstr = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); }; wstr(0, 'RIFF'); dv2.setUint32(4, 36 + n * 2, true); wstr(8, 'WAVE'); wstr(12, 'fmt '); dv2.setUint32(16, 16, true); dv2.setUint16(20, 1, true); dv2.setUint16(22, 1, true); dv2.setUint32(24, sr, true); dv2.setUint32(28, sr * 2, true); dv2.setUint16(32, 2, true); dv2.setUint16(34, 16, true); wstr(36, 'data'); dv2.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) dv2.setInt16(44 + i * 2, Math.round(Math.sin(i / 20) * 20000), true); return buf; })();
+  const wavCheck = decodeWav(wavBytes, 16);
   const wxCube = buildModel({ prompt: 'a red cube', kind: 'cube' });
   const wxA = rRenderStills(wxCube, { width: 64, height: 48, views: ['hero'], ss: 1, bloom: false, grade: 'normal' }).views[0].pixels;
   const wxB = rRenderStills(wxCube, { width: 64, height: 48, views: ['hero'], ss: 1, bloom: false, grade: 'normal', weather: 'rain', weather_seed: 7 }).views[0].pixels;
@@ -2588,6 +2620,13 @@ async function toolSelftest(args, io) {
     heightfield: heightCheck.triangles > 100 && heightCheck.groups.length >= 2,
     gif_frames: gifTiny[0] === 71 && gifTiny[1] === 73,
     png_decode: pngRt.width === 2 && pngRt.lum[0] > 0.25 && pngRt.lum[1] > 0.5,
+    png_rgba: pngRgbaRt.width === 2 && pngRgbaRt.rgba[0] === 255 && pngRgbaRt.rgba[3] === 255,
+    ink_outline: inkPx[(8 * 16 + 8) * 4] < inkBefore,
+    pixelate_blocks: pixSmall.length === 32 * 32 * 4 && pixSmall[0] === pixSmall[4],
+    snowglobe_model: snowCheck.model.triangles > 100 && snowCheck.flakes > 50,
+    diorama_model: dioCheck.model.bounds.size[0] > 1.6,
+    filament_estimate: Math.abs(estCube.volume_m3 - 4.096) < 0.05 && estCube.grams > 100000,
+    wav_decode: wavCheck.barsCount === 16 && wavCheck.durationS > 0.2,
     weather_fx: weatherDiff > 10,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
@@ -2656,6 +2695,14 @@ async function runTool(name, args, io) {
     case 'blender_assembly': return await toolAssembly(input, IO);
     case 'blender_timelapse': return await toolTimelapse(input, IO);
     case 'blender_lod_demo': return await toolLodDemo(input, IO);
+    case 'blender_composite': return await toolComposite(input, IO);
+    case 'blender_panorama': return await toolPanorama(input, IO);
+    case 'blender_wave': return await toolWave(input, IO);
+    case 'blender_snowglobe': return await toolSnowGlobe(input, IO);
+    case 'blender_compare': return await toolCompare(input, IO);
+    case 'blender_estimate': return await toolEstimate(input, IO);
+    case 'blender_marker': return await toolMarker(input, IO);
+    case 'blender_diorama': return await toolDiorama(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
