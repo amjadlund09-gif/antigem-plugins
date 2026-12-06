@@ -150,6 +150,27 @@ async function exportDownloads(io, files, model) {
   return { dir, files: out, ok: Object.values(out).some(Boolean) };
 }
 
+function p60SafeStringify(value, seen, pathStr) {
+  if (value == null) return 'null';
+  const t = typeof value;
+  if (t === 'string') return JSON.stringify(value);
+  if (t === 'number' || t === 'boolean') return JSON.stringify(value);
+  if (t !== 'object') return 'null';
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return JSON.stringify({ __binary: true, len: (value.byteLength || value.length || 0) });
+  if (seen.has(value)) throw new Error('CIRCULAR at ' + String(pathStr || 'root') + ' -> ' + String(value));
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return '[' + value.map((v, i) => p60SafeStringify(v, seen, (pathStr || '') + '[' + i + ']')).join(',') + ']';
+    }
+    const out = [];
+    for (const k of Object.keys(value)) {
+      out.push(JSON.stringify(k) + ':' + p60SafeStringify(value[k], seen, (pathStr || '') + '.' + k));
+    }
+    return '{' + out.join(',') + '}';
+  } finally { seen.delete(value); }
+}
+
 async function writeModelOutputs(io, model, opts) {
   const o = opts || {};
   const dir = o.dir;
@@ -310,7 +331,7 @@ async function writeModelOutputs(io, model, opts) {
       return out;
     });
   }
-  files.scene_json = await writeText(io, dir + '/scene.json', JSON.stringify(scene, null, 2));
+  files.scene_json = await writeText(io, dir + '/scene.json', p60SafeStringify(scene, new WeakSet(), 'scene'));
   files.readme = await writeText(io, dir + '/README.txt', readmeText(model, files, camera));
 
   let downloads = null;
@@ -3090,6 +3111,17 @@ async function runTool(name, args, io) {
     case 'blender_accessibility': return await toolAccessibility(input, IO);
     case 'blender_text3d': return await toolText3d(input, IO);
     case 'blender_queue': return await toolQueue(input, IO);
+    case 'blender_architecture': return await toolArchitecture(input, IO);
+    case 'blender_procedural': return await toolProcedural(input, IO);
+    case 'blender_character': return await toolCharacter(input, IO);
+    case 'blender_vehicle': return await toolVehicle(input, IO);
+    case 'blender_motion': return await toolMotion(input, IO);
+    case 'blender_materialfx': return await toolMaterialfx(input, IO);
+    case 'blender_meshcheck': return await toolMeshcheck(input, IO);
+    case 'blender_printx': return await toolPrintx(input, IO);
+    case 'blender_level': return await toolLevel(input, IO);
+    case 'blender_panel': return await toolPanel(input, IO);
+    case 'blender_recipe': return await toolRecipe(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);

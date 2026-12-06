@@ -12,7 +12,7 @@
       "source": "./blender-forge",
       "displayName": "Blender Forge · AI 3D Model & Camera Studio",
       "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL, STL, USD/USDZ, 3MF and Minecraft models; a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera; a self-contained WebGL preview (with walk mode for worlds); CPU-rendered PNG stills, 360-degree turntable GIFs and AVI video; keyframe animations (spin, hover, walk, drive, idle, run, wave, jump, drop) with per-part sub-animations; 17 procedural material presets with per-part colours; 40 model families including animals, food, furniture and weapons; batch asset packs with a contact sheet and gallery; game-ready LOD sets with collision meshes; baked PBR texture atlases; WhatsApp-ready share bundles; themed world builder, papercraft nets, print checks, mesh repair, model passports, accessibility reports, prompt gallery, model history/remix, 3D text and render queue; geometry passes (bevel, voxel, outline, detail, loft, chibi/cartoon proportions, character extras, vehicle kits); mood grading, toon bands, fake AO and camera waypoints; USD/USDZ/Minecraft/3MF/AVI export; Hinglish/Hindi prompt parsing; GLB/OBJ/STL import & optimize; one-click game-ready packs with Unity/Godot/Unreal/Three.js presets; plus bundled skills for 3D modelling and building/debugging Blender for Android.",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "author": {
         "name": "amjadlund09-gif",
         "url": "https://github.com/amjadlund09-gif"
@@ -124,7 +124,7 @@
       ],
       "icon": "icon.png",
       "logo": "icon.png",
-      "toolCount": 57,
+      "toolCount": 68,
       "tools": [
         "blender_model",
         "blender_camera",

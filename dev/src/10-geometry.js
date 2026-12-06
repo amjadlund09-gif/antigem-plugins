@@ -466,6 +466,11 @@ function normalizeSpec(args) {
     prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(),
     scale, name, smooth, smartSmooth,
     detail, bevel, proportions, character, vehicleOptions, detailPass, outline, voxel,
-    cleanTopology, shadeBands, fakeAo, loftSections, mood, autoGrade
+    cleanTopology, shadeBands, fakeAo, loftSections, mood, autoGrade,
+    building: args.building || null, interior: args.interior || null, stairs: args.stairs || null,
+    fence: args.fence || null, cave: args.cave || null, furniture: args.furniture || null,
+    nature: args.nature || null, terrain: args.terrain || null, renderfx: args.renderfx || null,
+    motionfx: args.motionfx || null, characterfx: args.characterfx || null, printfx: args.printfx || null,
+    workflow: args.workflow || null
   };
 }

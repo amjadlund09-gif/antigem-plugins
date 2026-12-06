@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.0.0 — 2026-12-06
+
+**The next-gen studio expansion.** 11 new grouped MCP tools, 6 new model families, boolean cutting,
+character creature parts, vehicle labs and motion clips on top of the v3.0.0 50-item pack.
+**68 MCP tools.**
+
+1. **`blender_architecture`** — parametric buildings, interiors, stairs and fences with real geometry,
+   walls, windows, doors, roofs and furniture. Actions: `building`, `interior`, `stairs`, `fence`.
+2. **`blender_procedural`** — boolean cutter boxes, rope/chain, gears, kitbash snaps and cave/tunnel
+   generators. Actions: `boolean`, `rope`, `gear`, `kitbash`, `cave`.
+3. **`blender_character`** — poses, expressions, wardrobe variants and creature parts.
+4. **`blender_vehicle`** — conversion and damage states.
+5. **`blender_motion`** — procedural walk/run/idle/wave/jump/drop clips.
+6. **`blender_materialfx`** — material blends, decals, vertex AO, procedural skies, volumetric light,
+   lens FX.
+7. **`blender_meshcheck`** — UV and glTF structural validation.
+8. **`blender_printx`** — resin, orientation, snap-fit, functional, lithophane, stamp and mold kits.
+9. **`blender_level`** — navmesh plus collision, dungeon/race track generator.
+10. **`blender_panel`** — interactive parameter panel (panel.html).
+11. **`blender_recipe`** — pipeline recipe runner.
+
+Plus: `building`, `interior`, `stairs`, `fence`, `cave`, `furniture` model families, boolean cutter
+support and scene metadata fixes.
+
 ## 3.0.0 — 2026-12-06
 
 **The 50-item studio pack.** 24 new model families, 10 new tools, new geometry/render passes,

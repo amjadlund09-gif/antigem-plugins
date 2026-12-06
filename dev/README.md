@@ -49,6 +49,7 @@ test/v24.js          Deca Pack tests
 test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
+test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/smoke50.js      quick v3 smoke run (all new kinds and tools)
 test/render.js       CPU rasterizer for visual checks
 ```

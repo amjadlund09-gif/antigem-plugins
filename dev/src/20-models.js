@@ -326,6 +326,12 @@ function buildModel(args) {
     case 'mace': buildMace(scene, spec); break;
     case 'city': buildCity(scene, spec); break;
     case 'loft': buildLoft(scene, spec); break;
+    case 'building': p60BuildParametricBuilding(scene, spec); break;
+    case 'interior': p60BuildInterior(scene, spec); break;
+    case 'stairs': p60BuildStairs(scene, spec); break;
+    case 'fence': p60BuildFence(scene, spec); break;
+    case 'cave': p60BuildCave(scene, spec); break;
+    case 'furniture': p60BuildFurniture(scene, spec); break;
     case 'sphere': case 'torus': case 'cube': buildPrimitive(scene, spec); break;
     default: buildAbstract(scene); break;
   }

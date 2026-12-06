@@ -73,6 +73,8 @@ if (typeof module !== 'undefined' && module.exports) {
     p50BuildPassport, p50AccessibilityReport, p50PromptGallery, p50DailyPrompt,
     toolWorld, toolPapercraft, toolPrintcheck, toolMeshdoctor, toolPassport,
     toolPrompts, toolHistory, toolAccessibility, toolText3d, toolQueue,
+    toolArchitecture, toolProcedural, toolCharacter, toolVehicle, toolMotion,
+    toolMaterialfx, toolMeshcheck, toolPrintx, toolLevel, toolPanel, toolRecipe,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

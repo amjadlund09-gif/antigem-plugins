@@ -285,7 +285,7 @@ Read the matching file when the task needs more than the quick path:
 | `modeling.md` | Prompt patterns, styles, colours, scale, material palette, quality checks, extending the library |
 | `cameras.md` | Choosing and tuning camera moves, preview controls, animation and render settings |
 | `studio-tools.md` | Animation presets, Material Lab presets and per-part colours, batch packs, combining tools |
-| `v3-studio.md` | v3.0.0 pack: 24 new kinds, geometry passes, mood, worlds, papercraft, print check, mesh doctor, passport, accessibility, prompts, history/remix, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations |
+| `v4-studio.md` | v4.0.0 pack: parametric architecture, procedural kits, character/vehicle labs, motion clips, material FX, mesh check, print/craft kit, level, panel and recipe tools, six new model families, worlds, papercraft, print check, mesh doctor, passport, accessibility, prompts, history/remix, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations |
 | `game-tools.md` | LODs, collision, baking, share bundles and Hinglish prompts |
 | `import-tools.md` | GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes |
 | `pack-tools.md` | Blueprint, exploded, dice, transfer, variants, sprite, texture and hero tools |

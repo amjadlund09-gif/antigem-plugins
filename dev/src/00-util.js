@@ -1,7 +1,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '3.0.0';
+const PLUGIN_VERSION = '4.0.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -65,7 +65,13 @@ const HINGLISH_KINDS = [
   ['pizza', ['pizza', 'पिज्जा', 'पिज़्ज़ा']],
   ['cake', ['cake', 'केक']],
   ['sofa', ['sofa', 'सोफा']],
-  ['bed', ['bed', 'बिस्तर', 'palang', 'पलंग']]
+  ['bed', ['bed', 'बिस्तर', 'palang', 'पलंग']],
+  ['building', ['building', 'nagar', 'shahar', 'mohalla', 'viila', 'villa']],
+  ['interior', ['interior', 'andar', 'room', 'suite']],
+  ['stairs', ['stairs', 'safar', 'seedhi', 'ladder']],
+  ['fence', ['fence', 'dhana', 'gate', 'wall']],
+  ['cave', ['cave', 'godown', 'rok', 'cavern', 'mine']],
+  ['furniture', ['furniture', 'furnitur', 'furni']]
 ];
 
 const DEFAULT_COLORS = {
@@ -78,7 +84,9 @@ const DEFAULT_COLORS = {
   flower: '#E84A8A', burger: '#D4A017', pizza: '#F28C28', cake: '#E0567A',
   cupcake: '#F7B267', sofa: '#3B4A5A', bed: '#8B5A2B', bookshelf: '#7A4B24',
   tvstand: '#7A4B24', axe: '#B8C2CF', bow: '#7A4B24', hammer: '#B8C2CF',
-  mace: '#B8C2CF', city: '#9AA7B8', loft: '#F28C28', text3d: '#F28C28'
+  mace: '#B8C2CF', city: '#9AA7B8', loft: '#F28C28', text3d: '#F28C28',
+  building: '#C9A227', interior: '#C9A227', stairs: '#8B8F96', fence: '#8B5A2B',
+  cave: '#5B4A3A', furniture: '#B08A5A'
 };
 
 const MODEL_KINDS = [
@@ -86,7 +94,8 @@ const MODEL_KINDS = [
   'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract',
   'dog', 'cat', 'horse', 'bird', 'palm', 'cactus', 'rock', 'bush', 'flower',
   'burger', 'pizza', 'cake', 'cupcake', 'sofa', 'bed', 'bookshelf', 'tvstand',
-  'axe', 'bow', 'hammer', 'mace', 'city', 'loft', 'text3d'
+  'axe', 'bow', 'hammer', 'mace', 'city', 'loft', 'text3d',
+  'building', 'interior', 'stairs', 'fence', 'cave', 'furniture'
 ];
 
 const CAMERA_PRESETS = [
@@ -268,6 +277,12 @@ function detectKind(text, explicit) {
     ['bow', /\b(bow|longbow|archery)\b/],
     ['hammer', /\b(hammer|mallet)\b/],
     ['mace', /\b(mace|spiked club)\b/],
+    ['building', /\b(building|house|home|cottage|cabin|villa|apartment|flat)\b/],
+    ['interior', /\b(interior|inside|inside the house|room|bedroom|lounge)\b/],
+    ['stairs', /\b(stairs|safari|stair|ladder|escalator)\b/],
+    ['fence', /\b(fence|dhana|gate|boundary wall|wall fence)\b/],
+    ['cave', /\b(cave|cavern|godown|mine|underground)\b/],
+    ['furniture', /\b(furniture|furnitur|sofa|couch|bookshelf|bed|tv stand|dresser)\b/],
     ['city', /\b(city|town|street block|downtown|skyscraper)\b/],
     ['loft', /\b(loft|vase|spline|curved shape)\b/],
     ['torus', /\b(torus|donut|doughnut|ring)\b/],

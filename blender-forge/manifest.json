@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL, STL, USD/USDZ, 3MF and Minecraft models; a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera; a self-contained WebGL preview (with walk mode for worlds); CPU-rendered PNG stills, 360-degree turntable GIFs and AVI video; keyframe animations (spin, hover, walk, drive, idle, run, wave, jump, drop) with per-part sub-animations; 17 procedural material presets with per-part colours; 40 model families including animals, food, furniture and weapons; batch asset packs with a contact sheet and gallery; game-ready LOD sets with collision meshes; baked PBR texture atlases; WhatsApp-ready share bundles; themed world builder, papercraft nets, print checks, mesh repair, model passports, accessibility reports, prompt gallery, model history/remix, 3D text and render queue; geometry passes (bevel, voxel, outline, detail, loft, chibi/cartoon proportions, character extras, vehicle kits); mood grading, toon bands, fake AO and camera waypoints; Hinglish/Hindi prompt parsing; GLB/OBJ/STL import & optimize; one-click game-ready packs with Unity/Godot/Unreal/Three.js presets; plus bundled skills for 3D modelling and building/debugging Blender for Android. 57 MCP tools.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL, STL, USD/USDZ, 3MF and Minecraft models; a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera; a self-contained WebGL preview (with walk mode for worlds); CPU-rendered PNG stills, 360-degree turntable GIFs and AVI video; keyframe animations (spin, hover, walk, drive, idle, run, wave, jump, drop) with per-part sub-animations; 17 procedural material presets with per-part colours; 40 model families including animals, food, furniture and weapons; batch asset packs with a contact sheet and gallery; game-ready LOD sets with collision meshes; baked PBR texture atlases; WhatsApp-ready share bundles; themed world builder, papercraft nets, print checks, mesh repair, model passports, accessibility reports, prompt gallery, model history/remix, 3D text and render queue; geometry passes (bevel, voxel, outline, detail, loft, chibi/cartoon proportions, character extras, vehicle kits); mood grading, toon bands, fake AO and camera waypoints; Hinglish/Hindi prompt parsing; GLB/OBJ/STL import & optimize; one-click game-ready packs with Unity/Godot/Unreal/Three.js presets; plus bundled skills for 3D modelling and building/debugging Blender for Android. 68 MCP tools.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
@@ -207,7 +207,13 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
             ],
             "type": "string"
           },
@@ -14289,6 +14295,1280 @@
           }
         }
       }
+    },
+    {
+      "name": "blender_architecture",
+      "description": "ARCHITECTURE STUDIO - Builds parametric buildings, interiors, stairs and fences with real geometry, walls, windows, doors, roofs and furniture. Actions: building, interior, stairs, fence. Writes GLB/OBJ/STL/USD/USDZ/3MF, scene.py, preview.html and scene.json.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "building",
+              "interior",
+              "stairs",
+              "fence"
+            ],
+            "default": "building",
+            "description": "Which v4 architecture feature to build."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Build a new architecture model from this prompt. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract",
+              "dog",
+              "cat",
+              "horse",
+              "bird",
+              "palm",
+              "cactus",
+              "rock",
+              "bush",
+              "flower",
+              "burger",
+              "pizza",
+              "cake",
+              "cupcake",
+              "sofa",
+              "bed",
+              "bookshelf",
+              "tvstand",
+              "axe",
+              "bow",
+              "hammer",
+              "mace",
+              "city",
+              "loft",
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
+            ],
+            "default": "auto",
+            "description": "Model family when generating."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          },
+          "building": {
+            "type": "object",
+            "properties": {
+              "floors": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "default": 2
+              },
+              "bays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6,
+                "default": 2
+              },
+              "width": {
+                "type": "number",
+                "minimum": 2,
+                "maximum": 40,
+                "default": 8
+              },
+              "depth": {
+                "type": "number",
+                "minimum": 2,
+                "maximum": 30,
+                "default": 6
+              },
+              "height": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 15,
+                "default": 3
+              },
+              "roof": {
+                "type": "string",
+                "enum": [
+                  "flat",
+                  "gable",
+                  "hip",
+                  "tower"
+                ],
+                "default": "flat"
+              },
+              "fire_escape": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "description": "Parametric building options."
+          },
+          "interior": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number",
+                "minimum": 2,
+                "maximum": 20,
+                "default": 6
+              },
+              "height": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 12,
+                "default": 3
+              },
+              "depth": {
+                "type": "number",
+                "minimum": 2,
+                "maximum": 14,
+                "default": 5
+              },
+              "door_height": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 12,
+                "default": 2.1
+              },
+              "door_width": {
+                "type": "number",
+                "minimum": 0.4,
+                "maximum": 2,
+                "default": 0.9
+              },
+              "window_height": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 12,
+                "default": 1.2
+              },
+              "window_width": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 20,
+                "default": 1.1
+              },
+              "furniture": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "bed",
+                        "sofa",
+                        "table",
+                        "chair",
+                        "bookshelf",
+                        "tvstand",
+                        "desk",
+                        "furniture"
+                      ]
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "z": {
+                      "type": "number"
+                    },
+                    "w": {
+                      "type": "number"
+                    },
+                    "h": {
+                      "type": "number"
+                    },
+                    "d": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "description": "Furniture auto-layout."
+              }
+            },
+            "description": "Interior room options."
+          },
+          "stairs": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 40,
+                "default": 8
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "straight",
+                  "l",
+                  "spiral"
+                ],
+                "default": "straight"
+              },
+              "rise": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 0.5,
+                "default": 0.18
+              },
+              "run": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 1.2,
+                "default": 0.28
+              },
+              "railing": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "description": "Stair / ramp options."
+          },
+          "fence": {
+            "type": "object",
+            "properties": {
+              "posts": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 60,
+                "default": 6
+              },
+              "panels": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "default": 2
+              },
+              "panel_width": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 3,
+                "default": 1.2
+              },
+              "panel_height": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 3,
+                "default": 1.8
+              },
+              "length": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 40,
+                "default": 6
+              },
+              "gate": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "description": "Fence / railing / wall path options."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_procedural",
+      "description": "PROCEDURAL KIT LIBRARY - Rope/chain/cable lines, gear + pulley pairs, modular kitbash snaps and cave/tunnel generators. Actions: boolean, rope, gear, kitbash, cave.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "boolean",
+              "rope",
+              "gear",
+              "kitbash",
+              "cave"
+            ],
+            "default": "boolean",
+            "description": "Which procedural kit to run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Build a new procedural asset from this prompt. Hindi/Hinglish words are understood."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          },
+          "cutters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "max": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "description": "Boolean cutter boxes [min,max] per axis for doors/windows/vents."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "description": "Rope/chain waypoints [[x,y,z],...]."
+          },
+          "teeth": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 48,
+            "default": 12
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 2,
+            "default": 0.5
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "z": {
+                  "type": "number"
+                },
+                "w": {
+                  "type": "number"
+                },
+                "h": {
+                  "type": "number"
+                },
+                "d": {
+                  "type": "number"
+                }
+              }
+            },
+            "description": "Kitbash pieces with transforms."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_character",
+      "description": "CHARACTER VARIANT LAB - Poses, facial expressions, wardrobe/armour variants and creature kits for humanoid and robot models. Actions: pose, expressions, wardrobe, creature.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "pose",
+              "expressions",
+              "wardrobe",
+              "creature"
+            ],
+            "default": "pose",
+            "description": "Which character feature to apply."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Base character prompt. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract",
+              "dog",
+              "cat",
+              "horse",
+              "bird",
+              "palm",
+              "cactus",
+              "rock",
+              "bush",
+              "flower",
+              "burger",
+              "pizza",
+              "cake",
+              "cupcake",
+              "sofa",
+              "bed",
+              "bookshelf",
+              "tvstand",
+              "axe",
+              "bow",
+              "hammer",
+              "mace",
+              "city",
+              "loft",
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
+            ],
+            "default": "auto",
+            "description": "Model family when generating."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Direct .glb/.obj/.stl file to load."
+          },
+          "pose": {
+            "type": "string",
+            "enum": [
+              "stand",
+              "idle",
+              "run",
+              "wave",
+              "point",
+              "cheer",
+              "sit",
+              "carry",
+              "dance"
+            ],
+            "default": "stand",
+            "description": "Pose preset."
+          },
+          "expression": {
+            "type": "string",
+            "enum": [
+              "smile",
+              "angry",
+              "surprised",
+              "sad",
+              "neutral"
+            ],
+            "default": "smile",
+            "description": "Facial expression."
+          },
+          "outfit": {
+            "type": "string",
+            "enum": [
+              "armor",
+              "casual",
+              "royal",
+              "ninja"
+            ],
+            "default": "armor",
+            "description": "Wardrobe variant."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "wings",
+                    "tail",
+                    "fin",
+                    "horn",
+                    "spike",
+                    "extra_arm"
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "scale": {
+                  "type": "number"
+                }
+              }
+            },
+            "description": "Creature parts to add."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_vehicle",
+      "description": "VEHICLE VARIANT KIT - Vehicle conversion and damage states for car/robot bases. Actions: conversion, damage.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "conversion",
+              "damage"
+            ],
+            "default": "conversion",
+            "description": "Which vehicle feature to run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Base vehicle prompt. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract",
+              "dog",
+              "cat",
+              "horse",
+              "bird",
+              "palm",
+              "cactus",
+              "rock",
+              "bush",
+              "flower",
+              "burger",
+              "pizza",
+              "cake",
+              "cupcake",
+              "sofa",
+              "bed",
+              "bookshelf",
+              "tvstand",
+              "axe",
+              "bow",
+              "hammer",
+              "mace",
+              "city",
+              "loft",
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
+            ],
+            "default": "auto",
+            "description": "Model family when generating."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main paint colour for conversions."
+          },
+          "accent_color": {
+            "type": "string",
+            "description": "Trim/stripe colour."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_motion",
+      "description": "MOTION CLIP STUDIO - Procedural walk/run/idle/wave/jump/drop animation clips with keyframes, sub-animations and camera moves. Action: walkrun plus clip actions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "walkrun",
+              "run",
+              "idle",
+              "wave",
+              "jump",
+              "drop"
+            ],
+            "default": "walkrun",
+            "description": "Motion clip to bake."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Motion base prompt. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract",
+              "dog",
+              "cat",
+              "horse",
+              "bird",
+              "palm",
+              "cactus",
+              "rock",
+              "bush",
+              "flower",
+              "burger",
+              "pizza",
+              "cake",
+              "cupcake",
+              "sofa",
+              "bed",
+              "bookshelf",
+              "tvstand",
+              "axe",
+              "bow",
+              "hammer",
+              "mace",
+              "city",
+              "loft",
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
+            ],
+            "default": "auto",
+            "description": "Model family when generating."
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 4
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 60,
+            "default": 24
+          },
+          "amplitude": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "default": 1
+          },
+          "loop": {
+            "type": "boolean",
+            "default": true
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_materialfx",
+      "description": "MATERIAL FX LAB - Blend two material presets, project decals, bake vertex AO, set procedural skies, volumetric light and lens FX. Action selects the effect.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "blend",
+              "decal",
+              "vertexao",
+              "sky",
+              "volumetric",
+              "lens"
+            ],
+            "default": "blend",
+            "description": "Which material effect to run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Base model prompt. Hindi/Hinglish words are understood."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Direct .glb/.obj/.stl file to load."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "all",
+              "glb",
+              "obj",
+              "stl",
+              "usd",
+              "usdz",
+              "glb_obj",
+              "obj_stl"
+            ],
+            "default": "all"
+          },
+          "camera": {
+            "type": "string",
+            "enum": [
+              "orbit",
+              "turntable",
+              "dolly",
+              "crane",
+              "flythrough",
+              "tracking",
+              "static",
+              "top",
+              "isometric"
+            ],
+            "default": "orbit"
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "blender_python": {
+            "type": "boolean"
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "noise",
+              "gradient",
+              "height",
+              "mix"
+            ],
+            "default": "noise",
+            "description": "Blend mode."
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5
+          },
+          "preset_a": {
+            "type": "string",
+            "description": "First material preset."
+          },
+          "preset_b": {
+            "type": "string",
+            "description": "Second material preset used for the blend."
+          },
+          "sky": {
+            "type": "string",
+            "enum": [
+              "sunset",
+              "noon",
+              "overcast",
+              "night",
+              "studio"
+            ],
+            "default": "sunset",
+            "description": "Procedural sky preset."
+          },
+          "sun_angle": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 180,
+            "default": 35
+          },
+          "density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.2,
+            "default": 0.06
+          },
+          "lens": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "anamorphic",
+              "chromatic",
+              "fisheye",
+              "telephoto"
+            ],
+            "default": "anamorphic",
+            "description": "Lens FX preset."
+          },
+          "flares": {
+            "type": "boolean",
+            "default": true,
+            "description": "Enable lens flare."
+          },
+          "decal": {
+            "type": "string",
+            "description": "Decal placement type (stripe, panel, logo, text)."
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.6
+          },
+          "strength_ao": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5
+          },
+          "radius_ao": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 0.1
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_meshcheck",
+      "description": "MESH CHECK & EXPORT VALIDATOR - UV, overlap, stretch and glTF structural checks for generated models. Action: uv or gltf.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "uv",
+              "gltf"
+            ],
+            "default": "uv",
+            "description": "Which check to run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Build a new model from this prompt. Hindi/Hinglish words are understood."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Direct .glb/.obj/.stl file to load."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_printx",
+      "description": "PRINT & CRAFT KIT - Resin supports, orientation, snap-fits, functional prints, lithophane, stamps/cutters and two-part molds. Action selects the feature.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "resin",
+              "orientation",
+              "snapfit",
+              "functional",
+              "lithophane",
+              "stamp",
+              "mold"
+            ],
+            "default": "resin",
+            "description": "Which print/craft feature to run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Model prompt for printable assets. Hindi/Hinglish words are understood."
+          },
+          "model_path": {
+            "type": "string",
+            "description": "Existing Blender Forge folder/scene.json, or a .glb/.obj/.stl file."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Direct .glb/.obj/.stl file to load."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          },
+          "target_height_mm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Target print height in millimetres."
+          },
+          "three_mf": {
+            "type": "boolean",
+            "default": true,
+            "description": "Also emit a 3MF package."
+          },
+          "split_parts": {
+            "type": "boolean",
+            "default": false,
+            "description": "Split into per-colour STLs."
+          },
+          "bed_layout": {
+            "type": "boolean",
+            "default": false,
+            "description": "Emit bed layout STL + JSON."
+          },
+          "multi_size": {
+            "type": "boolean",
+            "default": false,
+            "description": "Emit 75/100/125% STL pack."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_level",
+      "description": "LEVEL & EXPLORATION KIT - World navmesh with minimap, or dungeon/race track generator with rooms, corridors, checkpoints and collision. Action: navmesh or dungeon.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "navmesh",
+              "dungeon"
+            ],
+            "default": "navmesh",
+            "description": "Which level feature to run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "World or track prompt. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract",
+              "dog",
+              "cat",
+              "horse",
+              "bird",
+              "palm",
+              "cactus",
+              "rock",
+              "bush",
+              "flower",
+              "burger",
+              "pizza",
+              "cake",
+              "cupcake",
+              "sofa",
+              "bed",
+              "bookshelf",
+              "tvstand",
+              "axe",
+              "bow",
+              "hammer",
+              "mace",
+              "city",
+              "loft",
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
+            ],
+            "default": "auto",
+            "description": "Model family when generating."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 64,
+            "default": 16
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_panel",
+      "description": "INTERACTIVE PARAMETER PANEL - Generates panel.html with live sliders bound to scene.json for interactive model tweaking. Action: panel.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "panel"
+            ],
+            "default": "panel",
+            "description": "Only supported action: panel."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Model prompt for the panel preview. Hindi/Hinglish words are understood."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "car",
+              "chair",
+              "table",
+              "house",
+              "tree",
+              "robot",
+              "mug",
+              "sword",
+              "lamp",
+              "rocket",
+              "plane",
+              "human",
+              "cube",
+              "sphere",
+              "torus",
+              "abstract",
+              "dog",
+              "cat",
+              "horse",
+              "bird",
+              "palm",
+              "cactus",
+              "rock",
+              "bush",
+              "flower",
+              "burger",
+              "pizza",
+              "cake",
+              "cupcake",
+              "sofa",
+              "bed",
+              "bookshelf",
+              "tvstand",
+              "axe",
+              "bow",
+              "hammer",
+              "mace",
+              "city",
+              "loft",
+              "text3d",
+              "building",
+              "interior",
+              "stairs",
+              "fence",
+              "cave",
+              "furniture"
+            ],
+            "default": "auto",
+            "description": "Model family when generating."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_recipe",
+      "description": "PIPELINE RECIPE RUNNER - Runs JSON recipes that chain Blender Forge tools (model -> render -> animation -> share) and exports the recipe. Action: run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "run"
+            ],
+            "default": "run",
+            "description": "Only supported action: run."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Main prompt for the first recipe step. Hindi/Hinglish words are understood."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string"
+                },
+                "args": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Ordered tool steps for the recipe."
+          },
+          "tool_args": {
+            "type": "object",
+            "description": "Default args merged into every step."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder. Accepts ~/..., /sdcard/... or a storage path; a plain name becomes ~/blender-forge/<name>."
+          },
+          "export_downloads": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          }
+        }
+      }
     }
   ],
   "name": "Blender Forge · AI 3D Model & Camera Studio",
@@ -14298,7 +15578,7 @@
   ],
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
-  "tool_count": 57,
-  "version": "3.0.0",
+  "tool_count": 68,
+  "version": "4.0.0",
   "worker": "worker.js"
 }

@@ -4,8 +4,8 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 3.0.0
-- **Tools:** 57
+- **Version:** 4.0.0
+- **Tools:** 68
 - **Skills:** 12 guides (1 main + 11 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-3.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-4.0.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -42,6 +42,28 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and hex (`#7C3AED`).
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
+
+## What's new in 4.0.0
+
+Blender Forge 4.0.0 is the next-gen studio expansion on top of the v3.0.0 50-item pack. Everything
+below is a real tool or option — not a mock-up.
+
+- **Parametric architecture studio** (`blender_architecture`): `building`, `interior`, `stairs` and
+  `fence` actions with real geometry — walls, windows, doors, roofs and furniture.
+- **Procedural kit library** (`blender_procedural`): boolean cutter boxes, ropes/chains, gears,
+  kitbash snaps and cave/tunnel generators.
+- **Character lab** (`blender_character`): poses, expressions, wardrobe variants and creature parts.
+- **Vehicle lab** (`blender_vehicle`): conversion and damage states.
+- **Motion clip studio** (`blender_motion`): procedural walk/run/idle/wave/jump/drop clips.
+- **Material FX lab** (`blender_materialfx`): material blends, decals, vertex AO, procedural skies,
+  volumetric light and lens FX.
+- **Mesh check** (`blender_meshcheck`): UV and glTF structural validation.
+- **Print & craft kit** (`blender_printx`): resin supports, orientation, snap-fits, functional
+  prints, lithophane, stamps and molds.
+- **Level kit** (`blender_level`): navmesh plus collision, dungeon/race track generator.
+- **Interactive panel** (`blender_panel`) and **recipe runner** (`blender_recipe`).
+- **Six new model families:** building, interior, stairs, fence, cave and furniture.
+- **68 MCP tools** (was 57).
 
 ## What's new in 3.0.0
 
@@ -112,6 +134,17 @@ any time.
 | `blender_accessibility` | WCAG contrast + colour-blindness simulation. |
 | `blender_text3d` | Extruded 3D lettering. |
 | `blender_queue` | Render up to 9 prompts with a contact sheet. |
+| `blender_architecture` | Parametric buildings/interiors/stairs/fences. Actions: building, interior, stairs, fence. |
+| `blender_procedural` | Boolean cutters, ropes/chains, gears, kitbash snaps, caves. Actions: boolean, rope, gear, kitbash, cave. |
+| `blender_character` | Poses, expressions, wardrobe and creature parts. |
+| `blender_vehicle` | Vehicle conversion and damage states. |
+| `blender_motion` | Procedural walk/run/idle/wave/jump/drop clips. |
+| `blender_materialfx` | Material blends, decals, vertex AO, procedural skies, volumetric light, lens FX. |
+| `blender_meshcheck` | UV and glTF structural checks. |
+| `blender_printx` | Resin, orientation, snap-fit, functional, lithophane, stamp and mold kits. |
+| `blender_level` | Navmesh plus collision, dungeon/race track generator. |
+| `blender_panel` | Interactive parameter panel (panel.html). |
+| `blender_recipe` | Pipeline recipe runner. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -264,6 +297,7 @@ test/v24.js          Deca Pack tests
 test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
+test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/render.js       CPU rasterizer for visual checks
 ```
 

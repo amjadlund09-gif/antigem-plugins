@@ -1,12 +1,12 @@
-# v3.0.0 studio pack: worlds, print, repair, history and the 50-item upgrade
+# v4.0.0 studio pack: next-gen studios, procedural kits and the v4 tool groups
 
 Everything here is real output on disk. Use these tools when the user asks for a world, a printable
 model, a papercraft craft sheet, a model spec card, accessibility advice, 3D lettering, a batch of
-render ideas or a remix of an earlier model.
+render ideas, a pipeline recipe or a remix of an earlier model.
 
 ## New model families
 
-`blender_model` understands 24 new `kind` values (plus `text3d`):
+`blender_model` understands the v3.0 new families plus the v4.0 parametric kinds:
 
 | Group | Kinds |
 | --- | --- |
@@ -16,6 +16,7 @@ render ideas or a remix of an earlier model.
 | Furniture | `sofa`, `bed`, `bookshelf`, `tvstand` |
 | Weapons | `axe`, `bow`, `hammer`, `mace` |
 | Scenes | `city`, `loft`, `text3d` |
+| Architecture | `building`, `interior`, `stairs`, `fence`, `cave`, `furniture` |
 
 Hinglish detection is extended: `kutta` → dog, `billi` → cat, `ghoda` → horse, `chidiya` → bird,
 `khajoor` → palm, `kikar`/`cactus`, `burger`, `pizza`, `cake`, `sofa`, `palang` → bed, `almari` →
@@ -230,6 +231,95 @@ Writes `render-0.png`…, `contact-sheet.png` (960 px wide) and `queue.json`.
 {"tool":"blender_queue","args":{"prompts":["a red car","a blue robot","a pine tree"],"model_options":{"mood":"epic"}}}
 ```
 
+## `blender_architecture` — parametric architecture
+
+Builds parametric buildings, interiors, stairs and fences with real geometry, walls, windows, doors, roofs and furniture.
+
+- Actions: `building`, `interior`, `stairs`, `fence`.
+- `building`: `floors`, `bays`, `width`, `depth`, `height`, `roof` (`flat`|`gable`|`hip`|`tower`), `fire_escape`.
+- `interior`: `width`, `height`, `depth`, `door_height`, `door_width`, `window_height`, `window_width`, `furniture`.
+- `stairs`: `steps`, `kind` (`straight`|`l`|`spiral`), `rise`, `run`, `railing`.
+- `fence`: `posts`, `panels`, `panel_width`, `panel_height`, `length`, `gate`.
+- Writes GLB/OBJ/STL/USD/USDZ/3MF, `scene.py`, `preview.html` and `scene.json`.
+
+```json
+{"tool":"blender_architecture","args":{"action":"building","prompt":"a two floor apartment building","building":{"floors":2,"bays":2,"roof":"flat"}}}
+```
+
+## `blender_procedural` — procedural kit library
+
+- Actions: `boolean`, `rope`, `gear`, `kitbash`, `cave`.
+- `boolean`: `cutters` boxes with per-axis `[min,max]` bounds; drops triangles inside the boxes.
+- `rope`: `points` = `[[x,y,z],…]` rope waypoints, `color`, `accent_color`.
+- `gear`: `teeth` (4–48) and `radius` (0.1–2).
+- `kitbash`: `pieces` = modular snaps with `type,x,y,z,w,h,d`.
+- `cave`: cave/tunnel generator built from boxes.
+- Writes GLB/OBJ/STL/USD/USDZ/3MF, `scene.py`, `preview.html` and `scene.json`.
+
+```json
+{"tool":"blender_procedural","args":{"action":"boolean","prompt":"a red sports car","kind":"car","cutters":[{"0":[-2,-0.2],"1":[-2,2],"2":[-2,2]}]}}
+```
+
+## `blender_character` — character lab
+
+- Actions: `pose`, `expressions`, `wardrobe`, `creature`.
+- `pose`: `pose` preset (`stand`, `idle`, `run`, `wave`, `point`, `cheer`, `sit`, `carry`, `dance`).
+- `expressions`: `expression` (`smile`, `angry`, `surprised`, `sad`, `neutral`).
+- `wardrobe`: `outfit` (`armor`, `casual`, `royal`, `ninja`).
+- `creature`: `parts` = `[{type:"wings"|"tail"|"fin"|"horn"|"spike"|"extra_arm", color, scale}]`.
+- Writes GLB/OBJ/STL/USD/USDZ/3MF, `scene.py`, `preview.html` and `scene.json`.
+
+## `blender_vehicle` — vehicle lab
+
+- Actions: `conversion`, `damage`.
+- `conversion`: paint + accent colors, wheel/body recolour.
+- `damage`: scratched/painted body, broken glass.
+- Writes GLB/OBJ/STL/USD/USDZ/3MF, `scene.py`, `preview.html` and `scene.json`.
+
+## `blender_motion` — motion clip studio
+
+- Action: `walkrun` (or a single clip: `run`, `idle`, `wave`, `jump`, `drop`).
+- `animation`, `duration` (1–30), `fps` (12–60), `amplitude` (0.1–3), `loop`.
+- Writes animated GLB, `animation.json`, keyed `scene.py`, playing preview.
+
+## `blender_materialfx` — material FX lab
+
+- Actions: `blend`, `decal`, `vertexao`, `sky`, `volumetric`, `lens`.
+- `blend`: `mode` (`noise`, `gradient`, `height`, `mix`), `strength`, `preset_a`, `preset_b`.
+- `decal`: `decal` placement type, `opacity`.
+- `vertexao`: `strength_ao`, `radius_ao`.
+- `sky`: `sky` preset (`sunset`, `noon`, `overcast`, `night`, `studio`), `sun_angle`, `density`.
+- `volumetric`: `mode` (`god_rays`, …), `density`.
+- `lens`: `lens` (`normal`, `anamorphic`, `chromatic`, `fisheye`, `telephoto`), `flares`.
+- Writes PBR maps, textured GLB, `scene.py`, preview.
+
+## `blender_meshcheck` — mesh check and export validator
+
+- Actions: `uv`, `gltf`.
+- `uv`: UV atlas / overlap / stretch checks.
+- `gltf`: weldable, normal issues, overlaps, stretches, accessor checks.
+- Writes `mesh-check.json` plus the normal model set.
+
+## `blender_printx` — print and craft kit
+
+- Actions: `resin`, `orientation`, `snapfit`, `functional`, `lithophane`, `stamp`, `mold`.
+- `resin`: tree supports, drain holes, hollowing for the chosen `target_height_mm`.
+- Writes `print-report.json`, `model-print.stl`, optional 3MF, split parts, bed layout and multi-size.
+
+## `blender_level` — level and exploration kit
+
+- Actions: `navmesh`, `dungeon`.
+- `navmesh`: writes navmesh JSON + collision STL.
+- `dungeon`: room/corridor/checkpoint track generator.
+
+## `blender_panel` — interactive parameter panel
+
+- Action: `panel`. Writes `panel.html` with live sliders bound to `scene.json`.
+
+## `blender_recipe` — pipeline recipe runner
+
+- Action: `run`. Chains up to 6 tool steps (`tool` + `args`) into one call.
+
 ## Themed batch packs
 
 `blender_batch` accepts `theme`: `city`, `farm`, `scifi`, `fantasy`, `food`, `furniture`, `animals`,
@@ -241,7 +331,7 @@ Writes `render-0.png`…, `contact-sheet.png` (960 px wide) and `queue.json`.
 
 ## Scene persistence
 
-Every v3 option is stored in `scene.json` and replayed by `blender_camera`, `blender_script`,
+Every option added in v3 or v4 is stored in `scene.json` and replayed by `blender_camera`, `blender_script`,
 `blender_preview`, `blender_render`, `blender_animation` and `blender_paint`:
 `detail`, `bevel`, `voxel`, `outline`, `clean_topology`, `shade_bands`, `fake_ao`, `mood`,
 `loft_sections`, `camera_waypoints`, `sub_animations`, `world`, `text` and `palette`.

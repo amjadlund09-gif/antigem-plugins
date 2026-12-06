@@ -61,12 +61,12 @@ function zipEntries(buf) {
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
 
-  // ---- 1 metadata: v3.0.0, 57 tools, new kinds/formats
-  assert.equal(manifest.version, '3.0.0');
-  assert.equal(manifest.tool_count, 57);
-  assert.equal(manifest.mcp_tools.length, 57);
+  // ---- 1 metadata: v4.0.0, 68 tools, new kinds/formats
+  assert.equal(manifest.version, '4.0.0');
+  assert.equal(manifest.tool_count, 68);
+  assert.equal(manifest.mcp_tools.length, 68);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
-  assert.equal(new Set(toolNames).size, 57);
+  assert.equal(new Set(toolNames).size, 68);
   for (const name of ['blender_world', 'blender_papercraft', 'blender_printcheck', 'blender_meshdoctor',
     'blender_passport', 'blender_prompts', 'blender_history', 'blender_accessibility', 'blender_text3d', 'blender_queue']) {
     assert(toolNames.includes(name), 'manifest tool ' + name);
@@ -90,9 +90,9 @@ function zipEntries(buf) {
   const animSchema = manifest.mcp_tools.find((t) => t.name === 'blender_animation').inputSchema.properties.animation;
   for (const clip of ['idle', 'run', 'wave', 'jump', 'drop']) assert(animSchema.enum.includes(clip), 'animation clip ' + clip);
   const plugin = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
-  assert.equal(plugin.version, '3.0.0');
-  assert.equal(plugin.toolCount, 57);
-  console.log('OK metadata -> v3.0.0, 57 tools, 24 new kinds, 4 new formats');
+  assert.equal(plugin.version, '4.0.0');
+  assert.equal(plugin.toolCount, 68);
+  console.log('OK metadata -> v4.0.0, 68 tools, 24 new kinds, 4 new formats');
 
   // ---- 2 catalog advertises the v3 surface
   const catalog = await forge.runTool('blender_catalog', {}, io);
