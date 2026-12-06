@@ -4,8 +4,8 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 2.4.0
-- **Tools:** 31
+- **Version:** 2.5.0
+- **Tools:** 39
 - **Skills:** 11 guides (1 main + 10 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-2.4.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-2.5.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -68,6 +68,14 @@ any time.
 | `blender_array` | Mirror/flip or grid of copies. |
 | `blender_brand` | Branded render with name/tagline bar. |
 | `blender_measure` | Human + ruler scale reference render. |
+| `blender_qr3d` | Extruded 3D QR plaque. |
+| `blender_storyboard` | Labelled camera-view sheet. |
+| `blender_sticker` | Transparent sticker pack. |
+| `blender_terrain` | Heightmap/biome terrain mesh. |
+| `blender_relief` | Photo bas-relief plaque. |
+| `blender_assembly` | Assembly animation GIF. |
+| `blender_timelapse` | Day-cycle timelapse GIF. |
+| `blender_lod_demo` | LOD demo GIF with labels. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -92,6 +100,8 @@ any time.
 {"tool":"blender_blueprint","args":{"prompt":"a red sports car"}}
 {"tool":"blender_random","args":{"seed":42}}
 {"tool":"blender_measure","args":{"prompt":"a low-poly cottage"}}
+{"tool":"blender_terrain","args":{"seed":7,"resolution":64}}
+{"tool":"blender_qr3d","args":{"text":"https://example.com/car"}}
 {"tool":"blender_cutaway","args":{"model_path":".../scene.json","axis":"x","at":0.5}}
 {"tool":"blender_import","args":{"file_path":"~/Download/my-car.glb","target_tris":2000,"pivot":"feet"}}
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
@@ -174,6 +184,7 @@ src/35-blender.js    Blender Python generation
 src/36-platform.js   Unity/Godot/Unreal/Three.js presets
 src/37-pack10.js     Ten-Pack tools (blueprint, dice, transfer, …)
 src/38-pack5.js      cutaway, mirror/array, brand kit, scale reference
+src/39-deca.js       Deca Pack: recipes, QR3D, terrain, relief, GIFs
 src/40-preview.js    offline WebGL viewer
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
@@ -189,6 +200,7 @@ test/v20.js          Pack 2.1 tests (composer 2.0, cutaway, array, brand, measur
 test/v21.js          smooth shading tests
 test/v22.js          PBR renderer tests
 test/v23.js          Graphics Pack tests
+test/v24.js          Deca Pack tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.5.0 — 2026-12-06
+
+Deca Pack: ten more updates.
+
+1. **Style recipes** — `recipe` (showroom/rusty/toy/cyberpunk/matte) bundles material+clearcoat+wear+grade defaults on game-ready/paint/render.
+2. **Weather FX** — `weather` rain/snow/dust overlay (seeded) on renders, share, hero and brand stills.
+3. **3D QR plaque** (`blender_qr3d`) — QR codes as extruded scannable geometry + 2D reference PNG.
+4. **Storyboard** (`blender_storyboard`) — labelled multi-view contact sheet with title header.
+5. **Sticker pack** (`blender_sticker`) — transparent renders with white outline dilation.
+6. **Heightmap terrain** (`blender_terrain`) — PNG/PGM heightmap (in-worker DEFLATE+PNG decoder) or seeded procedural noise, biome colours by height/slope.
+7. **Assembly GIF** (`blender_assembly`) — exploded factor ping-pong animation.
+8. **Day-night timelapse** (`blender_timelapse`) — orbiting key light (`light_angle` in the renderer) as a GIF.
+9. **LOD demo** (`blender_lod_demo`) — LOD levels ping-pong GIF with burnt-in triangle labels.
+10. **Bas-relief** (`blender_relief`) — photo/PNG luminance → relief plaque mesh.
+- 39 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
+
 ## 2.4.0 — 2026-12-05
 
 Graphics Pack: the remaining nine graphics updates (with PBR from 2.3.0, the full list of ten is complete).

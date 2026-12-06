@@ -447,6 +447,7 @@ async function toolRender(args, io) {
     throw new Error('Provide model_path (a Blender Forge folder or scene.json), or a prompt/kind to build a new model.');
   }
   const model = scene ? modelFromScene(scene) : buildModel(args || {});
+  args = applyStyleRecipe(args || {}).args;
   const renderStyle = normalizeRenderStyle(args && (args.render_style || args.style_mode));
   const styledModel = renderStyle === 'normal' ? model : applyRenderStyle(model, renderStyle);
   const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
@@ -908,12 +909,13 @@ async function toolPaint(args, io) {
   const model = scene ? modelFromScene(scene) : buildModel(args || {});
   const preset = String((args && (args.material || args.preset || args.finish)) || 'original').toLowerCase();
   const parts = args && (args.parts || args.groups);
+  const paintArgs = applyStyleRecipe(args || {}).args;
   const lab = applyMaterialLab(model, {
-    preset,
-    color: args && args.color,
-    accent_color: args && args.accent_color,
-    parts,
-    clearcoat: args && args.clearcoat
+    preset: paintArgs.material || paintArgs.preset || paintArgs.finish || preset,
+    color: paintArgs.color,
+    accent_color: paintArgs.accent_color,
+    parts: paintArgs.parts || paintArgs.groups || parts,
+    clearcoat: paintArgs.clearcoat
   });
   const animation = scene ? animationFromScene(model, scene) : ((args && args.animation) ? buildAnimation(model, {
     animation: args.animation,
@@ -1803,6 +1805,7 @@ function gameReadyReadme(report) {
     'Mesh     : ' + report.model.triangles + ' triangles, ' + report.model.vertices + ' vertices, ' + report.model.materials + ' materials',
     'Pivot    : ' + report.pivot,
     'Platform : ' + (report.platform ? report.platform.label + ' (' + report.platform.id + ') · ' + report.platform.units : 'Generic'),
+    ...(report.recipe ? ['Recipe   : ' + report.recipe.label + ' (' + report.recipe.id + ')'] : []),
     'Source   : ' + (report.source.type === 'import'
       ? 'imported file ' + report.source.file
       : report.source.type === 'scene'
@@ -1847,9 +1850,11 @@ function gameReadyReadme(report) {
 }
 
 async function toolGameReady(args, io) {
-  const applied = applyPlatformPreset(args || {});
+  const recipeApplied = applyStyleRecipe(args || {});
+  const applied = applyPlatformPreset(recipeApplied.args);
   const a = applied.args;
   const platformInfo = applied.preset;
+  const recipeInfo = recipeApplied.recipe;
   const pivot = String(a.pivot || 'feet').toLowerCase();
   const rootDir = a.out_dir ? resolveOutDir(a.out_dir, '') : '';
   const wantBake = a.bake !== false;
@@ -2031,6 +2036,7 @@ async function toolGameReady(args, io) {
       bake_size: bakeInfo ? bakeInfo.texture_size : platformInfo.bake_size,
       levels: lodInfo ? lodInfo.levels.length : platformInfo.levels
     }),
+    recipe: recipeInfo,
     model: modelInfo,
     steps: {
       paint: paintInfo,
@@ -2266,6 +2272,7 @@ function toolCatalog() {
     render: {
       shading: 'PBR (GGX direct lights, Schlick Fresnel, procedural environment reflections) in CPU renders and WebGL preview',
       grades: RENDER_GRADES,
+      weather: RENDER_WEATHERS,
       post_fx: 'Soft layered shadows by default; bloom on bright emissives by default (bloom:false to skip); optional dof and fog pass-through grade/bloom/dof/fog to blender_render, blender_share and blender_hero.',
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
@@ -2375,6 +2382,18 @@ function toolCatalog() {
     smooth: {
       note: 'Pass smooth:true to blender_model (and most other tools) to weld vertices and apply smooth shading — same silhouette, no facets. Stored in scene.json as smooth:true so paint/render/bake preserve it.'
     },
+    recipes: {
+      presets: recipeCatalog(),
+      note: 'Pass recipe:"showroom|rusty|toy|cyberpunk|matte" (alias style_recipe) to blender_game_ready, blender_paint or blender_render; explicit arguments win.'
+    },
+    qr3d: { note: 'blender_qr3d extrudes a QR code as a printable/scannable 3D plaque (qr.png reference included).' },
+    storyboard: { note: 'blender_storyboard lays all camera views on one labelled contact sheet.' },
+    sticker: { note: 'blender_sticker renders transparent-background stickers with a white outline.' },
+    terrain: { note: 'blender_terrain builds biome-coloured heightfield terrain from a PNG heightmap or seeded procedural noise.' },
+    relief: { note: 'blender_relief turns a PNG photo/heightmap into a bas-relief plaque mesh.' },
+    assembly: { note: 'blender_assembly animates the exploded view assembling/disassembling as a GIF.' },
+    timelapse: { note: 'blender_timelapse orbits the key light through a day cycle as a GIF.' },
+    lod_demo: { note: 'blender_lod_demo ping-pongs LOD levels as a labelled GIF so triangle savings are visible.' },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
@@ -2407,6 +2426,11 @@ function toolCatalog() {
       'Brand: blender_brand {prompt:"a red sports car", brand_name:"My Garage", tagline:"Est 2026"}',
       'Measure: blender_measure {prompt:"a low-poly cottage"}',
       'Composer 2.0: blender_sceneComposer {prompt:"a red car and a blue robot and a pine tree", layout:"grid"}',
+      'Recipe: blender_game_ready {prompt:"a red sports car", recipe:"showroom"}',
+      'Weather: blender_render {prompt:"a low-poly cottage", weather:"snow", grade:"cinematic"}',
+      'Terrain: blender_terrain {seed:7, resolution:64, height_m:5}',
+      'Relief: blender_relief {file_path:"~/Pictures/photo.png", resolution:96}',
+      'QR plaque: blender_qr3d {text:"https://example.com/car"}',
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
@@ -2480,6 +2504,16 @@ async function toolSelftest(args, io) {
   const pbrDiff = pbrSat(pbrBall(0, 0.95));
   const smoothCube = buildModel({ prompt: 'a red cube', kind: 'cube', smooth: true });
   const smoothCar = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', smooth: true });
+  const recipeCheck = applyStyleRecipe({ recipe: 'rusty' });
+  const qr3dCheck = buildQr3dModel('Blender Forge');
+  const heightCheck = buildHeightfieldModel(proceduralHeights(10, 42), 10, {});
+  const gifTiny = encodeGifFromFrames([new Uint8Array(16 * 16 * 4).fill(255), new Uint8Array(16 * 16 * 4).fill(128)], 16, 16, 8);
+  const pngRt = decodePngImage(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
+  const wxCube = buildModel({ prompt: 'a red cube', kind: 'cube' });
+  const wxA = rRenderStills(wxCube, { width: 64, height: 48, views: ['hero'], ss: 1, bloom: false, grade: 'normal' }).views[0].pixels;
+  const wxB = rRenderStills(wxCube, { width: 64, height: 48, views: ['hero'], ss: 1, bloom: false, grade: 'normal', weather: 'rain', weather_seed: 7 }).views[0].pixels;
+  let weatherDiff = 0;
+  for (let i = 0; i < wxA.length; i++) if (Math.abs(wxA[i] - wxB[i]) > 4) weatherDiff++;
   const cutCheck = buildCutModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { axis: 'x', at: 0.5 });
   const arrayCheck = buildArrayModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { mode: 'array', cols: 2, rows: 1 });
   const composerCheck = parseScenePrompt('a red car and a blue robot and a pine tree');
@@ -2549,6 +2583,12 @@ async function toolSelftest(args, io) {
     clearcoat_glb: bytesIncludeAscii(ccGlb, 'KHR_materials_clearcoat'),
     bake_wear: wearDiff > 100,
     env_world: py.includes('BF_SkyRamp'),
+    recipe_merge: !!(recipeCheck.recipe && recipeCheck.recipe.id === 'rusty' && recipeCheck.args.material === 'rust' && recipeCheck.args.wear === 0.95),
+    qr3d_model: qr3dCheck.model.triangles > 100 && qr3dCheck.darkCount > 50,
+    heightfield: heightCheck.triangles > 100 && heightCheck.groups.length >= 2,
+    gif_frames: gifTiny[0] === 71 && gifTiny[1] === 73,
+    png_decode: pngRt.width === 2 && pngRt.lum[0] > 0.25 && pngRt.lum[1] > 0.5,
+    weather_fx: weatherDiff > 10,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
@@ -2608,6 +2648,14 @@ async function runTool(name, args, io) {
     case 'blender_array': return await toolArray(input, IO);
     case 'blender_brand': return await toolBrand(input, IO);
     case 'blender_measure': return await toolMeasure(input, IO);
+    case 'blender_qr3d': return await toolQr3d(input, IO);
+    case 'blender_storyboard': return await toolStoryboard(input, IO);
+    case 'blender_sticker': return await toolSticker(input, IO);
+    case 'blender_terrain': return await toolTerrain(input, IO);
+    case 'blender_relief': return await toolRelief(input, IO);
+    case 'blender_assembly': return await toolAssembly(input, IO);
+    case 'blender_timelapse': return await toolTimelapse(input, IO);
+    case 'blender_lod_demo': return await toolLodDemo(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);

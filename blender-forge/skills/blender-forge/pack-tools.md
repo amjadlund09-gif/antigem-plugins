@@ -199,3 +199,58 @@ The other nine graphics updates from the v2.3 wishlist, on top of the PBR render
 - **4K bakes**: `size:4096` (and `texture_size`) now allowed everywhere sizes are accepted.
 
 PBR shading itself landed in v2.3.0 (GGX + Fresnel + env reflections, CPU + preview).
+
+## Deca Pack v2.5 (ten more updates)
+
+### Style recipes — `recipe` on game-ready / paint / render
+
+```json
+{"tool":"blender_game_ready","args":{"prompt":"a red sports car","recipe":"showroom"}}
+{"tool":"blender_paint","args":{"model_path":".../scene.json","recipe":"rusty"}}
+{"tool":"blender_render","args":{"model_path":".../scene.json","recipe":"cyberpunk"}}
+```
+
+Recipes: `showroom` (chrome + clearcoat + filmic), `rusty` (rust + heavy wear + cinematic),
+`toy` (clearcoat + vivid), `cyberpunk` (neon + strong bloom + light fog), `matte`
+(matte + pastel). Explicit arguments always win over recipe defaults. The effective recipe
+is recorded in `game-ready.json`.
+
+### Weather FX — `weather` on render/share/hero/brand/game-ready
+
+`weather:"rain"|"snow"|"dust"` with `weather_seed` (reproducible) and `weather_amount`.
+Applied over stills (and turntable frames with per-frame seeds).
+
+### 3D QR plaque — `blender_qr3d`
+
+Extrudes a QR code (`text`/`qr_text`/`url`, ~100 bytes) as real modules on a base plate:
+GLB/OBJ/STL + top-view `render.png` (scan-check) + 2D `qr.png` + `qr3d.json`.
+Tune with `cell` (module size m) and `thickness`.
+
+### Storyboard — `blender_storyboard`
+
+All camera views on one labelled sheet (`storyboard.png`, pixel-font labels + title header)
+plus `storyboard.json`. Tune `views`, `cols`, `width`/`height`, `title`.
+
+### Sticker pack — `blender_sticker`
+
+Transparent-background renders with a white outline (`outline_radius`, `outline_color`),
+one PNG per requested view plus `sticker.json` — ready for WhatsApp/Telegram sticker makers.
+
+### Heightmap terrain — `blender_terrain`
+
+PNG/PGM heightmap (decoded in-worker, incl. DEFLATE) or seeded procedural noise →
+biome-coloured mesh (sand/grass/rock/snow, rock on steep slopes). Tune `resolution`,
+`terrain_size`, `height_m`, `seed`.
+
+### Bas-relief — `blender_relief`
+
+PNG photo/heightmap → relief plaque mesh (height = luminance), single-colour material.
+Tune `resolution`, `width_m`, `height_m`/`thickness`, `color`.
+
+### Animation GIFs — `blender_assembly`, `blender_timelapse`, `blender_lod_demo`
+
+- `blender_assembly {frames}`: exploded factor ping-pongs 1→0→1.
+- `blender_timelapse {frames}`: key light orbits a full day cycle (`light_angle` per frame).
+- `blender_lod_demo {levels}`: LOD levels ping-pong with burnt-in "LOD0 2124 TRIS" labels.
+
+All three write a GIF plus a JSON manifest (frames/factors/levels).

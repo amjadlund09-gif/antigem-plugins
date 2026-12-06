@@ -159,8 +159,8 @@ function checkZip(file) {
   assert(catalog.game_ready && catalog.game_ready.steps.length === 6);
   assert(catalog.workflows.some((w) => w.startsWith('Game-ready:')));
   const manifestJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
-  assert.equal(manifestJson.tool_count, 31);
-  assert.equal(manifestJson.version, '2.4.0');
+  assert.equal(manifestJson.tool_count, 39);
+  assert.equal(manifestJson.version, '2.5.0');
   const names = manifestJson.mcp_tools.map((t) => t.name);
   assert(names.includes('blender_game_ready'));
   const schema = manifestJson.mcp_tools.find((t) => t.name === 'blender_game_ready').inputSchema;

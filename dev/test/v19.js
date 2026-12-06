@@ -201,8 +201,8 @@ function pngSize(file) {
   assert(catalog.render.styles.includes('wireframe'));
   assert(catalog.batch.festivals.some((f) => f.id === 'diwali'));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.tool_count, 31);
-  assert.equal(manifest.version, '2.4.0');
+  assert.equal(manifest.tool_count, 39);
+  assert.equal(manifest.version, '2.5.0');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_blueprint', 'blender_exploded', 'blender_random', 'blender_transfer', 'blender_variants', 'blender_sprite', 'blender_texture', 'blender_hero']) {
     assert(names.includes(name), name);
