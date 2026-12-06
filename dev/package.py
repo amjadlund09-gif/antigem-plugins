@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())

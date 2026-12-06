@@ -3,10 +3,10 @@
 **A skills + tools plugin for AntiGem that turns a sentence into real 3D assets on disk** — a
 low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camera move already set up,
 keyframe animation, procedural materials, batch asset packs, game-ready LODs, baked PBR textures and
-share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references.
+share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-2.1.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-2.2.0-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
 [![Tools](https://img.shields.io/badge/MCP%20tools-31-purple)](./blender-forge/manifest.json)
 [![Skills](https://img.shields.io/badge/skills-11-teal)](./blender-forge/skills)
@@ -32,7 +32,7 @@ share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-
 
 ### From the release ZIP
 
-1. Download [`blender-forge-2.1.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v2.1.0/blender-forge-2.1.0.zip).
+1. Download [`blender-forge-2.2.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v2.2.0/blender-forge-2.2.0.zip).
 2. AntiGem → **Settings → Custom AntiGem Plugins → Install ZIP**.
 3. Choose a folder name, enable the plugin, and add its MCP connection if it is not added automatically.
 
@@ -260,6 +260,7 @@ call.
 
 ```json
 {"tool":"blender_model","args":{"prompt":"a red sports car","camera":"turntable"}}
+{"tool":"blender_model","args":{"prompt":"a red sports car","smooth":true}}
 {"tool":"blender_model","args":{"prompt":"a low-poly pine tree","camera":"crane","resolution":1440}}
 {"tool":"blender_model","args":{"prompt":"a friendly blue robot","camera":"orbit","duration":8}}
 {"tool":"blender_render","args":{"prompt":"a red sports car","view":"all","format":"both"}}
@@ -372,6 +373,7 @@ dev/test/v17.js          one-click game-ready pack tests
 dev/test/v18.js          platform preset tests
 dev/test/v19.js          Ten-Pack (v2.0) tests for all ten updates
 dev/test/v20.js          Pack 2.1 tests (composer 2.0, cutaway, array, brand, measure)
+dev/test/v21.js          smooth shading tests
 dev/test/render.js       CPU rasterizer for visual checks
 dev/package.py           validates the plugin and builds the release ZIP
 ```
@@ -390,6 +392,7 @@ node test/v17.js
 node test/v18.js
 node test/v19.js
 node test/v20.js
+node test/v21.js
 python3 package.py
 ```
 

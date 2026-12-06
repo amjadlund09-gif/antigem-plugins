@@ -383,5 +383,6 @@ function normalizeSpec(args) {
     const styleWord = kind === 'car' && style !== 'sports' ? titleCase(style) + ' ' : '';
     name = titleCase((c !== 'custom' ? c + ' ' : '') + styleWord + kind);
   }
-  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name };
+  const smooth = args.smooth === true || args.smooth === 'true' || args.smooth_normals === true || args.smooth_normals === 'true';
+  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name, smooth };
 }

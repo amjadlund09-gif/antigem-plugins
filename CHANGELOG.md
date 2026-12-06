@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0 — 2026-12-05
+
+Smooth Mode for low-poly models.
+
+- `smooth:true` on generating tools welds duplicate vertices and rebuilds area-weighted
+  smooth normals: same silhouette and triangle count (minus a few degenerate triangles),
+  no facets. Implemented as `smoothModel()` reusing the import weld/smooth pipeline.
+- The flag is stored in `scene.json` (`smooth:true`) and preserved by paint, render, bake,
+  LOD, share, transfer and the scene composer; `blender_import` accepts `smooth:true` as an
+  alias for `normals:"smooth"`.
+- `blender_catalog` documents the option; `blender_selftest` checks cube welding
+  (36 -> 8 vertices) and car vertex reduction.
+- Version bumped across the manifest, plugin metadata and marketplace indexes (31 tools unchanged).
+
 ## 2.1.0 — 2026-12-05
 
 Pack 2.1: five more updates.

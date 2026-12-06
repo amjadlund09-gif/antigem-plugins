@@ -44,7 +44,7 @@ if (typeof module !== 'undefined' && module.exports) {
     qrEncode, qrEncodePng, qrDrawOnImage,
     translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
     parseGLB, parseOBJ, parseSTL, parseImported, importedToModel, modelFromImportedGroups,
-    optimizeImportedModel, impWeldGroup,
+    optimizeImportedModel, impWeldGroup, smoothModel,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
     PLATFORM_PRESETS, normalizePlatform, platformPreset, platformCatalog, applyPlatformPreset,
     toolLOD, toolBake, toolShare, toolImport, toolGameReady, toolPlatform,

@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.1.0';
+const PLUGIN_VERSION = '2.2.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -687,7 +687,8 @@ function normalizeSpec(args) {
     const styleWord = kind === 'car' && style !== 'sports' ? titleCase(style) + ' ' : '';
     name = titleCase((c !== 'custom' ? c + ' ' : '') + styleWord + kind);
   }
-  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name };
+  const smooth = args.smooth === true || args.smooth === 'true' || args.smooth_normals === true || args.smooth_normals === 'true';
+  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name, smooth };
 }
 
 /* ===== 20-models.js ===== */
@@ -975,9 +976,11 @@ function buildModel(args) {
     case 'sphere': case 'torus': case 'cube': buildPrimitive(scene, spec); break;
     default: buildAbstract(scene); break;
   }
-  const model = scene.finish();
-  model.spec = spec;
-  return model;
+  const built = scene.finish();
+  built.spec = spec;
+  built.smooth = !!spec.smooth;
+  if (spec.smooth) return smoothModel(built);
+  return built;
 }
 
 /* ===== 25-materials.js ===== */
@@ -4011,6 +4014,24 @@ function impWeldGroup(group, opts) {
   return { group: result, merged, degenerate };
 }
 
+function smoothModel(model, opts) {
+  const o = opts || {};
+  const groups = [];
+  for (const g of model.groups) {
+    const r = impWeldGroup(g, {
+      weld: true,
+      precision: o.precision == null ? 4 : o.precision,
+      normals: 'smooth'
+    });
+    if (r.group.indices.length) groups.push(r.group);
+  }
+  if (!groups.length) return model;
+  const out = modelStatsFromGroups(model, groups);
+  out.smooth = true;
+  if (model.spec) out.spec = model.spec;
+  return out;
+}
+
 function impScaleModel(model, factor) {
   if (!factor || factor === 1) return model;
   const groups = model.groups.map((g) => {
@@ -5141,7 +5162,7 @@ async function toolRandom(args, io) {
   }
   const model = buildModel({
     prompt: roll.prompt, kind: roll.kind, style: roll.style, color: roll.color,
-    accent_color: a.accent_color, scale: a.scale, name: a.name, camera: roll.camera
+    accent_color: a.accent_color, scale: a.scale, name: a.name, camera: roll.camera, smooth: a.smooth
   });
   const animation = roll.animation && roll.animation !== 'none' ? buildAnimation(model, {
     animation: roll.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop
@@ -7748,6 +7769,9 @@ function readmeText(model, files, camera) {
     }
     lines.push('  Blender scene.py adds procedural wood/marble/rust/carbon/holo/ice/lava/concrete nodes where supported.');
   }
+  if (model && model.smooth) {
+    lines.push('', 'SMOOTH SHADING', '  Smooth normals applied (vertices welded, smooth shading). Silhouette unchanged; regenerate with smooth:false for the faceted look.');
+  }
   lines.push(
     '',
     'OPEN IN BLENDER',
@@ -7845,6 +7869,7 @@ async function writeModelOutputs(io, model, opts) {
     color: model.color,
     accent: model.accent,
     scale: model.scale,
+    smooth: !!model.smooth,
     camera,
     duration,
     fps,
@@ -7895,6 +7920,7 @@ function modelSummary(model, out, camera) {
       vertices: model.vertices,
       materials: model.groups.length,
       size_m: model.bounds.size.map((v) => round(v, 2)),
+      smooth: !!model.smooth,
       bounds: model.bounds
     },
     camera: camera,
@@ -7942,8 +7968,9 @@ function modelFromScene(scene) {
   if (scene && Array.isArray(scene.imported_groups) && scene.imported_groups.length) {
     const imported = modelFromImportedGroups(scene);
     if (imported) {
-      if (scene.materials) applyMaterialLab(imported, scene.materials);
-      return imported;
+      const smoothed = scene.smooth ? smoothModel(imported) : imported;
+      if (scene.materials) applyMaterialLab(smoothed, scene.materials);
+      return smoothed;
     }
   }
   const model = buildModel({
@@ -7953,7 +7980,8 @@ function modelFromScene(scene) {
     color: scene.color,
     accent_color: scene.accent,
     scale: scene.scale,
-    name: scene.name
+    name: scene.name,
+    smooth: !!scene.smooth
   });
   if (scene && scene.materials) applyMaterialLab(model, scene.materials);
   return model;
@@ -8292,7 +8320,8 @@ async function toolSceneComposer(args, io) {
 
   const items = [];
   for (const spec of specs) {
-    const loaded = await packLoadModel(spec, io);
+    const effSpec = Object.assign({}, spec, { smooth: spec.smooth != null ? spec.smooth : a.smooth });
+    const loaded = await packLoadModel(effSpec, io);
     let m = loaded.model;
     const scaleVal = spec.scale != null ? clamp(Number(spec.scale) || 1, 0.01, 100) : 1;
     if (scaleVal !== 1) m = impScaleModel(m, scaleVal);
@@ -8644,7 +8673,7 @@ async function toolBatch(args, io) {
     const item = items[i];
     try {
       if (!item.prompt && !item.kind) throw new Error('prompt is required');
-      const model = buildModel(item);
+      const model = buildModel(Object.assign({}, item, { smooth: item.smooth != null ? item.smooth : a.smooth }));
       const itemMaterial = item.material || item.preset || globalMaterial;
       if (itemMaterial) {
         applyMaterialLab(model, {
@@ -9346,7 +9375,7 @@ async function toolImport(args, io) {
   });
   const optimized = optimizeImportedModel(model, {
     weld: a.weld,
-    normals: a.normals,
+    normals: a.normals || (a.smooth ? 'smooth' : undefined),
     precision: a.precision,
     scale: a.scale,
     target_size: a.target_size,
@@ -9489,7 +9518,7 @@ async function toolGameReady(args, io) {
   if (filePath) {
     const r = await step('import', () => toolImport({
       file_path: filePath, name: a.name, kind: a.kind, color: a.color,
-      weld: a.weld, normals: a.normals, precision: a.precision,
+      weld: a.weld, normals: a.normals || (a.smooth ? 'smooth' : undefined), precision: a.precision,
       scale: a.scale, target_size: a.target_size, up_axis: a.up_axis, z_up: a.z_up,
       pivot, format: a.format || 'all', camera: a.camera,
       duration: a.duration, fps: a.fps, resolution: a.resolution,
@@ -9516,7 +9545,7 @@ async function toolGameReady(args, io) {
   } else if (a.prompt || a.kind) {
     const r = await step('model', () => toolModel({
       prompt: a.prompt, kind: a.kind, style: a.style, color: a.color,
-      accent_color: a.accent_color, scale: a.scale, name: a.name,
+      accent_color: a.accent_color, scale: a.scale, name: a.name, smooth: a.smooth,
       camera: a.camera, duration: a.duration, fps: a.fps, resolution: a.resolution,
       format: a.format || 'all', out_dir: rootDir || undefined, export_downloads: false
     }, io));
@@ -9981,8 +10010,12 @@ function toolCatalog() {
       layouts: ['auto', 'row', 'grid', 'circle', 'manual'],
       note: 'blender_sceneComposer 2.0 auto-layouts up to 8 objects (prompt, objects array, scenes or files) with gap spacing and writes layout.json + render.png.'
     },
+    smooth: {
+      note: 'Pass smooth:true to blender_model (and most other tools) to weld vertices and apply smooth shading — same silhouette, no facets. Stored in scene.json as smooth:true so paint/render/bake preserve it.'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
+      'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
       'Render: blender_render {prompt:"red sports car", view:"all", format:"both"}',
       'Camera: blender_camera {model_path:"~/blender-forge/red-sports-car-...", camera:"orbit"}',
@@ -10061,6 +10094,8 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const smoothCube = buildModel({ prompt: 'a red cube', kind: 'cube', smooth: true });
+  const smoothCar = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', smooth: true });
   const cutCheck = buildCutModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { axis: 'x', at: 0.5 });
   const arrayCheck = buildArrayModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { mode: 'array', cols: 2, rows: 1 });
   const composerCheck = parseScenePrompt('a red car and a blue robot and a pine tree');
@@ -10121,6 +10156,8 @@ async function toolSelftest(args, io) {
     array_copies: arrayCheck.model.triangles === arrayCheck.model.triangles && arrayCheck.stats.copies === 2,
     composer_parse: composerCheck.length === 3 && composerCheck[1].kind === 'robot',
     brand_overlay: brandCheck.bar_height > 0 && brandPixels[(119 * 200 + 5) * 4 + 3] === 255,
+    smooth_cube: smoothCube.smooth === true && smoothCube.vertices === 8 && smoothCube.triangles === 12,
+    smooth_car: smoothCar.smooth === true && smoothCar.triangles <= model.triangles && smoothCar.triangles > 0 && smoothCar.vertices < model.vertices,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
@@ -10236,7 +10273,7 @@ if (typeof module !== 'undefined' && module.exports) {
     qrEncode, qrEncodePng, qrDrawOnImage,
     translateHinglishPrompt, detectPromptCamera, detectPromptAnimation, hinglishMatches, toolPrompt,
     parseGLB, parseOBJ, parseSTL, parseImported, importedToModel, modelFromImportedGroups,
-    optimizeImportedModel, impWeldGroup,
+    optimizeImportedModel, impWeldGroup, smoothModel,
     toolModel, toolCamera, toolScript, toolPreview, toolRender, toolAnimation, toolPaint, toolBatch,
     PLATFORM_PRESETS, normalizePlatform, platformPreset, platformCatalog, applyPlatformPreset,
     toolLOD, toolBake, toolShare, toolImport, toolGameReady, toolPlatform,

@@ -116,3 +116,22 @@ To add a family:
 
 Keep pivots at the object base, keep normals outward (the helpers do this), and prefer separate
 material groups over textures. No textures are embedded, so the files stay tiny and load anywhere.
+
+## Smooth shading (`smooth:true`)
+
+Procedural models are triangle soups with flat normals — fast and tiny, but faceted.
+
+```json
+{"tool":"blender_model","args":{"prompt":"a red sports car","smooth":true}}
+```
+
+With `smooth:true`, generation welds duplicate vertices (precision 4) and rebuilds
+area-weighted smooth normals. Silhouette and triangle count stay essentially the same
+(a few degenerate triangles are dropped). The flag is stored as `smooth:true` in
+`scene.json`, so `blender_paint`, `blender_render`, `blender_bake`, `blender_lod` and
+`blender_share` rebuild the smooth version automatically.
+
+Trade-offs: sharp edges (cube corners, car creases) become soft-shaded too — use
+`smooth:false` (default) for the crisp low-poly look, and smooth for hero/product models.
+For imported files, `smooth:true` is an alias for `normals:"smooth"` in the import
+optimizer. After smoothing, `blender_lod` can still decimate the mesh for games.

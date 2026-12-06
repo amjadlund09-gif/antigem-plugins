@@ -661,6 +661,24 @@ function impWeldGroup(group, opts) {
   return { group: result, merged, degenerate };
 }
 
+function smoothModel(model, opts) {
+  const o = opts || {};
+  const groups = [];
+  for (const g of model.groups) {
+    const r = impWeldGroup(g, {
+      weld: true,
+      precision: o.precision == null ? 4 : o.precision,
+      normals: 'smooth'
+    });
+    if (r.group.indices.length) groups.push(r.group);
+  }
+  if (!groups.length) return model;
+  const out = modelStatsFromGroups(model, groups);
+  out.smooth = true;
+  if (model.spec) out.spec = model.spec;
+  return out;
+}
+
 function impScaleModel(model, factor) {
   if (!factor || factor === 1) return model;
   const groups = model.groups.map((g) => {

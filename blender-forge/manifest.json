@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF, one-click game-ready packs (paint, bake, LOD, collision and share in a single call) with Unity/Godot/Unreal/Three.js platform presets, plus Import & Optimize for existing GLB/OBJ/STL files (weld, rescale, decimate, pivot fix). Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus blueprint SVG drawings, exploded views, render styles (clay/wireframe/xray/hologram), festive packs, a random dice generator, material transfer, auto variants, sprite sheets, standalone texture packs and smart hero shots, an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, WhatsApp-ready share bundles with a ZIP, scannable QR card and turntable GIF, one-click game-ready packs (paint, bake, LOD, collision and share in a single call) with Unity/Godot/Unreal/Three.js platform presets, plus Import & Optimize for existing GLB/OBJ/STL files (weld, rescale, decimate, pivot fix). Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela) is built in. 16 model families (cars in 5 styles, props, characters, architecture), 9 camera moves, 6 render views, prompt-aware colours, plus blueprint SVG drawings, exploded views, render styles (clay/wireframe/xray/hologram), festive packs, a random dice generator, material transfer, auto variants, sprite sheets, standalone texture packs and smart hero shots, an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references, smooth-shaded model generation, plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "host_permissions": [],
   "icon": "icon.png",
@@ -86,7 +86,7 @@
   "manifest_version": 3,
   "mcp_tools": [
     {
-      "description": "REAL 3D MODEL GENERATOR. Call this whenever the user asks to make/create/generate a 3D model, prop, vehicle, character, building, tree, robot, weapon, mug or product shot (for example 'make me a car model'). It generates actual geometry with real vertices and faces and writes model.glb, model.obj+model.mtl, model.stl, scene.py (Blender 4.x/5.x), preview.html (offline WebGL with 9 camera presets), scene.json and README.txt to disk. Never only describe a model: call this tool and report the saved files. Kind and style are inferred from the prompt; colour words and #RRGGBB are understood. Supports 16 model families and 5 car styles.",
+      "description": "REAL 3D MODEL GENERATOR. Call this whenever the user asks to make/create/generate a 3D model, prop, vehicle, character, building, tree, robot, weapon, mug or product shot (for example 'make me a car model'). It generates actual geometry with real vertices and faces and writes model.glb, model.obj+model.mtl, model.stl, scene.py (Blender 4.x/5.x), preview.html (offline WebGL with 9 camera presets), scene.json and README.txt to disk. Never only describe a model: call this tool and report the saved files. Kind and style are inferred from the prompt; colour words and #RRGGBB are understood. Supports 16 model families and 5 car styles Pass smooth:true for smooth shading (welded vertices, soft normals, same silhouette).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -214,6 +214,10 @@
               "race"
             ],
             "type": "string"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -291,6 +295,10 @@
           "style": {
             "description": "Car style when building a new model.",
             "type": "string"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -363,6 +371,10 @@
           "style": {
             "description": "Car style when building a new model.",
             "type": "string"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -422,6 +434,10 @@
           "style": {
             "description": "Car style when building a new model.",
             "type": "string"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -590,6 +606,10 @@
           "style_mode": {
             "type": "string",
             "description": "Alias for render_style."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -905,6 +925,10 @@
           },
           "blender_python": {
             "type": "boolean"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -1069,6 +1093,10 @@
               "race"
             ],
             "type": "string"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -1252,6 +1280,10 @@
               "race"
             ],
             "type": "string"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -1449,6 +1481,10 @@
               "eid"
             ],
             "description": "Build a ready-made themed festival pack instead of prompts."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         },
         "type": "object"
@@ -1618,6 +1654,10 @@
           "loop": {
             "description": "Loop the clip. Defaults to true except for pop.",
             "type": "boolean"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -1787,6 +1827,10 @@
           "loop": {
             "description": "Loop the clip. Defaults to true except for pop.",
             "type": "boolean"
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -1995,6 +2039,10 @@
           "qr_text": {
             "type": "string",
             "description": "Custom QR payload such as a URL (max about 100 bytes). Defaults to a short model summary."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -2190,6 +2238,10 @@
           "blender_python": {
             "type": "boolean",
             "description": "Write scene.py."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -2571,6 +2623,10 @@
               "threejs"
             ],
             "description": "Engine platform preset. Supplies defaults for pivot, LOD levels, bake size and collision; explicit arguments override it."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -2952,6 +3008,10 @@
               "threejs"
             ],
             "description": "Engine preset: unity/godot (feet pivot, 4 LODs, 1024px), unreal (feet, 5 LODs, 2048px), threejs (center pivot, 3 LODs, no collision by default)."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -3068,6 +3128,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility; blueprint files are written to out_dir."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -3254,6 +3318,10 @@
             "type": "boolean",
             "default": true,
             "description": "Copy generated files to /sdcard/Download/BlenderForge/<slug>/."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -3464,6 +3532,10 @@
             ],
             "default": "all",
             "description": "Mesh formats to write."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -3563,6 +3635,10 @@
           "export_downloads": {
             "type": "boolean",
             "default": true
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -3762,6 +3838,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility; variant folders are written to out_dir."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -3936,6 +4016,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -4039,6 +4123,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -4187,6 +4275,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -4393,6 +4485,10 @@
             ],
             "default": "positive",
             "description": "Which side of the plane to keep."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -4617,6 +4713,10 @@
             "maximum": 20,
             "default": 0.3,
             "description": "Spacing between copies in metres."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -4785,6 +4885,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -4919,6 +5023,10 @@
           "export_downloads": {
             "type": "boolean",
             "description": "Accepted for compatibility."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
           }
         }
       }
@@ -5015,6 +5123,6 @@
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
   "tool_count": 31,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "worker": "worker.js"
 }

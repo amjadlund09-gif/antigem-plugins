@@ -281,7 +281,9 @@ function buildModel(args) {
     case 'sphere': case 'torus': case 'cube': buildPrimitive(scene, spec); break;
     default: buildAbstract(scene); break;
   }
-  const model = scene.finish();
-  model.spec = spec;
-  return model;
+  const built = scene.finish();
+  built.spec = spec;
+  built.smooth = !!spec.smooth;
+  if (spec.smooth) return smoothModel(built);
+  return built;
 }
