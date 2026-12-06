@@ -217,6 +217,8 @@ const MODEL = __DATA__;
   let preset = MODEL.camera || 'orbit';
   let auto = true;
   let clock = 0, animClock = 0, last = performance.now() / 1000;
+  let walkMode = false, walkYaw = 0.82, walkPos = null;
+  const keys = {};
 
   function freeEye() {
     const cp = Math.cos(pitch);
@@ -273,6 +275,40 @@ const MODEL = __DATA__;
       out.s = t < 0.65 ? Math.max(0.01, animEaseOutBack(Math.min(1, t / 0.65))) : 1;
       return out;
     }
+    if (n === 'idle') {
+      out.y = Math.sin(t * tau) * 0.008 * amp * unit;
+      out.rz = Math.sin(t * tau) * 0.018 * amp;
+      out.s = 1 + 0.022 * amp * Math.sin(t * tau);
+      return out;
+    }
+    if (n === 'run') {
+      out.y = Math.abs(Math.sin(t * tau * 2)) * 0.095 * amp * unit;
+      out.rx = 0.06 * amp;
+      out.rz = Math.sin(t * tau * 2) * 0.08 * amp;
+      return out;
+    }
+    if (n === 'wave') {
+      out.y = Math.max(0, Math.sin(t * tau)) * 0.035 * amp * unit;
+      out.rz = Math.sin(t * tau * 2) * 0.22 * amp;
+      return out;
+    }
+    if (n === 'jump') {
+      const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+      const sq = t < 0.12 ? 1 - 0.12 * Math.sin((t / 0.12) * Math.PI) : (t > 0.82 ? 1 - 0.10 * Math.sin(((t - 0.82) / 0.18) * Math.PI) : 1);
+      out.y = arc * 0.70 * amp * unit;
+      out.s = sq;
+      return out;
+    }
+    if (n === 'drop') {
+      const fall = Math.min(1, Math.max(0, t / 0.62));
+      out.y = (1 - fall * fall) * 1.35 * amp * unit;
+      if (t > 0.62) {
+        const b = (t - 0.62) / 0.38;
+        out.y = Math.abs(Math.sin(b * Math.PI * 2.2)) * (1 - b) * 0.16 * amp * unit;
+        out.s = 1 - 0.10 * Math.abs(Math.sin((t - 0.62) * Math.PI * 6)) * (1 - t);
+      }
+      return out;
+    }
     return out;
   }
 
@@ -298,6 +334,27 @@ const MODEL = __DATA__;
     });
     presetsEl.appendChild(b);
   });
+  if (MODEL.world) {
+    const wb = document.createElement('button');
+    wb.className = 'preset';
+    wb.textContent = 'Walk (WASD)';
+    wb.addEventListener('click', function () {
+      walkMode = !walkMode;
+      if (walkMode && !walkPos) walkPos = [0, 0, size * 0.32];
+      auto = !walkMode;
+      wb.classList.toggle('active', walkMode);
+      Array.from(presetsEl.children).forEach(function (x) { if (x !== wb) x.classList.remove('active'); });
+      document.getElementById('auto').textContent = 'Auto camera: ' + (auto ? 'ON' : 'OFF');
+      document.getElementById('auto').classList.toggle('off', !auto);
+      canvas.focus();
+    });
+    presetsEl.appendChild(wb);
+  }
+  window.addEventListener('keydown', function (e) {
+    keys[String(e.key).toLowerCase()] = true;
+    if (walkMode && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(String(e.key).toLowerCase()) >= 0) e.preventDefault();
+  });
+  window.addEventListener('keyup', function (e) { keys[String(e.key).toLowerCase()] = false; });
   document.getElementById('reset').addEventListener('click', function () {
     preset = 'orbit'; auto = true; clock = 0; yaw = 0.82; pitch = 0.24; dist = size * 2.35;
     Array.from(presetsEl.children).forEach(function (x, i) { x.classList.toggle('active', i === 0); });
@@ -326,7 +383,11 @@ const MODEL = __DATA__;
       const d = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
       if (pinchStart > 0) dist = Math.max(size * 0.45, Math.min(size * 9, distStart * (pinchStart / Math.max(1, d))));
     } else {
-      yaw -= dx * 0.008; pitch = Math.max(-1.15, Math.min(1.30, pitch + dy * 0.006));
+      if (walkMode) {
+        walkYaw -= dx * 0.008;
+      } else {
+        yaw -= dx * 0.008; pitch = Math.max(-1.15, Math.min(1.30, pitch + dy * 0.006));
+      }
       auto = false;
       document.getElementById('auto').textContent = 'Auto camera: OFF';
       document.getElementById('auto').classList.add('off');
@@ -345,7 +406,28 @@ const MODEL = __DATA__;
     const dt = Math.min(0.05, Math.max(0, now / 1000 - last));
     last = now / 1000;
     if (auto) clock += dt;
-    const view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    let view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    if (walkMode) {
+      const speed = Math.max(1, size * 0.32) * dt;
+      const fx = Math.cos(walkYaw), fz = Math.sin(walkYaw);
+      const rx = Math.sin(walkYaw), rz = -Math.cos(walkYaw);
+      let mx = 0, mz = 0;
+      if (keys.w || keys.arrowup) { mx += fx; mz += fz; }
+      if (keys.s || keys.arrowdown) { mx -= fx; mz -= fz; }
+      if (keys.d || keys.arrowright) { mx += rx; mz += rz; }
+      if (keys.a || keys.arrowleft) { mx -= rx; mz -= rz; }
+      if (mx || mz) {
+        const ml = Math.hypot(mx, mz) || 1;
+        walkPos[0] += (mx / ml) * speed;
+        walkPos[2] += (mz / ml) * speed;
+        const lim = size * 1.2;
+        walkPos[0] = Math.max(-lim, Math.min(lim, walkPos[0]));
+        walkPos[2] = Math.max(-lim, Math.min(lim, walkPos[2]));
+      }
+      const eyeH = Math.max(0.9, size * 0.11);
+      const eye = [walkPos[0], eyeH, walkPos[2]];
+      view = { eye: eye, target: [eye[0] + fx, eye[1] - 0.06, eye[2] + fz], spin: 0 };
+    }
     animClock += dt;
     let animT = 0;
     if (MODEL.animation && MODEL.animation.name !== 'none') {
@@ -440,6 +522,7 @@ function buildPreviewHtml(model, opts) {
     subtitle,
     kind: model.kind,
     camera,
+    world: model.world || null,
     bounds: model.bounds,
     triangles: model.triangles,
     vertices: model.vertices,

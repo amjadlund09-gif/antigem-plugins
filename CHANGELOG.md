@@ -1,5 +1,78 @@
 # Changelog
 
+## 3.0.0 — 2026-12-06
+
+**The 50-item studio pack.** 24 new model families, 10 new tools, new geometry/render passes,
+USD/USDZ/Minecraft/3MF/AVI output, worlds, print repair, papercraft, passports and history.
+**57 MCP tools.**
+
+1. **`dog`** — low-poly dog with muzzle, ears, tail, collar and legs.
+2. **`cat`** — cat with pointed ears, tail, whiskers and eyes.
+3. **`horse`** — horse with neck, mane, tail and four legs.
+4. **`bird`** — body, wings, beak, tail and eyes.
+5. **`palm`** — curved trunk with drooping fronds and coconuts.
+6. **`cactus`** — ribbed body, arms and optional flower.
+7. **`rock`** — faceted boulder cluster.
+8. **`bush`** — layered rounded shrub.
+9. **`flower`** — stem, leaves and petal ring.
+10. **`burger`** — bun, patty, cheese, lettuce and sesame seeds.
+11. **`pizza`** — slice with crust, sauce, cheese and toppings.
+12. **`cake`** — layered cake with frosting and cherries.
+13. **`cupcake`** — wrapper, sponge, frosting swirl and sprinkles.
+14. **`sofa`** — seat, back, arms and cushions.
+15. **`bed`** — frame, mattress, pillow and blanket.
+16. **`bookshelf`** — frame, shelves and books.
+17. **`tvstand`** — cabinet, legs and TV screen.
+18. **`axe`** — handle, head and blade.
+19. **`bow`** — curved limbs, grip and string.
+20. **`hammer`** — handle and double head.
+21. **`mace`** — shaft, grip and spiked head.
+22. **`city`** — skyline of towers with windows.
+23. **`loft`** — custom lofted mesh from `loft_sections`.
+24. **`text3d`** — extruded pixel-font 3D lettering (dedicated `blender_text3d`).
+25. **`blender_world`** — themed world builder (city/farm/scifi/fantasy) with roads, buildings,
+    trees, rocks, `world.json`, collision STL and a **walkable WASD preview**.
+26. **`blender_papercraft`** — A4 cut-and-fold net with numbered parts and glue tabs.
+27. **`blender_printcheck`** — watertight/non-manifold/overhang/thin-wall analysis, 3MF, split
+    parts, build-bed layout and multi-size pack.
+28. **`blender_meshdoctor`** — weld, hole fill, duplicate/degenerate removal, normal unify, then
+    print re-check.
+29. **`blender_passport`** — A4 spec sheet with hero render, palette, stats, prompt and QR.
+30. **`blender_prompts`** — 45-prompt gallery by category + deterministic daily challenge.
+31. **`blender_history`** — list/search every build and remix by id/index with a new colour.
+32. **`blender_accessibility`** — WCAG contrast score + three colour-blindness simulations.
+33. **`blender_text3d`** — dedicated 3D lettering tool with GLB/OBJ/STL/USD output.
+34. **`blender_queue`** — render up to 9 prompts with individual PNGs and a contact sheet.
+35. **Bevel** (`bevel`) — chamfered box edges without changing overall size.
+36. **Voxelize** (`voxel`) — rebuild the silhouette from cubes at a chosen resolution.
+37. **Clean topology** (`clean_topology`) — weld duplicates and drop degenerate triangles.
+38. **Outline shell** (`outline`) — inverted hull for toon/game looks.
+39. **Detail levels** (`detail:"low"|"high"`) — decimate or subdivide once.
+40. **Proportions** (`proportions`) — realistic, cartoon or chibi body ratios.
+41. **Character extras** (`character`) — hat, hair, backpack, cape, glasses and beard.
+42. **Vehicle kits** (`vehicle_options`) — spoiler, roof rack, bullbar, underglow, sunroof and
+    offroad/sport wheels.
+43. **Detail pass** (`detail_pass`) — grille, handles, lights and roof details for car/house/robot/human.
+44. **Mood grading** (`mood`) — happy/calm/dark/scary/epic palette + colour grade, with palette
+    extraction stored in `scene.json`.
+45. **Camera waypoints** (`camera_waypoints`) — exact timed camera path written as
+    `BF_CameraWaypoints` in `scene.py`.
+46. **Sub-animations + new clips** (`sub_animations`) — per-part spin/bob/wave/pulse/sway, plus
+    `idle`, `run`, `wave`, `jump` and `drop` clips.
+47. **Toon bands + fake AO** (`shade_bands`, `fake_ao`) — quantised shading and screen-space
+    contact shadows in stills and turntables.
+48. **Motion renders + AVI** — `grow`, `drop`, `storyboard` and `shadow` outputs, plus uncompressed
+    BI_RGB `turntable.avi`.
+49. **New exporters and web pages** — `model.usda`, 64-byte-aligned `model.usdz`,
+    `model-minecraft.json` + `MINECRAFT.txt`, `model.3mf`, `spin.html` and `ar.html`.
+50. **Themed batch packs** — `blender_batch` themes: city, farm, scifi, fantasy, food, furniture,
+    animals and weapons (8 models each).
+
+Also: all new options persist in `scene.json` and replay through camera/script/preview/render/
+animation/paint; Hinglish detection extended to the new animals, food, furniture and weapons;
+`blender_selftest` now runs 94 checks; test suites v1.4–v2.7 updated and a new `v27.js` covers the
+whole v3 surface.
+
 ## 2.8.0 — 2026-12-06
 Graphics/deca refresh: glitch & film FX, holofoil, depth/ID passes, wireframe GIFs, seasonal recipes and exact print fit.
 

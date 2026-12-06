@@ -1,6 +1,6 @@
 ---
 name: Blender Forge — real 3D models & camera moves
-description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, import and optimize existing GLB/OBJ/STL files, build one-click game-ready packs (paint + bake + LOD + collision + share) with Unity/Godot/Unreal/Three.js platform presets, export blueprints and exploded views, roll a random model, transfer materials, auto-generate variants, bake texture packs, sprite sheets and smart hero shots, use clay/wireframe/xray/hologram render styles and Diwali/Holi/Christmas/Eid festive packs, auto-layout multi-object scenes, cutaway and mirror/array views, brand-kit watermarks and scale references, smooth-shaded, physically-lit generation (smooth:true or angle-based smart_smooth:true, PBR GGX renders + preview, soft shadows, bloom, colour grades, DOF, fog, edge-wear bakes, clearcoat, 4K bakes), style recipes and weather FX, 3D QR plaques, storyboard sheets, sticker packs, heightmap terrain, bas-relief and assembly/timelapse/LOD-demo GIFs, photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases, parse Hinglish/Hindi prompts, and render PNG stills or 360-degree turntable GIFs on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, house, tree, robot, weapon, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail or animated preview; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, import a GLB/OBJ/STL file and clean/decimate/rescale it, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
+description: Use the Blender Forge MCP tools to actually generate low-poly 3D models (GLB/OBJ/STL/USD/USDZ/3MF/Minecraft), animated Blender scenes and camera moves from a text prompt, add keyframe animations, apply procedural material presets with per-part colours, build batch asset packs, create game-ready LOD sets with collision meshes, bake PBR texture atlases, share ZIP bundles, import and optimize existing GLB/OBJ/STL files, build one-click game-ready packs (paint + bake + LOD + collision + share) with Unity/Godot/Unreal/Three.js platform presets, export blueprints and exploded views, roll a random model, transfer materials, auto-generate variants, bake texture packs, sprite sheets and smart hero shots, use clay/wireframe/xray/hologram render styles and Diwali/Holi/Christmas/Eid festive packs, auto-layout multi-object scenes, cutaway and mirror/array views, brand-kit watermarks and scale references, smooth-shaded, physically-lit generation (smooth:true or angle-based smart_smooth:true, PBR GGX renders + preview, soft shadows, bloom, colour grades, DOF, fog, edge-wear bakes, clearcoat, 4K bakes), style recipes and weather FX, 3D QR plaques, storyboard sheets, sticker packs, heightmap terrain, bas-relief and assembly/timelapse/LOD-demo GIFs, photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases, build themed worlds with walkable previews, unfold papercraft nets, run print checks, repair meshes, make model passports and accessibility reports, browse prompt galleries, search/remix model history, extrude 3D text, queue renders, add toon bands/fake AO/voxel/bevel/outline/mood grading, set camera waypoints and per-part sub-animations, parse Hinglish/Hindi prompts, and render PNG stills, 360-degree turntable GIFs or AVI video on the CPU. Use whenever the user asks to make, create or generate a 3D model, prop, vehicle, character, animal, food, furniture, weapon, world, house, tree, robot, mug or product shot; asks for a turntable, orbit, dolly, crane, fly-through or tracking shot; asks for a render, image, thumbnail, animated preview or video; asks to animate a model, paint/recolour it, generate a whole asset pack, make LODs or a collision mesh, bake textures, share a model as a ZIP, import a GLB/OBJ/STL file and clean/decimate/rescale it, print it, repair it, make a papercraft net, check accessibility, remix an old model, or write a prompt in Hinglish/Hindi; asks for Blender Python (bpy) or help building/debugging Blender for Android. Always call blender_model instead of only describing a model.
 ---
 
 # Blender Forge
@@ -63,6 +63,16 @@ for an asset. When in doubt, generate.
 | `blender_estimate` | Filament grams/metres/time/cost from mesh volume. |
 | `blender_marker` | Printable AR marker card with QR + model hero. |
 | `blender_diorama` | Model on a soil/grass diorama base with mini trees. |
+| `blender_world` | Builds a themed low-poly world (city/farm/scifi/fantasy) with roads, buildings, trees, rocks, a **walkable WASD preview** and a collision STL. |
+| `blender_papercraft` | Unfolds a model into a printable A4 cut-and-fold net with numbered parts and glue tabs. |
+| `blender_printcheck` | Checks watertightness, non-manifold edges, overhangs and thin walls; writes a print report, 3MF, split parts and bed layout. |
+| `blender_meshdoctor` | Repairs a mesh: weld, fill holes, remove duplicate/degenerate faces, unify normals, then re-check printability. |
+| `blender_passport` | A4 model spec sheet: hero render, palette swatches, triangle/vertex counts, bounds, prompt and QR. |
+| `blender_prompts` | 45-prompt gallery by category plus a deterministic daily challenge. |
+| `blender_history` | Lists/searches every `blender_model` build in `history.json` and remixes one by id or index. |
+| `blender_accessibility` | WCAG contrast score and protanopia/deuteranopia/tritanopia simulations with fixes. |
+| `blender_text3d` | Extrudes pixel-font letters into a real 3D sign with GLB/OBJ/STL and preview. |
+| `blender_queue` | Renders up to 9 prompts in one pass with individual PNGs, a contact sheet and `queue.json`. |
 | `blender_prompt` | Parses Hinglish/Hindi prompts and returns a ready-to-use `blender_model` call. |
 | `blender_import` | Loads a GLB/OBJ/STL file, welds vertices, rescales/decimates and fixes the pivot; the result feeds paint/LOD/bake/share. |
 | `blender_sceneComposer` | Combines multiple models into one scene with a combined `scene.py` and `scene.json`. |
@@ -239,6 +249,11 @@ Every generated folder contains:
 | `model.glb` | glTF 2.0 binary — Blender, Godot, Unity, Three.js, any glTF viewer |
 | `model.obj` / `model.mtl` | Universal mesh + materials for older tools and slicers |
 | `model.stl` | Binary STL for 3D printing |
+| `model.usda` / `model.usdz` | USD text scene and 64-byte-aligned USDZ package |
+| `model.3mf` | Slicer-ready 3MF package |
+| `model-minecraft.json` | Minecraft Java block model |
+| `turntable.avi` | Uncompressed BI_RGB AVI video |
+| `spin.html` / `ar.html` | 360° spin page and AR model-viewer page |
 | `scene.py` | Blender 4.x/5.x Python: mesh, materials, lights, ground, animated camera |
 | `preview.html` | Offline WebGL viewer with all nine camera presets; no internet needed |
 | `render.png` / `render-<view>.png` | CPU-rendered PNG stills; transparent background supported |
@@ -270,6 +285,10 @@ Read the matching file when the task needs more than the quick path:
 | `modeling.md` | Prompt patterns, styles, colours, scale, material palette, quality checks, extending the library |
 | `cameras.md` | Choosing and tuning camera moves, preview controls, animation and render settings |
 | `studio-tools.md` | Animation presets, Material Lab presets and per-part colours, batch packs, combining tools |
+| `v3-studio.md` | v3.0.0 pack: 24 new kinds, geometry passes, mood, worlds, papercraft, print check, mesh doctor, passport, accessibility, prompts, history/remix, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations |
+| `game-tools.md` | LODs, collision, baking, share bundles and Hinglish prompts |
+| `import-tools.md` | GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes |
+| `pack-tools.md` | Blueprint, exploded, dice, transfer, variants, sprite, texture and hero tools |
 | `blender-scene.md` | How `scene.py` works, axis conversion, materials/lights, EEVEE, rendering, importing GLB |
 | `blender-android.md` | Building, packaging, installing and crash-debugging Blender for Android |
 | `3d-model-animation.md` | Low-poly modelling conventions, GLB/Three.js/Bpy animation guidance |

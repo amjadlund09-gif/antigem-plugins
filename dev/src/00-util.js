@@ -1,7 +1,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.8.0';
+const PLUGIN_VERSION = '3.0.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -54,19 +54,39 @@ const HINGLISH_KINDS = [
   ['human', ['insaan', 'इंसान', 'aadmi', 'आदमी', 'manav', 'मानव']],
   ['torus', ['challa', 'छल्ला']],
   ['sphere', ['gola', 'गोला']],
-  ['cube', ['ghana', 'घन']]
+  ['cube', ['ghana', 'घन']],
+  ['dog', ['kutta', 'कुत्ता', 'dog', 'puppy']],
+  ['cat', ['billi', 'बिल्ली', 'cat', 'kitten']],
+  ['horse', ['ghoda', 'घोड़ा', 'horse']],
+  ['bird', ['chidiya', 'चिड़िया', 'bird', 'pakshi', 'पक्षी']],
+  ['flower', ['phool', 'फूल', 'flower']],
+  ['cactus', ['cactus', 'कैक्टस', 'nagphani', 'नागफनी']],
+  ['burger', ['burger', 'बर्गर']],
+  ['pizza', ['pizza', 'पिज्जा', 'पिज़्ज़ा']],
+  ['cake', ['cake', 'केक']],
+  ['sofa', ['sofa', 'सोफा']],
+  ['bed', ['bed', 'बिस्तर', 'palang', 'पलंग']]
 ];
 
 const DEFAULT_COLORS = {
   car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
   tree: '#2F9E44', robot: '#9AA7B8', mug: '#F2F4F8', sword: '#C9D1DB',
   lamp: '#2A2E35', rocket: '#F2F4F8', plane: '#F2F4F8', human: '#2563EB',
-  cube: '#F28C28', sphere: '#2563EB', torus: '#7C3AED', abstract: '#F28C28'
+  cube: '#F28C28', sphere: '#2563EB', torus: '#7C3AED', abstract: '#F28C28',
+  dog: '#C98A5B', cat: '#8E8E93', horse: '#8B5A2B', bird: '#38BDF8',
+  palm: '#2F9E44', cactus: '#2E9E5B', rock: '#7A828E', bush: '#2F9E44',
+  flower: '#E84A8A', burger: '#D4A017', pizza: '#F28C28', cake: '#E0567A',
+  cupcake: '#F7B267', sofa: '#3B4A5A', bed: '#8B5A2B', bookshelf: '#7A4B24',
+  tvstand: '#7A4B24', axe: '#B8C2CF', bow: '#7A4B24', hammer: '#B8C2CF',
+  mace: '#B8C2CF', city: '#9AA7B8', loft: '#F28C28', text3d: '#F28C28'
 };
 
 const MODEL_KINDS = [
   'auto', 'car', 'chair', 'table', 'house', 'tree', 'robot', 'mug', 'sword',
-  'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract'
+  'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract',
+  'dog', 'cat', 'horse', 'bird', 'palm', 'cactus', 'rock', 'bush', 'flower',
+  'burger', 'pizza', 'cake', 'cupcake', 'sofa', 'bed', 'bookshelf', 'tvstand',
+  'axe', 'bow', 'hammer', 'mace', 'city', 'loft', 'text3d'
 ];
 
 const CAMERA_PRESETS = [
@@ -219,6 +239,7 @@ function detectKind(text, explicit) {
     ['chair', /\b(chair|seat|stool)\b/],
     ['table', /\b(table|desk|workbench)\b/],
     ['house', /\b(house|home|cottage|cabin|building|villa)\b/],
+    ['palm', /\b(palm|coconut tree)\b/],
     ['tree', /\b(tree|pine|plant|forest)\b/],
     ['robot', /\b(robot|mech|android|droid)\b/],
     ['mug', /\b(mug|cup|coffee cup|teacup)\b/],
@@ -227,6 +248,28 @@ function detectKind(text, explicit) {
     ['rocket', /\b(rocket|missile|spacecraft|spaceship)\b/],
     ['plane', /\b(plane|aircraft|airplane|jet|fighter)\b/],
     ['human', /\b(human|person|character|hero|figure)\b/],
+    ['dog', /\b(dog|puppy|pup|canine)\b/],
+    ['cat', /\b(cat|kitten|kitty|feline)\b/],
+    ['horse', /\b(horse|pony|stallion|mare)\b/],
+    ['bird', /\b(bird|parrot|sparrow|eagle|owl|penguin)\b/],
+    ['cactus', /\b(cactus|succulent)\b/],
+    ['rock', /\b(rock|boulder|stone|pebble)\b/],
+    ['bush', /\b(bush|shrub|hedge)\b/],
+    ['flower', /\b(flower|rose|tulip|daisy|sunflower)\b/],
+    ['cupcake', /\b(cupcake|muffin)\b/],
+    ['burger', /\b(burger|hamburger|cheeseburger)\b/],
+    ['pizza', /\b(pizza|piza)\b/],
+    ['cake', /\b(cake|birthday cake|wedding cake)\b/],
+    ['sofa', /\b(sofa|couch|settee)\b/],
+    ['bed', /\b(bed|bunk|mattress)\b/],
+    ['bookshelf', /\b(bookshelf|bookcase|shelf|shelves)\b/],
+    ['tvstand', /\b(tv stand|tv|television|media console)\b/],
+    ['axe', /\b(axe|ax|hatchet)\b/],
+    ['bow', /\b(bow|longbow|archery)\b/],
+    ['hammer', /\b(hammer|mallet)\b/],
+    ['mace', /\b(mace|spiked club)\b/],
+    ['city', /\b(city|town|street block|downtown|skyscraper)\b/],
+    ['loft', /\b(loft|vase|spline|curved shape)\b/],
     ['torus', /\b(torus|donut|doughnut|ring)\b/],
     ['sphere', /\b(sphere|ball|orb)\b/],
     ['cube', /\b(cube|box|block)\b/]

@@ -44,6 +44,26 @@ const ANIMATION_PRESETS = [
   {
     id: 'pop', label: 'Pop In', description: 'One-shot scale-in with a small overshoot; great for reveal shots.',
     tracks: ['scale'], loop: false, interpolation: 'BEZIER'
+  },
+  {
+    id: 'idle', label: 'Idle Breathing', description: 'Soft breathing with a tiny shoulder sway; ideal for characters and creatures.',
+    tracks: ['translation', 'scale'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'run', label: 'Run Cycle', description: 'Faster bob, forward lean and a strong stride rhythm.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'wave', label: 'Wave Hello', description: 'Friendly side-to-side wave with a small lift; good for mascots and toys.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'jump', label: 'Jump', description: 'One-shot crouch, jump and landing squash.',
+    tracks: ['translation', 'scale'], loop: false, interpolation: 'BEZIER'
+  },
+  {
+    id: 'drop', label: 'Physics Drop', description: 'One-shot gravity fall with a two-bounce landing; great for physics previews.',
+    tracks: ['translation', 'scale'], loop: false, interpolation: 'BEZIER'
   }
 ];
 
@@ -51,14 +71,19 @@ const ANIMATION_ALIASES = {
   none: 'none', off: 'none', static: 'none',
   spin: 'spin', rotate: 'spin', rotation: 'spin', turntable: 'spin', '360': 'spin',
   hover: 'hover', float: 'float', floating: 'hover', levitate: 'hover',
-  bob: 'bob', bounce: 'bob', idle: 'bob', breathing: 'bob',
+  bob: 'bob', bounce: 'bob',
   pulse: 'pulse', heartbeat: 'pulse', throb: 'pulse',
   tumble: 'tumble', roll: 'tumble', flip: 'tumble',
   sway: 'sway', swing: 'sway', rock: 'sway',
   drive: 'drive', driving: 'drive', engine: 'drive', suspension: 'drive',
-  walk: 'walk', walking: 'walk', walkcycle: 'walk', run: 'walk',
+  walk: 'walk', walking: 'walk', walkcycle: 'walk',
   'float-turn': 'float', floaty: 'float', orbit: 'float',
-  pop: 'pop', 'pop-in': 'pop', reveal: 'pop', appear: 'pop'
+  pop: 'pop', 'pop-in': 'pop', reveal: 'pop', appear: 'pop',
+  idle: 'idle', breathing: 'idle', breathe: 'idle',
+  run: 'run', running: 'run', sprint: 'run',
+  wave: 'wave', waving: 'wave', hello: 'wave', greet: 'wave',
+  jump: 'jump', jumping: 'jump', hop: 'jump',
+  drop: 'drop', falling: 'drop', gravity: 'drop', physics: 'drop'
 };
 
 function normalizeAnimation(value) {
@@ -103,6 +128,43 @@ function animationSample(name, t, amplitude, unit) {
   if (id === 'pop') {
     const s = t < 0.65 ? animationEaseOutBack(clamp(t / 0.65, 0, 1)) : 1;
     return { translation: zero, rotation: zero, scale: Math.max(0.01, s) };
+  }
+  if (id === 'idle') {
+    const breath = 1 + 0.022 * amp * Math.sin(t * tau);
+    return {
+      translation: [Math.sin(t * tau) * 0.008 * amp * u, 0, 0],
+      rotation: [0, 0, Math.sin(t * tau) * 0.018 * amp],
+      scale: breath
+    };
+  }
+  if (id === 'run') {
+    return {
+      translation: [0, Math.abs(Math.sin(t * tau * 2)) * 0.095 * amp * u, 0],
+      rotation: [0.06 * amp, 0, Math.sin(t * tau * 2) * 0.08 * amp],
+      scale: 1
+    };
+  }
+  if (id === 'wave') {
+    return {
+      translation: [0, Math.max(0, Math.sin(t * tau)) * 0.035 * amp * u, 0],
+      rotation: [0, 0, Math.sin(t * tau * 2) * 0.22 * amp],
+      scale: 1
+    };
+  }
+  if (id === 'jump') {
+    const arc = Math.sin(Math.PI * clamp(t, 0, 1));
+    const squash = t < 0.12 ? 1 - 0.12 * Math.sin((t / 0.12) * Math.PI) : (t > 0.82 ? 1 - 0.10 * Math.sin(((t - 0.82) / 0.18) * Math.PI) : 1);
+    return { translation: [0, arc * 0.70 * amp * u, 0], rotation: zero, scale: squash };
+  }
+  if (id === 'drop') {
+    const fall = clamp(t / 0.62, 0, 1);
+    let y = (1 - fall * fall) * 1.35 * amp * u;
+    if (t > 0.62) {
+      const b = (t - 0.62) / 0.38;
+      y = Math.abs(Math.sin(b * Math.PI * 2.2)) * (1 - b) * 0.16 * amp * u;
+    }
+    const squash = t > 0.62 ? 1 - 0.10 * Math.abs(Math.sin((t - 0.62) * Math.PI * 6)) * (1 - t) : 1;
+    return { translation: [0, y, 0], rotation: zero, scale: squash };
   }
   return { translation: zero, rotation: zero, scale: 1 };
 }
@@ -157,6 +219,7 @@ function buildAnimation(model, opts) {
     samples,
     tracks: preset.tracks.slice(),
     interpolation: preset.interpolation,
+    subAnimations: p50BuildSubAnimations(o.sub_animations || o.subAnimations),
     keys
   };
 }
@@ -183,6 +246,7 @@ function animationSummary(anim) {
     amplitude: anim.amplitude,
     tracks: anim.tracks,
     keyframes: anim.keys.length,
-    interpolation: anim.interpolation
+    interpolation: anim.interpolation,
+    sub_animations: anim.subAnimations || []
   };
 }

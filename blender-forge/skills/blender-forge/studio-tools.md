@@ -28,13 +28,26 @@ Input: `model_path` (folder or `scene.json`) **or** `prompt`/`kind`. Optional: `
 | `walk` | Body bob + hip sway | robots, characters (add leg rigging in Blender for a full walk) |
 | `float` | Hover + lazy full turn | drones, spaceships, showcase props |
 | `pop` | One-shot scale-in with overshoot | reveal shots, game pickups |
+| `idle` | Soft breathing loop | characters, creatures |
+| `run` | Faster body bob + forward lean | characters, creatures |
+| `wave` | Side-to-side greeting motion | characters, mascots |
+| `jump` | Crouch, leap, land | game characters, toys |
+| `drop` | Fall from above and settle | product reveals, physics props |
 | `none` | Removes the clip | resetting a scene |
 
-Aliases: `rotate`/`turntable`/`360` → `spin`; `bounce`/`idle` → `bob`; `swing`/`rock` → `sway`;
-`driving` → `drive`; `walking`/`run` → `walk`; `reveal`/`pop-in` → `pop`; `off`/`static` → `none`.
+Aliases: `rotate`/`turntable`/`360` → `spin`; `bounce` → `bob`; `breathing` → `idle`;
+`swing`/`rock` → `sway`; `driving` → `drive`; `walking` → `walk`; `running`/`sprint` → `run`;
+`waving`/`hello` → `wave`; `jumping`/`hop` → `jump`; `falling`/`gravity` → `drop`;
+`reveal`/`pop-in` → `pop`; `off`/`static` → `none`.
 
-Animation is whole-model: the root empty moves, so wheels and limbs do not rotate independently
-yet. That is intentional for v2.8.0 — the model is a single mesh with material groups.
+The main clip animates the root. For independent part motion use `sub_animations`:
+
+```json
+{"tool":"blender_animation","args":{"model_path":".../scene.json","animation":"spin","sub_animations":{"wheel":"spin","flag":"wave","button":"pulse"}}}
+```
+
+Sub-animations are written to `animation.json`, `scene.py` (as `BF_Sub_*` actions) and
+`scene.json`, so they survive camera/paint/render passes.
 
 ## blender_paint
 

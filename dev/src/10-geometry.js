@@ -93,7 +93,9 @@ class Scene {
     return this.meshes.get(k);
   }
   box(key, center, size, rot) {
-    addBox(this.mesh(key), center, size, rot);
+    const bevel = this.spec && this.spec.bevel;
+    if (bevel) addBeveledBox(this.mesh(key), center, size, rot, Number(bevel) * Math.min(size[0], size[1], size[2]));
+    else addBox(this.mesh(key), center, size, rot);
   }
   cylinder(key, center, radius, height, axis, segments, opts) {
     addCylinder(this.mesh(key), center, radius, height, axis, segments, opts);
@@ -213,6 +215,40 @@ function addBox(m, center, size, rot) {
     [5, 1, 2, 6], [3, 7, 6, 2], [0, 1, 5, 4]
   ];
   for (const f of faces) faceOut(m, [pts[f[0]], pts[f[1]], pts[f[2]], pts[f[3]]], center);
+}
+
+function addBeveledBox(m, center, size, rot, bevel) {
+  const hx = size[0] / 2, hy = size[1] / 2, hz = size[2] / 2;
+  const b = Math.min(Math.abs(Number(bevel) || 0), Math.min(hx, hy, hz) * 0.45);
+  if (b < 1e-5) { addBox(m, center, size, rot); return; }
+  const X = Math.max(1e-5, hx - b), Y = Math.max(1e-5, hy - b), Z = Math.max(1e-5, hz - b);
+  const P = (x, y, z) => {
+    const p = rot ? rotatePoint([x, y, z], rot) : [x, y, z];
+    return [p[0] + center[0], p[1] + center[1], p[2] + center[2]];
+  };
+  const quad = (pts) => faceOut(m, pts.map((p) => P(p[0], p[1], p[2])), center);
+  const tri = (pts) => faceOut(m, pts.map((p) => P(p[0], p[1], p[2])), center);
+  // Six inset face rectangles.
+  quad([[hx, -Y, -Z], [hx, Y, -Z], [hx, Y, Z], [hx, -Y, Z]]);
+  quad([[-hx, -Y, -Z], [-hx, -Y, Z], [-hx, Y, Z], [-hx, Y, -Z]]);
+  quad([[-X, hy, -Z], [-X, hy, Z], [X, hy, Z], [X, hy, -Z]]);
+  quad([[-X, -hy, -Z], [X, -hy, -Z], [X, -hy, Z], [-X, -hy, Z]]);
+  quad([[-X, -Y, hz], [X, -Y, hz], [X, Y, hz], [-X, Y, hz]]);
+  quad([[-X, -Y, -hz], [-X, Y, -hz], [X, Y, -hz], [X, -Y, -hz]]);
+  // Twelve chamfer strips (one per box edge).
+  for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    quad([[-X, sy * hy, sz * Z], [X, sy * hy, sz * Z], [X, sy * Y, sz * hz], [-X, sy * Y, sz * hz]]);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    quad([[sx * hx, -Y, sz * Z], [sx * hx, Y, sz * Z], [sx * X, Y, sz * hz], [sx * X, -Y, sz * hz]]);
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    quad([[sx * hx, sy * Y, -Z], [sx * hx, sy * Y, Z], [sx * X, sy * hy, Z], [sx * X, sy * hy, -Z]]);
+  }
+  // Eight corner triangles.
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    tri([[sx * hx, sy * Y, sz * Z], [sx * X, sy * hy, sz * Z], [sx * X, sy * Y, sz * hz]]);
+  }
 }
 
 function addCylinder(m, center, radius, height, axis, segments, opts) {
@@ -374,8 +410,9 @@ function normalizeSpec(args) {
   const kind = detectKind(prompt, args.kind);
   const style = detectStyle(prompt, args.style, kind);
   const detected = detectColor(prompt);
-  const color = normalizeColorInput(args.color) || detected || DEFAULT_COLORS[kind] || '#D62828';
-  const accent = normalizeColorInput(args.accent_color) || shade(color, 0.32);
+  const explicitColor = normalizeColorInput(args.color);
+  let color = explicitColor || detected || DEFAULT_COLORS[kind] || '#D62828';
+  let accent = normalizeColorInput(args.accent_color) || shade(color, 0.32);
   const scale = safeScale(args.scale);
   let name = String(args.name || '').trim();
   if (!name) {
@@ -389,5 +426,46 @@ function normalizeSpec(args) {
   else if (typeof args.smart_smooth === 'number') smartSmooth = args.smart_smooth;
   if (args.smooth_angle != null) smartSmooth = Number(args.smooth_angle) || smartSmooth;
   smartSmooth = smartSmooth ? clamp(smartSmooth, 5, 90) : 0;
-  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name, smooth, smartSmooth };
+
+  const detailRaw = String(args.detail || args.detail_level || 'medium').toLowerCase();
+  const detail = ['low', 'medium', 'high'].includes(detailRaw) ? detailRaw : 'medium';
+  let bevel = 0;
+  if (args.bevel === true || args.bevel === 'true') bevel = 0.08;
+  else if (args.bevel != null && args.bevel !== false) {
+    const bv = Number(args.bevel);
+    bevel = bv > 0 ? clamp(bv, 0.01, 0.3) : 0;
+  }
+  const propRaw = String(args.proportions || args.proportion || '').toLowerCase();
+  const proportions = ['realistic', 'cartoon', 'chibi'].includes(propRaw) ? propRaw : '';
+  const character = args.character || null;
+  const vehicleOptions = args.vehicle_options || args.vehicleOptions || null;
+  const detailPass = args.detail_pass === true || args.detailPass === true;
+  const outline = args.outline === true || args.outline === 'true';
+  let voxel = 0;
+  if (args.voxel === true || args.voxel === 'true') voxel = 12;
+  else if (args.voxel) voxel = clamp(Math.round(Number(args.voxel)) || 12, 5, 22);
+  const cleanTopology = args.clean_topology === true || args.cleanTopology === true;
+  const shadeBands = clamp(Math.round(Number(args.shade_bands || args.shadeBands)) || 0, 0, 8);
+  const fakeAo = args.fake_ao === true || args.fakeAo === true;
+  const loftSections = Array.isArray(args.loft_sections) ? args.loft_sections : (Array.isArray(args.sections) ? args.sections : null);
+
+  const moodRequested = args.mood ? String(args.mood).toLowerCase() : '';
+  let mood = null;
+  if (moodRequested === 'auto' || moodRequested === '') mood = p50DetectMood(prompt);
+  else if (P50_MOODS[moodRequested]) mood = moodRequested;
+  let autoGrade = null;
+  if (mood) {
+    const info = p50MoodInfo(mood);
+    if (info) {
+      if (!explicitColor && !detected) color = info.palette[0];
+      if (!normalizeColorInput(args.accent_color)) accent = info.palette[1];
+      autoGrade = info.grade;
+    }
+  }
+  return {
+    prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(),
+    scale, name, smooth, smartSmooth,
+    detail, bevel, proportions, character, vehicleOptions, detailPass, outline, voxel,
+    cleanTopology, shadeBands, fakeAo, loftSections, mood, autoGrade
+  };
 }

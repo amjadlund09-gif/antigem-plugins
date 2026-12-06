@@ -25,7 +25,9 @@ src/37-pack10.js     Ten-Pack helpers and tools
 src/38-pack5.js      cutaway, mirror/array, brand kit, scale reference
 src/39-deca.js       Deca Pack tools + PNG/DEFLATE decoder
 src/40-deca2.js      Deca Pack 2 tools
-src/40-preview.js    offline WebGL viewer
+src/40-preview.js    offline WebGL viewer (walk mode included)
+src/41-pack50.js     v3 model families, geometry passes, mood, text/world/sub-animation builders
+src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passport/accessibility/prompts/history/queue tools
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
 build.py             concatenates src/*.js -> worker.js
@@ -46,6 +48,8 @@ test/v23.js          Graphics Pack tests
 test/v24.js          Deca Pack tests
 test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
+test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
+test/smoke50.js      quick v3 smoke run (all new kinds and tools)
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -71,6 +75,7 @@ node test/v23.js
 node test/v24.js
 node test/v25.js
 node test/v26.js
+node test/v27.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

@@ -66,6 +66,13 @@ if (typeof module !== 'undefined' && module.exports) {
     buildBlueprintSvg, buildExplodedModel,
     rollDice, composeSpriteSheet, makeTextureModel, scoreStillPixels,
     FESTIVAL_PRESETS, normalizeFestival, festivalItems, festivalCatalog,
+    exportUSDA, exportUSDZ, exportMinecraftModel, export3MF, encodeAVI,
+    p50RecalcModel, p50CleanTopology, p50VoxelizeModel, p50AddOutline, p50DetectMood,
+    p50BuildTextModel, p50BuildWorldModel, p50BuildSubAnimations,
+    analyzePrintModel, p50DoctorModel, p50BedLayout, p50SplitParts, p50PaperNet,
+    p50BuildPassport, p50AccessibilityReport, p50PromptGallery, p50DailyPrompt,
+    toolWorld, toolPapercraft, toolPrintcheck, toolMeshdoctor, toolPassport,
+    toolPrompts, toolHistory, toolAccessibility, toolText3d, toolQueue,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

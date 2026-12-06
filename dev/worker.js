@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.8.0';
+const PLUGIN_VERSION = '3.0.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -56,19 +56,39 @@ const HINGLISH_KINDS = [
   ['human', ['insaan', 'इंसान', 'aadmi', 'आदमी', 'manav', 'मानव']],
   ['torus', ['challa', 'छल्ला']],
   ['sphere', ['gola', 'गोला']],
-  ['cube', ['ghana', 'घन']]
+  ['cube', ['ghana', 'घन']],
+  ['dog', ['kutta', 'कुत्ता', 'dog', 'puppy']],
+  ['cat', ['billi', 'बिल्ली', 'cat', 'kitten']],
+  ['horse', ['ghoda', 'घोड़ा', 'horse']],
+  ['bird', ['chidiya', 'चिड़िया', 'bird', 'pakshi', 'पक्षी']],
+  ['flower', ['phool', 'फूल', 'flower']],
+  ['cactus', ['cactus', 'कैक्टस', 'nagphani', 'नागफनी']],
+  ['burger', ['burger', 'बर्गर']],
+  ['pizza', ['pizza', 'पिज्जा', 'पिज़्ज़ा']],
+  ['cake', ['cake', 'केक']],
+  ['sofa', ['sofa', 'सोफा']],
+  ['bed', ['bed', 'बिस्तर', 'palang', 'पलंग']]
 ];
 
 const DEFAULT_COLORS = {
   car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
   tree: '#2F9E44', robot: '#9AA7B8', mug: '#F2F4F8', sword: '#C9D1DB',
   lamp: '#2A2E35', rocket: '#F2F4F8', plane: '#F2F4F8', human: '#2563EB',
-  cube: '#F28C28', sphere: '#2563EB', torus: '#7C3AED', abstract: '#F28C28'
+  cube: '#F28C28', sphere: '#2563EB', torus: '#7C3AED', abstract: '#F28C28',
+  dog: '#C98A5B', cat: '#8E8E93', horse: '#8B5A2B', bird: '#38BDF8',
+  palm: '#2F9E44', cactus: '#2E9E5B', rock: '#7A828E', bush: '#2F9E44',
+  flower: '#E84A8A', burger: '#D4A017', pizza: '#F28C28', cake: '#E0567A',
+  cupcake: '#F7B267', sofa: '#3B4A5A', bed: '#8B5A2B', bookshelf: '#7A4B24',
+  tvstand: '#7A4B24', axe: '#B8C2CF', bow: '#7A4B24', hammer: '#B8C2CF',
+  mace: '#B8C2CF', city: '#9AA7B8', loft: '#F28C28', text3d: '#F28C28'
 };
 
 const MODEL_KINDS = [
   'auto', 'car', 'chair', 'table', 'house', 'tree', 'robot', 'mug', 'sword',
-  'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract'
+  'lamp', 'rocket', 'plane', 'human', 'cube', 'sphere', 'torus', 'abstract',
+  'dog', 'cat', 'horse', 'bird', 'palm', 'cactus', 'rock', 'bush', 'flower',
+  'burger', 'pizza', 'cake', 'cupcake', 'sofa', 'bed', 'bookshelf', 'tvstand',
+  'axe', 'bow', 'hammer', 'mace', 'city', 'loft', 'text3d'
 ];
 
 const CAMERA_PRESETS = [
@@ -221,6 +241,7 @@ function detectKind(text, explicit) {
     ['chair', /\b(chair|seat|stool)\b/],
     ['table', /\b(table|desk|workbench)\b/],
     ['house', /\b(house|home|cottage|cabin|building|villa)\b/],
+    ['palm', /\b(palm|coconut tree)\b/],
     ['tree', /\b(tree|pine|plant|forest)\b/],
     ['robot', /\b(robot|mech|android|droid)\b/],
     ['mug', /\b(mug|cup|coffee cup|teacup)\b/],
@@ -229,6 +250,28 @@ function detectKind(text, explicit) {
     ['rocket', /\b(rocket|missile|spacecraft|spaceship)\b/],
     ['plane', /\b(plane|aircraft|airplane|jet|fighter)\b/],
     ['human', /\b(human|person|character|hero|figure)\b/],
+    ['dog', /\b(dog|puppy|pup|canine)\b/],
+    ['cat', /\b(cat|kitten|kitty|feline)\b/],
+    ['horse', /\b(horse|pony|stallion|mare)\b/],
+    ['bird', /\b(bird|parrot|sparrow|eagle|owl|penguin)\b/],
+    ['cactus', /\b(cactus|succulent)\b/],
+    ['rock', /\b(rock|boulder|stone|pebble)\b/],
+    ['bush', /\b(bush|shrub|hedge)\b/],
+    ['flower', /\b(flower|rose|tulip|daisy|sunflower)\b/],
+    ['cupcake', /\b(cupcake|muffin)\b/],
+    ['burger', /\b(burger|hamburger|cheeseburger)\b/],
+    ['pizza', /\b(pizza|piza)\b/],
+    ['cake', /\b(cake|birthday cake|wedding cake)\b/],
+    ['sofa', /\b(sofa|couch|settee)\b/],
+    ['bed', /\b(bed|bunk|mattress)\b/],
+    ['bookshelf', /\b(bookshelf|bookcase|shelf|shelves)\b/],
+    ['tvstand', /\b(tv stand|tv|television|media console)\b/],
+    ['axe', /\b(axe|ax|hatchet)\b/],
+    ['bow', /\b(bow|longbow|archery)\b/],
+    ['hammer', /\b(hammer|mallet)\b/],
+    ['mace', /\b(mace|spiked club)\b/],
+    ['city', /\b(city|town|street block|downtown|skyscraper)\b/],
+    ['loft', /\b(loft|vase|spline|curved shape)\b/],
     ['torus', /\b(torus|donut|doughnut|ring)\b/],
     ['sphere', /\b(sphere|ball|orb)\b/],
     ['cube', /\b(cube|box|block)\b/]
@@ -397,7 +440,9 @@ class Scene {
     return this.meshes.get(k);
   }
   box(key, center, size, rot) {
-    addBox(this.mesh(key), center, size, rot);
+    const bevel = this.spec && this.spec.bevel;
+    if (bevel) addBeveledBox(this.mesh(key), center, size, rot, Number(bevel) * Math.min(size[0], size[1], size[2]));
+    else addBox(this.mesh(key), center, size, rot);
   }
   cylinder(key, center, radius, height, axis, segments, opts) {
     addCylinder(this.mesh(key), center, radius, height, axis, segments, opts);
@@ -517,6 +562,40 @@ function addBox(m, center, size, rot) {
     [5, 1, 2, 6], [3, 7, 6, 2], [0, 1, 5, 4]
   ];
   for (const f of faces) faceOut(m, [pts[f[0]], pts[f[1]], pts[f[2]], pts[f[3]]], center);
+}
+
+function addBeveledBox(m, center, size, rot, bevel) {
+  const hx = size[0] / 2, hy = size[1] / 2, hz = size[2] / 2;
+  const b = Math.min(Math.abs(Number(bevel) || 0), Math.min(hx, hy, hz) * 0.45);
+  if (b < 1e-5) { addBox(m, center, size, rot); return; }
+  const X = Math.max(1e-5, hx - b), Y = Math.max(1e-5, hy - b), Z = Math.max(1e-5, hz - b);
+  const P = (x, y, z) => {
+    const p = rot ? rotatePoint([x, y, z], rot) : [x, y, z];
+    return [p[0] + center[0], p[1] + center[1], p[2] + center[2]];
+  };
+  const quad = (pts) => faceOut(m, pts.map((p) => P(p[0], p[1], p[2])), center);
+  const tri = (pts) => faceOut(m, pts.map((p) => P(p[0], p[1], p[2])), center);
+  // Six inset face rectangles.
+  quad([[hx, -Y, -Z], [hx, Y, -Z], [hx, Y, Z], [hx, -Y, Z]]);
+  quad([[-hx, -Y, -Z], [-hx, -Y, Z], [-hx, Y, Z], [-hx, Y, -Z]]);
+  quad([[-X, hy, -Z], [-X, hy, Z], [X, hy, Z], [X, hy, -Z]]);
+  quad([[-X, -hy, -Z], [X, -hy, -Z], [X, -hy, Z], [-X, -hy, Z]]);
+  quad([[-X, -Y, hz], [X, -Y, hz], [X, Y, hz], [-X, Y, hz]]);
+  quad([[-X, -Y, -hz], [-X, Y, -hz], [X, Y, -hz], [X, -Y, -hz]]);
+  // Twelve chamfer strips (one per box edge).
+  for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    quad([[-X, sy * hy, sz * Z], [X, sy * hy, sz * Z], [X, sy * Y, sz * hz], [-X, sy * Y, sz * hz]]);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    quad([[sx * hx, -Y, sz * Z], [sx * hx, Y, sz * Z], [sx * X, Y, sz * hz], [sx * X, -Y, sz * hz]]);
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    quad([[sx * hx, sy * Y, -Z], [sx * hx, sy * Y, Z], [sx * X, sy * hy, Z], [sx * X, sy * hy, -Z]]);
+  }
+  // Eight corner triangles.
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    tri([[sx * hx, sy * Y, sz * Z], [sx * X, sy * hy, sz * Z], [sx * X, sy * Y, sz * hz]]);
+  }
 }
 
 function addCylinder(m, center, radius, height, axis, segments, opts) {
@@ -678,8 +757,9 @@ function normalizeSpec(args) {
   const kind = detectKind(prompt, args.kind);
   const style = detectStyle(prompt, args.style, kind);
   const detected = detectColor(prompt);
-  const color = normalizeColorInput(args.color) || detected || DEFAULT_COLORS[kind] || '#D62828';
-  const accent = normalizeColorInput(args.accent_color) || shade(color, 0.32);
+  const explicitColor = normalizeColorInput(args.color);
+  let color = explicitColor || detected || DEFAULT_COLORS[kind] || '#D62828';
+  let accent = normalizeColorInput(args.accent_color) || shade(color, 0.32);
   const scale = safeScale(args.scale);
   let name = String(args.name || '').trim();
   if (!name) {
@@ -693,7 +773,48 @@ function normalizeSpec(args) {
   else if (typeof args.smart_smooth === 'number') smartSmooth = args.smart_smooth;
   if (args.smooth_angle != null) smartSmooth = Number(args.smooth_angle) || smartSmooth;
   smartSmooth = smartSmooth ? clamp(smartSmooth, 5, 90) : 0;
-  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name, smooth, smartSmooth };
+
+  const detailRaw = String(args.detail || args.detail_level || 'medium').toLowerCase();
+  const detail = ['low', 'medium', 'high'].includes(detailRaw) ? detailRaw : 'medium';
+  let bevel = 0;
+  if (args.bevel === true || args.bevel === 'true') bevel = 0.08;
+  else if (args.bevel != null && args.bevel !== false) {
+    const bv = Number(args.bevel);
+    bevel = bv > 0 ? clamp(bv, 0.01, 0.3) : 0;
+  }
+  const propRaw = String(args.proportions || args.proportion || '').toLowerCase();
+  const proportions = ['realistic', 'cartoon', 'chibi'].includes(propRaw) ? propRaw : '';
+  const character = args.character || null;
+  const vehicleOptions = args.vehicle_options || args.vehicleOptions || null;
+  const detailPass = args.detail_pass === true || args.detailPass === true;
+  const outline = args.outline === true || args.outline === 'true';
+  let voxel = 0;
+  if (args.voxel === true || args.voxel === 'true') voxel = 12;
+  else if (args.voxel) voxel = clamp(Math.round(Number(args.voxel)) || 12, 5, 22);
+  const cleanTopology = args.clean_topology === true || args.cleanTopology === true;
+  const shadeBands = clamp(Math.round(Number(args.shade_bands || args.shadeBands)) || 0, 0, 8);
+  const fakeAo = args.fake_ao === true || args.fakeAo === true;
+  const loftSections = Array.isArray(args.loft_sections) ? args.loft_sections : (Array.isArray(args.sections) ? args.sections : null);
+
+  const moodRequested = args.mood ? String(args.mood).toLowerCase() : '';
+  let mood = null;
+  if (moodRequested === 'auto' || moodRequested === '') mood = p50DetectMood(prompt);
+  else if (P50_MOODS[moodRequested]) mood = moodRequested;
+  let autoGrade = null;
+  if (mood) {
+    const info = p50MoodInfo(mood);
+    if (info) {
+      if (!explicitColor && !detected) color = info.palette[0];
+      if (!normalizeColorInput(args.accent_color)) accent = info.palette[1];
+      autoGrade = info.grade;
+    }
+  }
+  return {
+    prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(),
+    scale, name, smooth, smartSmooth,
+    detail, bevel, proportions, character, vehicleOptions, detailPass, outline, voxel,
+    cleanTopology, shadeBands, fakeAo, loftSections, mood, autoGrade
+  };
 }
 
 /* ===== 20-models.js ===== */
@@ -936,17 +1057,32 @@ function buildPlane(s) {
   s.cylinder('dark', [0.15, 0.78, -1.28], 0.16, 0.10, 'y', 12);
 }
 
-function buildHuman(s) {
-  s.sphere('skin', [0, 1.70, 0], 0.17, 14, 9);
-  s.cylinder('skin', [0, 1.51, 0], 0.06, 0.18, 'y', 10);
-  s.box('paint', [0, 1.18, 0], [0.42, 0.58, 0.24]);
+function buildHuman(s, spec) {
+  const prop = spec && spec.proportions;
+  const chibi = prop === 'chibi';
+  const cartoon = prop === 'cartoon';
+  const headR = chibi ? 0.27 : cartoon ? 0.21 : 0.17;
+  const legH = chibi ? 0.46 : cartoon ? 0.62 : 0.88;
+  const torsoH = chibi ? 0.48 : cartoon ? 0.56 : 0.62;
+  const torsoW = chibi ? 0.50 : cartoon ? 0.46 : 0.42;
+  const torsoD = chibi ? 0.30 : cartoon ? 0.27 : 0.24;
+  const legX = chibi ? 0.14 : 0.12;
+  const armR = chibi ? 0.085 : 0.07;
+  const torsoY = legH + torsoH / 2;
+  const headY = legH + torsoH + headR + 0.025;
+  const shoulderY = torsoY + torsoH * 0.34;
+  s.sphere('skin', [0, headY, 0], headR, 14, 9);
+  s.cylinder('skin', [0, legH + torsoH + 0.01, 0], headR * 0.36, 0.16, 'y', 10);
+  s.box('paint', [0, torsoY, 0], [torsoW, torsoH, torsoD]);
   for (const side of [-1, 1]) {
-    s.cylinder('paint', [side * 0.30, 1.22, 0], 0.07, 0.58, 'y', 10);
-    s.sphere('skin', [side * 0.30, 0.91, 0], 0.075, 10, 7);
-    s.cylinder('dark', [side * 0.12, 0.46, 0], 0.085, 0.72, 'y', 10);
-    s.box('dark', [side * 0.12, 0.06, 0.05], [0.18, 0.12, 0.30]);
+    s.cylinder('paint', [side * (torsoW / 2 + armR * 0.8), shoulderY, 0], armR, torsoH * 0.92, 'y', 10);
+    s.sphere('skin', [side * (torsoW / 2 + armR * 0.8), shoulderY - torsoH * 0.46, 0], armR * 1.02, 10, 7);
+    s.cylinder('dark', [side * legX, legH / 2, 0], legX * 0.72, legH, 'y', 10);
+    s.box('dark', [side * legX, 0.06, 0.05], [legX * 1.55, 0.12, legX * 2.6]);
   }
-  s.box('accent', [0, 1.20, 0.13], [0.22, 0.26, 0.02]);
+  s.box('accent', [0, torsoY + torsoH * 0.06, torsoD / 2 + 0.005], [torsoW * 0.52, torsoH * 0.44, 0.02]);
+  s.box('dark', [0, torsoY - torsoH * 0.44, 0], [torsoW * 1.02, 0.06, torsoD * 1.02]);
+  if (chibi) s.box('accent', [0, headY + headR * 0.72, 0], [headR * 1.1, headR * 0.28, headR * 1.05]);
 }
 
 function buildPrimitive(s, spec) {
@@ -963,7 +1099,17 @@ function buildAbstract(s) {
 }
 
 function buildModel(args) {
-  const spec = normalizeSpec(args || {});
+  const a = args || {};
+  const spec = normalizeSpec(a);
+  if (spec.kind === 'text3d') {
+    const model = p50BuildTextModel(a.text || a.value || 'FORGE', {
+      color: spec.color, accent_color: spec.accent, size: a.size, depth: a.depth, name: spec.name, prompt: spec.prompt
+    });
+    model.spec = spec;
+    model.color = spec.color;
+    model.accent = spec.accent;
+    return model;
+  }
   const scene = new Scene(spec);
   switch (spec.kind) {
     case 'car': buildCar(scene, spec); break;
@@ -977,16 +1123,57 @@ function buildModel(args) {
     case 'lamp': buildLamp(scene); break;
     case 'rocket': buildRocket(scene); break;
     case 'plane': buildPlane(scene); break;
-    case 'human': buildHuman(scene); break;
+    case 'human': buildHuman(scene, spec); break;
+    case 'dog': buildDog(scene, spec); break;
+    case 'cat': buildCat(scene, spec); break;
+    case 'horse': buildHorse(scene, spec); break;
+    case 'bird': buildBird(scene, spec); break;
+    case 'palm': buildPalm(scene, spec); break;
+    case 'cactus': buildCactus(scene, spec); break;
+    case 'rock': buildRock(scene, spec); break;
+    case 'bush': buildBush(scene, spec); break;
+    case 'flower': buildFlower(scene, spec); break;
+    case 'burger': buildBurger(scene, spec); break;
+    case 'pizza': buildPizza(scene, spec); break;
+    case 'cake': buildCake(scene, spec); break;
+    case 'cupcake': buildCupcake(scene, spec); break;
+    case 'sofa': buildSofa(scene, spec); break;
+    case 'bed': buildBed(scene, spec); break;
+    case 'bookshelf': buildBookshelf(scene, spec); break;
+    case 'tvstand': buildTvStand(scene, spec); break;
+    case 'axe': buildAxe(scene, spec); break;
+    case 'bow': buildBow(scene, spec); break;
+    case 'hammer': buildHammer(scene, spec); break;
+    case 'mace': buildMace(scene, spec); break;
+    case 'city': buildCity(scene, spec); break;
+    case 'loft': buildLoft(scene, spec); break;
     case 'sphere': case 'torus': case 'cube': buildPrimitive(scene, spec); break;
     default: buildAbstract(scene); break;
   }
-  const built = scene.finish();
+  if (spec.kind === 'car' && spec.vehicleOptions) p50ApplyVehicleOptions(scene, spec);
+  if (spec.kind === 'human' && spec.character) p50ApplyCharacterOptions(scene, spec);
+  if (spec.detailPass) p50ApplyDetailPass(scene, spec);
+
+  let built = scene.finish();
   built.spec = spec;
   built.smooth = !!spec.smooth;
   built.smartSmooth = spec.smartSmooth || 0;
-  if (spec.smartSmooth > 0) return smartSmoothModel(built, { angle: spec.smartSmooth });
-  if (spec.smooth) return smoothModel(built);
+  if (spec.cleanTopology) built = p50CleanTopology(built);
+  if (spec.detail === 'high') built = p50SubdivideModel(built, 1);
+  else if (spec.detail === 'low') built = decimateModel(built, 0.55);
+  if (spec.voxel) built = p50VoxelizeModel(built, spec.voxel);
+  built.spec = spec;
+  built.smooth = !!spec.smooth;
+  built.smartSmooth = spec.smartSmooth || 0;
+  if (!spec.voxel) {
+    if (spec.smartSmooth > 0) built = smartSmoothModel(built, { angle: spec.smartSmooth });
+    else if (spec.smooth) built = smoothModel(built);
+  }
+  built.spec = spec;
+  built.smooth = !!(built.smooth || spec.smooth || spec.smartSmooth > 0);
+  built.smartSmooth = spec.smartSmooth || built.smartSmooth || 0;
+  if (spec.outline) built = p50AddOutline(built, 0.022);
+  built.spec = spec;
   return built;
 }
 
@@ -1746,6 +1933,26 @@ const ANIMATION_PRESETS = [
   {
     id: 'pop', label: 'Pop In', description: 'One-shot scale-in with a small overshoot; great for reveal shots.',
     tracks: ['scale'], loop: false, interpolation: 'BEZIER'
+  },
+  {
+    id: 'idle', label: 'Idle Breathing', description: 'Soft breathing with a tiny shoulder sway; ideal for characters and creatures.',
+    tracks: ['translation', 'scale'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'run', label: 'Run Cycle', description: 'Faster bob, forward lean and a strong stride rhythm.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'wave', label: 'Wave Hello', description: 'Friendly side-to-side wave with a small lift; good for mascots and toys.',
+    tracks: ['translation', 'rotation'], loop: true, interpolation: 'BEZIER'
+  },
+  {
+    id: 'jump', label: 'Jump', description: 'One-shot crouch, jump and landing squash.',
+    tracks: ['translation', 'scale'], loop: false, interpolation: 'BEZIER'
+  },
+  {
+    id: 'drop', label: 'Physics Drop', description: 'One-shot gravity fall with a two-bounce landing; great for physics previews.',
+    tracks: ['translation', 'scale'], loop: false, interpolation: 'BEZIER'
   }
 ];
 
@@ -1753,14 +1960,19 @@ const ANIMATION_ALIASES = {
   none: 'none', off: 'none', static: 'none',
   spin: 'spin', rotate: 'spin', rotation: 'spin', turntable: 'spin', '360': 'spin',
   hover: 'hover', float: 'float', floating: 'hover', levitate: 'hover',
-  bob: 'bob', bounce: 'bob', idle: 'bob', breathing: 'bob',
+  bob: 'bob', bounce: 'bob',
   pulse: 'pulse', heartbeat: 'pulse', throb: 'pulse',
   tumble: 'tumble', roll: 'tumble', flip: 'tumble',
   sway: 'sway', swing: 'sway', rock: 'sway',
   drive: 'drive', driving: 'drive', engine: 'drive', suspension: 'drive',
-  walk: 'walk', walking: 'walk', walkcycle: 'walk', run: 'walk',
+  walk: 'walk', walking: 'walk', walkcycle: 'walk',
   'float-turn': 'float', floaty: 'float', orbit: 'float',
-  pop: 'pop', 'pop-in': 'pop', reveal: 'pop', appear: 'pop'
+  pop: 'pop', 'pop-in': 'pop', reveal: 'pop', appear: 'pop',
+  idle: 'idle', breathing: 'idle', breathe: 'idle',
+  run: 'run', running: 'run', sprint: 'run',
+  wave: 'wave', waving: 'wave', hello: 'wave', greet: 'wave',
+  jump: 'jump', jumping: 'jump', hop: 'jump',
+  drop: 'drop', falling: 'drop', gravity: 'drop', physics: 'drop'
 };
 
 function normalizeAnimation(value) {
@@ -1805,6 +2017,43 @@ function animationSample(name, t, amplitude, unit) {
   if (id === 'pop') {
     const s = t < 0.65 ? animationEaseOutBack(clamp(t / 0.65, 0, 1)) : 1;
     return { translation: zero, rotation: zero, scale: Math.max(0.01, s) };
+  }
+  if (id === 'idle') {
+    const breath = 1 + 0.022 * amp * Math.sin(t * tau);
+    return {
+      translation: [Math.sin(t * tau) * 0.008 * amp * u, 0, 0],
+      rotation: [0, 0, Math.sin(t * tau) * 0.018 * amp],
+      scale: breath
+    };
+  }
+  if (id === 'run') {
+    return {
+      translation: [0, Math.abs(Math.sin(t * tau * 2)) * 0.095 * amp * u, 0],
+      rotation: [0.06 * amp, 0, Math.sin(t * tau * 2) * 0.08 * amp],
+      scale: 1
+    };
+  }
+  if (id === 'wave') {
+    return {
+      translation: [0, Math.max(0, Math.sin(t * tau)) * 0.035 * amp * u, 0],
+      rotation: [0, 0, Math.sin(t * tau * 2) * 0.22 * amp],
+      scale: 1
+    };
+  }
+  if (id === 'jump') {
+    const arc = Math.sin(Math.PI * clamp(t, 0, 1));
+    const squash = t < 0.12 ? 1 - 0.12 * Math.sin((t / 0.12) * Math.PI) : (t > 0.82 ? 1 - 0.10 * Math.sin(((t - 0.82) / 0.18) * Math.PI) : 1);
+    return { translation: [0, arc * 0.70 * amp * u, 0], rotation: zero, scale: squash };
+  }
+  if (id === 'drop') {
+    const fall = clamp(t / 0.62, 0, 1);
+    let y = (1 - fall * fall) * 1.35 * amp * u;
+    if (t > 0.62) {
+      const b = (t - 0.62) / 0.38;
+      y = Math.abs(Math.sin(b * Math.PI * 2.2)) * (1 - b) * 0.16 * amp * u;
+    }
+    const squash = t > 0.62 ? 1 - 0.10 * Math.abs(Math.sin((t - 0.62) * Math.PI * 6)) * (1 - t) : 1;
+    return { translation: [0, y, 0], rotation: zero, scale: squash };
   }
   return { translation: zero, rotation: zero, scale: 1 };
 }
@@ -1859,6 +2108,7 @@ function buildAnimation(model, opts) {
     samples,
     tracks: preset.tracks.slice(),
     interpolation: preset.interpolation,
+    subAnimations: p50BuildSubAnimations(o.sub_animations || o.subAnimations),
     keys
   };
 }
@@ -1885,7 +2135,8 @@ function animationSummary(anim) {
     amplitude: anim.amplitude,
     tracks: anim.tracks,
     keyframes: anim.keys.length,
-    interpolation: anim.interpolation
+    interpolation: anim.interpolation,
+    sub_animations: anim.subAnimations || []
   };
 }
 
@@ -4370,18 +4621,30 @@ function exportBlenderPython(model, opts) {
       size: bsize.map((v) => round(v, 4)),
       center: bcenter.map((v) => round(v, 4))
     },
-    groups: model.groups.map((g) => ({
-      name: g.name,
-      color: hexToRgb(g.color).map((v) => round(v, 4)),
-      metallic: round(g.metallic || 0, 3),
-      clearcoat: round(g.clearcoat || 0, 3),
-      roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
-      emissive: round(g.emissive || 0, 3),
-      alpha: round(g.alpha == null ? 1 : g.alpha, 3),
-      procedural: g.procedural || null,
-      positions: toBlenderPositions(g.positions),
-      indices: g.indices
+    groups: model.groups.map((g) => {
+      let gx = 0, gy = 0, gz = 0;
+      for (let i = 0; i < g.positions.length; i += 3) { gx += g.positions[i]; gy += g.positions[i + 1]; gz += g.positions[i + 2]; }
+      const gn = Math.max(1, g.positions.length / 3);
+      return {
+        name: g.name,
+        color: hexToRgb(g.color).map((v) => round(v, 4)),
+        metallic: round(g.metallic || 0, 3),
+        clearcoat: round(g.clearcoat || 0, 3),
+        roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
+        emissive: round(g.emissive || 0, 3),
+        alpha: round(g.alpha == null ? 1 : g.alpha, 3),
+        procedural: g.procedural || null,
+        center: toBlenderPoint([gx / gn, gy / gn, gz / gn]).map((v) => round(v, 4)),
+        positions: toBlenderPositions(g.positions),
+        indices: g.indices
+      };
+    }),
+    camera_waypoints: (o.cameraWaypoints || []).map((w, i, arr) => ({
+      t: w.t == null ? (arr.length > 1 ? i / (arr.length - 1) : 0) : round(clamp(Number(w.t) || 0, 0, 1), 4),
+      pos: toBlenderPoint(w.pos || [model.bounds.center[0], model.bounds.center[1], model.bounds.max[1] + 2]),
+      target: toBlenderPoint(w.target || model.bounds.center)
     })),
+    sub_animations: o.animation && o.animation.subAnimations ? o.animation.subAnimations : p50BuildSubAnimations(o.sub_animations),
     animation: o.animation ? {
       name: o.animation.name,
       label: o.animation.label,
@@ -4834,6 +5097,22 @@ try:
 except Exception:
     pass
 
+# ---------------------------------------------------------------- camera waypoints
+waypoints = DATA.get("camera_waypoints") or []
+if len(waypoints) >= 2:
+    if cam.animation_data:
+        cam.animation_data_clear()
+    if cam_target.animation_data:
+        cam_target.animation_data_clear()
+    for i, wp in enumerate(waypoints):
+        f = 1 + int(round(wp["t"] * max(1, scene.frame_end - 1)))
+        cam.location = wp["pos"]
+        cam_target.location = wp["target"]
+        cam.keyframe_insert(data_path="location", frame=f)
+        cam_target.keyframe_insert(data_path="location", frame=f)
+    if cam.animation_data and cam.animation_data.action:
+        cam.animation_data.action.name = "BF_CameraWaypoints"
+
 # ---------------------------------------------------------------- model animation
 anim = DATA.get("animation")
 if anim and anim.get("keys"):
@@ -4852,6 +5131,51 @@ if anim and anim.get("keys"):
             for kp in fc.keyframe_points:
                 kp.interpolation = 'LINEAR' if interp == 'LINEAR' else 'BEZIER'
 
+# ---------------------------------------------------------------- sub animations
+sub_anims = DATA.get("sub_animations") or []
+for sa in sub_anims:
+    target_name = "BF_" + sa["target"]
+    obj = bpy.data.objects.get(target_name)
+    if obj is None:
+        for cand in bpy.data.objects:
+            if cand.name.lower() == target_name.lower():
+                obj = cand
+                break
+    if obj is None:
+        continue
+    center = None
+    for g in DATA["groups"]:
+        if g["name"] == sa["target"]:
+            center = g.get("center")
+            break
+    pivot = bpy.data.objects.new("BF_Sub_" + sa["target"], None)
+    bpy.context.collection.objects.link(pivot)
+    pivot.parent = root
+    if center:
+        pivot.location = center
+    obj.parent = pivot
+    obj.matrix_parent_inverse = pivot.matrix_world.inverted()
+    motion = sa.get("motion", "spin")
+    speed = float(sa.get("speed") or 1.0)
+    amp = float(sa.get("amplitude") or 0.3)
+    for f in frames:
+        t = (f - 1) / max(1, n - 1)
+        if motion in ("spin", "rotate"):
+            pivot.rotation_euler[2] = t * math.tau * speed
+            pivot.keyframe_insert(data_path="rotation_euler", index=2, frame=f)
+        elif motion == "wave":
+            pivot.rotation_euler[0] = math.sin(t * math.tau * 2 * speed) * amp
+            pivot.keyframe_insert(data_path="rotation_euler", index=0, frame=f)
+        elif motion == "pulse":
+            s = 1.0 + amp * math.sin(t * math.tau * 2 * speed)
+            pivot.scale = (s, s, s)
+            pivot.keyframe_insert(data_path="scale", frame=f)
+        elif motion == "bob" and center:
+            pivot.location = (center[0], center[1], center[2] + math.sin(t * math.tau * 2 * speed) * amp)
+            pivot.keyframe_insert(data_path="location", frame=f)
+    if pivot.animation_data and pivot.animation_data.action:
+        pivot.animation_data.action.name = "BF_Sub_" + sa["target"]
+
 # ---------------------------------------------------------------- notes
 notes = bpy.data.texts.new("README_BlenderForge")
 notes.write("Blender Forge ${PLUGIN_VERSION}\\n")
@@ -4860,6 +5184,10 @@ notes.write("Triangles: " + str(DATA.get("triangles", 0)) + "\\n")
 notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n")
 if anim:
     notes.write("Animation: " + anim["name"] + " (" + str(anim["duration"]) + "s, " + str(len(anim["keys"])) + " keys, " + ("loop" if anim.get("loop") else "one-shot") + ")\\n")
+if len(waypoints) >= 2:
+    notes.write("Camera waypoints: " + str(len(waypoints)) + " custom keys (BF_CameraWaypoints)\\n")
+if sub_anims:
+    notes.write("Sub animations: " + ", ".join([sa["target"] + ":" + sa["motion"] for sa in sub_anims]) + "\\n")
 notes.write("\\n")
 notes.write("Play the timeline to see the camera move.\\n")
 notes.write("Render > Render Animation writes PNG frames to //blender-forge-render/.\\n")
@@ -8328,6 +8656,8 @@ const MODEL = __DATA__;
   let preset = MODEL.camera || 'orbit';
   let auto = true;
   let clock = 0, animClock = 0, last = performance.now() / 1000;
+  let walkMode = false, walkYaw = 0.82, walkPos = null;
+  const keys = {};
 
   function freeEye() {
     const cp = Math.cos(pitch);
@@ -8384,6 +8714,40 @@ const MODEL = __DATA__;
       out.s = t < 0.65 ? Math.max(0.01, animEaseOutBack(Math.min(1, t / 0.65))) : 1;
       return out;
     }
+    if (n === 'idle') {
+      out.y = Math.sin(t * tau) * 0.008 * amp * unit;
+      out.rz = Math.sin(t * tau) * 0.018 * amp;
+      out.s = 1 + 0.022 * amp * Math.sin(t * tau);
+      return out;
+    }
+    if (n === 'run') {
+      out.y = Math.abs(Math.sin(t * tau * 2)) * 0.095 * amp * unit;
+      out.rx = 0.06 * amp;
+      out.rz = Math.sin(t * tau * 2) * 0.08 * amp;
+      return out;
+    }
+    if (n === 'wave') {
+      out.y = Math.max(0, Math.sin(t * tau)) * 0.035 * amp * unit;
+      out.rz = Math.sin(t * tau * 2) * 0.22 * amp;
+      return out;
+    }
+    if (n === 'jump') {
+      const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+      const sq = t < 0.12 ? 1 - 0.12 * Math.sin((t / 0.12) * Math.PI) : (t > 0.82 ? 1 - 0.10 * Math.sin(((t - 0.82) / 0.18) * Math.PI) : 1);
+      out.y = arc * 0.70 * amp * unit;
+      out.s = sq;
+      return out;
+    }
+    if (n === 'drop') {
+      const fall = Math.min(1, Math.max(0, t / 0.62));
+      out.y = (1 - fall * fall) * 1.35 * amp * unit;
+      if (t > 0.62) {
+        const b = (t - 0.62) / 0.38;
+        out.y = Math.abs(Math.sin(b * Math.PI * 2.2)) * (1 - b) * 0.16 * amp * unit;
+        out.s = 1 - 0.10 * Math.abs(Math.sin((t - 0.62) * Math.PI * 6)) * (1 - t);
+      }
+      return out;
+    }
     return out;
   }
 
@@ -8409,6 +8773,27 @@ const MODEL = __DATA__;
     });
     presetsEl.appendChild(b);
   });
+  if (MODEL.world) {
+    const wb = document.createElement('button');
+    wb.className = 'preset';
+    wb.textContent = 'Walk (WASD)';
+    wb.addEventListener('click', function () {
+      walkMode = !walkMode;
+      if (walkMode && !walkPos) walkPos = [0, 0, size * 0.32];
+      auto = !walkMode;
+      wb.classList.toggle('active', walkMode);
+      Array.from(presetsEl.children).forEach(function (x) { if (x !== wb) x.classList.remove('active'); });
+      document.getElementById('auto').textContent = 'Auto camera: ' + (auto ? 'ON' : 'OFF');
+      document.getElementById('auto').classList.toggle('off', !auto);
+      canvas.focus();
+    });
+    presetsEl.appendChild(wb);
+  }
+  window.addEventListener('keydown', function (e) {
+    keys[String(e.key).toLowerCase()] = true;
+    if (walkMode && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(String(e.key).toLowerCase()) >= 0) e.preventDefault();
+  });
+  window.addEventListener('keyup', function (e) { keys[String(e.key).toLowerCase()] = false; });
   document.getElementById('reset').addEventListener('click', function () {
     preset = 'orbit'; auto = true; clock = 0; yaw = 0.82; pitch = 0.24; dist = size * 2.35;
     Array.from(presetsEl.children).forEach(function (x, i) { x.classList.toggle('active', i === 0); });
@@ -8437,7 +8822,11 @@ const MODEL = __DATA__;
       const d = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
       if (pinchStart > 0) dist = Math.max(size * 0.45, Math.min(size * 9, distStart * (pinchStart / Math.max(1, d))));
     } else {
-      yaw -= dx * 0.008; pitch = Math.max(-1.15, Math.min(1.30, pitch + dy * 0.006));
+      if (walkMode) {
+        walkYaw -= dx * 0.008;
+      } else {
+        yaw -= dx * 0.008; pitch = Math.max(-1.15, Math.min(1.30, pitch + dy * 0.006));
+      }
       auto = false;
       document.getElementById('auto').textContent = 'Auto camera: OFF';
       document.getElementById('auto').classList.add('off');
@@ -8456,7 +8845,28 @@ const MODEL = __DATA__;
     const dt = Math.min(0.05, Math.max(0, now / 1000 - last));
     last = now / 1000;
     if (auto) clock += dt;
-    const view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    let view = auto ? presetView(clock) : { eye: freeEye(), target: center, spin: 0 };
+    if (walkMode) {
+      const speed = Math.max(1, size * 0.32) * dt;
+      const fx = Math.cos(walkYaw), fz = Math.sin(walkYaw);
+      const rx = Math.sin(walkYaw), rz = -Math.cos(walkYaw);
+      let mx = 0, mz = 0;
+      if (keys.w || keys.arrowup) { mx += fx; mz += fz; }
+      if (keys.s || keys.arrowdown) { mx -= fx; mz -= fz; }
+      if (keys.d || keys.arrowright) { mx += rx; mz += rz; }
+      if (keys.a || keys.arrowleft) { mx -= rx; mz -= rz; }
+      if (mx || mz) {
+        const ml = Math.hypot(mx, mz) || 1;
+        walkPos[0] += (mx / ml) * speed;
+        walkPos[2] += (mz / ml) * speed;
+        const lim = size * 1.2;
+        walkPos[0] = Math.max(-lim, Math.min(lim, walkPos[0]));
+        walkPos[2] = Math.max(-lim, Math.min(lim, walkPos[2]));
+      }
+      const eyeH = Math.max(0.9, size * 0.11);
+      const eye = [walkPos[0], eyeH, walkPos[2]];
+      view = { eye: eye, target: [eye[0] + fx, eye[1] - 0.06, eye[2] + fz], spin: 0 };
+    }
     animClock += dt;
     let animT = 0;
     if (MODEL.animation && MODEL.animation.name !== 'none') {
@@ -8551,6 +8961,7 @@ function buildPreviewHtml(model, opts) {
     subtitle,
     kind: model.kind,
     camera,
+    world: model.world || null,
     bounds: model.bounds,
     triangles: model.triangles,
     vertices: model.vertices,
@@ -8584,6 +8995,2115 @@ function buildPreviewHtml(model, opts) {
   html = html.replace('__MATS__', function () { return String(model.groups.length); });
   html = html.replace('__ANIM_BADGE__', function () { return animBadge; });
   return html;
+}
+
+/* ===== 41-pack50.js ===== */
+
+/* Fifty Pack v3.0.0 — model families, model-quality passes and world/text builders.
+   Everything here is pure JS and runs in the extension worker. */
+
+/* ---------------------------------------------------------------- new families */
+
+function buildDog(s, spec) {
+  const fur = 'paint';
+  s.box(fur, [0, 0.46, 0], [0.74, 0.34, 0.28]);
+  s.box('accent', [0.02, 0.47, 0], [0.36, 0.35, 0.29]);
+  s.sphere(fur, [0.43, 0.64, 0], 0.17, 14, 9);
+  s.box('skin', [0.57, 0.60, 0], [0.19, 0.12, 0.14]);
+  s.sphere('dark', [0.67, 0.61, 0], 0.037, 8, 6);
+  for (const side of [-1, 1]) {
+    s.box('dark', [0.40, 0.80, side * 0.095], [0.07, 0.16, 0.045], [0, side * 0.22, 0]);
+    s.sphere('dark', [0.49, 0.68, side * 0.105], 0.023, 6, 4);
+    s.cylinder(fur, [0.25, 0.20, side * 0.10], 0.048, 0.40, 'y', 8);
+    s.cylinder(fur, [-0.25, 0.20, side * 0.10], 0.048, 0.40, 'y', 8);
+    s.box('dark', [0.25, 0.03, side * 0.10], [0.11, 0.06, 0.12]);
+    s.box('dark', [-0.25, 0.03, side * 0.10], [0.11, 0.06, 0.12]);
+  }
+  s.cylinder(fur, [-0.43, 0.57, 0], 0.035, 0.34, 'x', 8);
+  s.sphere(fur, [-0.61, 0.63, 0], 0.045, 8, 6);
+  s.box('accent', [0.22, 0.49, 0], [0.07, 0.36, 0.30]);
+  if (spec && spec.character && spec.character.cape) s.box('accent', [-0.12, 0.55, 0], [0.30, 0.42, 0.05]);
+}
+
+function buildCat(s, spec) {
+  s.box('paint', [0, 0.34, 0], [0.52, 0.24, 0.20]);
+  s.sphere('paint', [0.30, 0.46, 0], 0.13, 14, 9);
+  s.box('skin', [0.40, 0.43, 0], [0.12, 0.08, 0.10]);
+  s.sphere('accent', [0.47, 0.44, 0], 0.025, 6, 4);
+  for (const side of [-1, 1]) {
+    s.gable('paint', [0.29, 0.56, side * 0.075], 0.09, 0.09, 0.13, [0, 0, side * 0.15]);
+    s.sphere('light', [0.36, 0.49, side * 0.055], 0.018, 6, 4);
+    s.cylinder('paint', [0.17, 0.14, side * 0.065], 0.032, 0.28, 'y', 8);
+    s.cylinder('paint', [-0.17, 0.14, side * 0.065], 0.032, 0.28, 'y', 8);
+    s.box('dark', [0.17, 0.02, side * 0.065], [0.075, 0.04, 0.08]);
+    s.box('dark', [-0.17, 0.02, side * 0.065], [0.075, 0.04, 0.08]);
+    for (let i = 0; i < 3; i++) s.box('accent', [0.31 + i * 0.035, 0.44, side * 0.105], [0.02, 0.004, 0.09]);
+  }
+  s.cylinder('paint', [-0.30, 0.36, 0], 0.028, 0.34, 'x', 8);
+  s.box('paint', [-0.48, 0.44, 0], [0.12, 0.18, 0.05], [0, 0, 0.5]);
+  s.box('accent', [0.20, 0.35, 0], [0.06, 0.26, 0.22]);
+}
+
+function buildHorse(s, spec) {
+  s.box('paint', [0, 0.92, 0], [1.02, 0.42, 0.36]);
+  s.box('paint', [0.38, 1.10, 0], [0.34, 0.44, 0.30], [0, 0, -0.28]);
+  s.box('paint', [0.56, 1.34, 0], [0.34, 0.20, 0.22], [0, 0, 0.32]);
+  s.box('skin', [0.74, 1.28, 0], [0.18, 0.12, 0.16]);
+  for (const side of [-1, 1]) {
+    s.sphere('dark', [0.61, 1.40, side * 0.085], 0.022, 6, 4);
+    s.gable('dark', [0.54, 1.46, side * 0.065], 0.07, 0.07, 0.12, [0, 0, 0.2]);
+    s.cylinder('paint', [0.34, 0.46, side * 0.12], 0.055, 0.90, 'y', 8);
+    s.cylinder('paint', [-0.36, 0.46, side * 0.12], 0.055, 0.90, 'y', 8);
+    s.box('dark', [0.34, 0.03, side * 0.12], [0.12, 0.07, 0.12]);
+    s.box('dark', [-0.36, 0.03, side * 0.12], [0.12, 0.07, 0.12]);
+  }
+  for (let i = 0; i < 5; i++) s.box('dark', [0.36 + i * 0.045, 1.32 + i * 0.025, 0], [0.06, 0.12, 0.10], [0, 0, 0.25]);
+  s.cylinder('dark', [-0.54, 0.92, 0], 0.035, 0.42, 'x', 8);
+  s.box('accent', [0.10, 1.02, 0], [0.36, 0.36, 0.38]);
+  s.box('dark', [0.10, 1.20, 0], [0.40, 0.05, 0.40]);
+}
+
+function buildBird(s, spec) {
+  s.sphere('paint', [0, 0.55, 0], 0.26, 14, 9, { radiusY: 0.20 });
+  s.sphere('paint', [0.20, 0.76, 0], 0.14, 12, 8);
+  s.cylinder('gold', [0.36, 0.74, 0], 0.05, 0.16, 'x', 8, { radiusTop: 0 });
+  s.sphere('dark', [0.25, 0.80, 0.075], 0.018, 6, 4);
+  s.sphere('dark', [0.25, 0.80, -0.075], 0.018, 6, 4);
+  for (const side of [-1, 1]) {
+    s.box('accent', [0, 0.56, side * 0.24], [0.34, 0.05, 0.28], [side * 0.35, 0, 0]);
+    s.cylinder('dark', [0, 0.24, side * 0.07], 0.015, 0.22, 'y', 6);
+    s.box('dark', [0.03, 0.12, side * 0.07], [0.10, 0.03, 0.06]);
+  }
+  s.box('accent', [-0.30, 0.58, 0], [0.30, 0.05, 0.16], [0, 0, -0.25]);
+  s.gable('accent', [-0.46, 0.60, 0], 0.18, 0.16, 0.16, [0, 0, Math.PI / 2]);
+  s.cylinder('paint', [0, 0.70, 0], 0.06, 0.10, 'y', 8);
+}
+
+function buildPalm(s, spec) {
+  const lean = spec && spec.lean ? spec.lean : 0.12;
+  for (let i = 0; i < 6; i++) {
+    const y = 0.28 + i * 0.42;
+    s.cylinder('wood', [i * lean * 0.35, y, 0], 0.11 - i * 0.008, 0.46, 'y', 8);
+  }
+  const topX = 5 * lean * 0.35;
+  const topY = 2.75;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const len = i % 2 ? 1.35 : 1.75;
+    s.box('leaf', [topX + Math.cos(a) * len * 0.55, topY + 0.18, Math.sin(a) * len * 0.55],
+      [len, 0.035, 0.24], [0, -a, -0.18]);
+    s.box('leafDark', [topX + Math.cos(a) * len * 0.85, topY + 0.04, Math.sin(a) * len * 0.85],
+      [len * 0.55, 0.03, 0.16], [0, -a, -0.32]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    s.sphere('woodDark', [topX + Math.cos(a) * 0.15, topY - 0.10, Math.sin(a) * 0.15], 0.09, 8, 6);
+  }
+  s.sphere('leaf', [topX, topY + 0.02, 0], 0.20, 10, 7);
+}
+
+function buildCactus(s, spec) {
+  s.cylinder('leaf', [0, 0.62, 0], 0.20, 1.24, 'y', 12);
+  s.sphere('leaf', [0, 1.24, 0], 0.20, 12, 8);
+  s.cylinder('leaf', [0.34, 0.72, 0], 0.10, 0.62, 'y', 10);
+  s.cylinder('leaf', [0.18, 0.78, 0], 0.10, 0.28, 'x', 10);
+  s.cylinder('leaf', [-0.30, 0.52, 0], 0.09, 0.48, 'y', 10);
+  s.cylinder('leaf', [-0.16, 0.58, 0], 0.09, 0.24, 'x', 10);
+  for (let i = 0; i < 12; i++) {
+    const y = 0.18 + (i % 6) * 0.19;
+    const side = i < 6 ? 1 : -1;
+    s.box('light', [side * 0.205, y, 0], [0.015, 0.03, 0.03]);
+  }
+  s.sphere('accent', [0, 1.42, 0], 0.10, 10, 7);
+  s.sphere('gold', [0, 1.46, 0], 0.045, 8, 6);
+  s.box('woodDark', [0, 0.03, 0], [0.52, 0.06, 0.52]);
+}
+
+function buildRock(s, spec) {
+  s.sphere('paint', [0, 0.42, 0], 0.62, 8, 6, { radiusY: 0.45 });
+  s.sphere('dark', [0.32, 0.26, 0.12], 0.36, 7, 5, { radiusY: 0.26 });
+  s.sphere('paint', [-0.30, 0.24, -0.10], 0.30, 7, 5, { radiusY: 0.22 });
+  s.sphere('leaf', [0.18, 0.66, -0.08], 0.14, 8, 5, { radiusY: 0.06 });
+  s.box('woodDark', [0, 0.02, 0], [1.30, 0.04, 1.05]);
+}
+
+function buildBush(s, spec) {
+  s.sphere('leaf', [0, 0.38, 0], 0.42, 12, 8, { radiusY: 0.30 });
+  s.sphere('leafDark', [0.30, 0.30, 0.10], 0.28, 10, 7, { radiusY: 0.22 });
+  s.sphere('leaf', [-0.28, 0.32, -0.08], 0.30, 10, 7, { radiusY: 0.24 });
+  s.sphere('leaf', [0.05, 0.52, -0.02], 0.24, 10, 7, { radiusY: 0.20 });
+  if (spec && /\b(flower|rose)\b/i.test(spec.prompt)) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      s.sphere('accent', [Math.cos(a) * 0.20, 0.50 + (i % 2) * 0.08, Math.sin(a) * 0.20], 0.05, 8, 5);
+    }
+  }
+  s.cylinder('woodDark', [0, 0.10, 0], 0.04, 0.20, 'y', 6);
+}
+
+function buildFlower(s, spec) {
+  s.cylinder('leafDark', [0, 0.32, 0], 0.022, 0.64, 'y', 6);
+  for (const side of [-1, 1]) {
+    s.box('leaf', [side * 0.12, 0.26, 0], [0.20, 0.02, 0.09], [0, 0, side * 0.35]);
+  }
+  s.sphere('gold', [0, 0.68, 0], 0.065, 10, 7);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    s.sphere('accent', [Math.cos(a) * 0.13, 0.70, Math.sin(a) * 0.13], 0.075, 8, 6, { radiusY: 0.045 });
+  }
+  s.cylinder('wood', [0, 0.03, 0], 0.11, 0.06, 'y', 10);
+  s.sphere('leaf', [0, 0.05, 0], 0.09, 8, 5, { radiusY: 0.04 });
+}
+
+function buildBurger(s, spec) {
+  s.cylinder('gold', [0, 0.12, 0], 0.40, 0.18, 'y', 20, { radiusTop: 0.36 });
+  s.cylinder('woodDark', [0, 0.23, 0], 0.40, 0.10, 'y', 20);
+  s.cylinder('gold', [0, 0.30, 0], 0.41, 0.035, 'y', 20);
+  s.cylinder('leaf', [0, 0.335, 0], 0.44, 0.045, 'y', 20);
+  s.cylinder('tail', [0, 0.37, 0], 0.37, 0.045, 'y', 20);
+  s.cylinder('gold', [0, 0.40, 0], 0.40, 0.035, 'y', 20);
+  s.sphere('gold', [0, 0.46, 0], 0.40, 20, 10, { radiusY: 0.20 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    s.box('ceramic', [Math.cos(a) * 0.22, 0.56, Math.sin(a) * 0.22], [0.05, 0.012, 0.03], [0, -a, 0.2]);
+  }
+  if (spec && /\b(cheese|double)\b/i.test(spec.prompt)) {
+    s.box('gold', [0.05, 0.355, 0], [0.42, 0.02, 0.42], [0, 0.3, 0]);
+  }
+}
+
+function buildPizza(s, spec) {
+  s.cylinder('gold', [0, 0.06, 0], 0.56, 0.08, 'y', 24);
+  s.torus('wood', [0, 0.10, 0], 0.52, 0.065, 24, 8, 'y');
+  s.cylinder('tail', [0, 0.105, 0], 0.48, 0.02, 'y', 24);
+  s.cylinder('light', [0, 0.118, 0], 0.46, 0.012, 'y', 24);
+  const pep = [[0.18, 0.12], [-0.22, 0.18], [0.02, -0.24], [-0.12, -0.10], [0.30, -0.16], [-0.32, 0.02]];
+  for (const [x, z] of pep) {
+    s.cylinder('tail', [x, 0.14, z], 0.065, 0.018, 'y', 12);
+    s.cylinder('woodDark', [x, 0.148, z], 0.02, 0.01, 'y', 8);
+  }
+  s.box('gold', [0.06, 0.13, 0.06], [0.12, 0.012, 0.10], [0, 0.4, 0]);
+}
+
+function buildCake(s, spec) {
+  s.cylinder('paint', [0, 0.20, 0], 0.52, 0.40, 'y', 24);
+  s.cylinder('ceramic', [0, 0.415, 0], 0.54, 0.05, 'y', 24);
+  s.cylinder('accent', [0, 0.55, 0], 0.38, 0.30, 'y', 24);
+  s.cylinder('ceramic', [0, 0.715, 0], 0.40, 0.04, 'y', 24);
+  s.cylinder('paint', [0, 0.85, 0], 0.24, 0.22, 'y', 20);
+  s.cylinder('ceramic', [0, 0.975, 0], 0.26, 0.035, 'y', 20);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    s.cylinder('gold', [Math.cos(a) * 0.30, 0.58, Math.sin(a) * 0.30], 0.035, 0.06, 'y', 8);
+    s.sphere('tail', [Math.cos(a) * 0.30, 0.63, Math.sin(a) * 0.30], 0.045, 8, 6);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    s.cylinder('ceramic', [Math.cos(a) * 0.14, 1.08, Math.sin(a) * 0.14], 0.018, 0.20, 'y', 6);
+    s.sphere('light', [Math.cos(a) * 0.14, 1.19, Math.sin(a) * 0.14], 0.035, 8, 6);
+  }
+  s.box('accent', [0, 0.02, 0], [1.12, 0.04, 1.12]);
+}
+
+function buildCupcake(s, spec) {
+  s.cylinder('accent', [0, 0.18, 0], 0.34, 0.34, 'y', 20, { radiusBottom: 0.25 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    s.box('paint', [Math.cos(a) * 0.28, 0.18, Math.sin(a) * 0.28], [0.03, 0.32, 0.10], [0, -a, 0]);
+  }
+  s.sphere('ceramic', [0, 0.40, 0], 0.30, 18, 10, { radiusY: 0.20 });
+  s.sphere('paint', [0, 0.55, 0], 0.22, 16, 9, { radiusY: 0.16 });
+  s.sphere('ceramic', [0, 0.66, 0], 0.14, 14, 8, { radiusY: 0.10 });
+  s.sphere('tail', [0, 0.76, 0], 0.055, 10, 7);
+  s.cylinder('leafDark', [0.02, 0.79, 0], 0.012, 0.10, 'y', 5);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    s.box('gold', [Math.cos(a) * 0.18, 0.58, Math.sin(a) * 0.18], [0.03, 0.03, 0.10], [0, -a, 0.3]);
+  }
+}
+
+function buildSofa(s, spec) {
+  s.box('fabric', [0, 0.38, 0], [1.90, 0.34, 0.82]);
+  s.box('fabric', [0, 0.76, -0.34], [1.90, 0.72, 0.16]);
+  for (const side of [-1, 1]) {
+    s.box('fabric', [side * 0.98, 0.56, 0], [0.18, 0.52, 0.86]);
+    s.box('accent', [side * 0.56, 0.60, 0.02], [0.68, 0.14, 0.70]);
+  }
+  s.box('accent', [0, 0.60, 0.10], [0.72, 0.14, 0.62]);
+  for (const x of [-0.72, 0.72]) for (const z of [-0.28, 0.28]) {
+    s.cylinder('woodDark', [x, 0.10, z], 0.045, 0.20, 'y', 8);
+  }
+  s.box('paint', [-0.58, 0.80, -0.18], [0.26, 0.26, 0.10], [0.3, 0, 0.2]);
+  s.box('gold', [0.58, 0.80, -0.18], [0.26, 0.26, 0.10], [0.3, 0, -0.2]);
+}
+
+function buildBed(s, spec) {
+  s.box('woodDark', [0, 0.28, 0], [1.70, 0.20, 2.15]);
+  s.box('ceramic', [0, 0.45, 0], [1.55, 0.22, 1.95]);
+  s.box('paint', [0, 0.58, 0.24], [1.58, 0.10, 1.30]);
+  s.box('woodDark', [0, 0.75, -1.02], [1.80, 1.00, 0.12]);
+  for (const x of [-0.38, 0.38]) s.box('ceramic', [x, 0.64, -0.70], [0.62, 0.14, 0.32]);
+  for (const x of [-0.72, 0.72]) for (const z of [-0.88, 0.88]) s.box('woodDark', [x, 0.12, z], [0.10, 0.24, 0.10]);
+  s.box('accent', [0, 0.63, 0.75], [1.60, 0.12, 0.42]);
+  s.box('gold', [0.55, 0.72, 0.15], [0.22, 0.08, 0.16]);
+}
+
+function buildBookshelf(s, spec) {
+  const h = 1.90;
+  for (const side of [-1, 1]) s.box('woodDark', [side * 0.62, h / 2, 0], [0.10, h, 0.42]);
+  for (let i = 0; i < 5; i++) s.box('wood', [0, 0.10 + i * 0.43, 0], [1.24, 0.06, 0.42]);
+  s.box('wood', [0, h, 0], [1.34, 0.06, 0.46]);
+  const colors = ['paint', 'accent', 'tail', 'leaf', 'gold', 'ceramic'];
+  for (let row = 0; row < 4; row++) {
+    let x = -0.54;
+    for (let i = 0; i < 6; i++) {
+      const w = 0.07 + ((i * 7 + row * 3) % 4) * 0.025;
+      const bh = 0.26 + ((i * 5 + row) % 3) * 0.05;
+      s.box(colors[(i + row) % colors.length], [x + w / 2, 0.13 + row * 0.43 + bh / 2, 0.02], [w, bh, 0.28]);
+      x += w + 0.02;
+    }
+  }
+  s.box('gold', [0.30, 0.55, 0.22], [0.18, 0.18, 0.04], [0.2, 0, 0.1]);
+}
+
+function buildTvStand(s, spec) {
+  s.box('wood', [0, 0.34, 0], [1.70, 0.50, 0.46]);
+  for (const side of [-1, 1]) {
+    s.box('accent', [side * 0.42, 0.34, 0.235], [0.76, 0.40, 0.02]);
+    s.box('gold', [side * 0.42, 0.36, 0.255], [0.03, 0.14, 0.02]);
+  }
+  for (const x of [-0.72, 0.72]) s.box('dark', [x, 0.10, 0], [0.08, 0.20, 0.36]);
+  s.box('dark', [0, 0.75, 0], [0.12, 0.22, 0.12]);
+  s.box('dark', [0, 1.18, 0], [1.38, 0.80, 0.08]);
+  s.box('screen', [0, 1.18, 0.045], [1.28, 0.70, 0.015]);
+  s.box('accent', [0, 1.18, 0.06], [0.32, 0.08, 0.005]);
+  s.box('gold', [0, 0.06, 0.10], [0.34, 0.03, 0.16]);
+}
+
+function buildAxe(s, spec) {
+  s.cylinder('wood', [0, 0.62, 0], 0.045, 1.24, 'y', 10);
+  s.cylinder('woodDark', [0, 0.04, 0], 0.055, 0.10, 'y', 10);
+  s.box('metal', [0.05, 1.26, 0], [0.42, 0.22, 0.09]);
+  s.box('accent', [0.24, 1.26, 0], [0.30, 0.34, 0.045], [0, 0, 0.18]);
+  s.box('metal', [-0.18, 1.26, 0], [0.14, 0.12, 0.08]);
+  s.cylinder('gold', [0.02, 1.10, 0], 0.06, 0.06, 'y', 10);
+}
+
+function buildBow(s, spec) {
+  s.cylinder('wood', [0, 0.72, 0], 0.045, 1.10, 'y', 10);
+  for (let i = 0; i < 5; i++) {
+    const a = -0.85 + i * 0.42;
+    s.box('woodDark', [Math.sin(a) * 0.36, 1.22 + Math.cos(a) * 0.36, 0], [0.07, 0.30, 0.06], [0, 0, -a]);
+    s.box('woodDark', [Math.sin(a) * 0.36, 0.22 - Math.cos(a) * 0.22, 0], [0.07, 0.26, 0.06], [0, 0, -a]);
+  }
+  s.box('ceramic', [0, 1.48, 0], [0.03, 0.30, 0.03], [0, 0, 0.35]);
+  s.box('ceramic', [0, 0.02, 0], [0.03, 0.30, 0.03], [0, 0, -0.35]);
+  s.box('ceramic', [0, 0.72, 0], [0.025, 1.20, 0.025]);
+  s.cylinder('accent', [0, 0.72, 0], 0.055, 0.26, 'y', 10);
+  s.box('gold', [0, 0.72, 0.03], [0.08, 0.08, 0.02]);
+}
+
+function buildHammer(s, spec) {
+  s.cylinder('wood', [0, 0.62, 0], 0.05, 1.24, 'y', 10);
+  s.cylinder('metal', [0, 1.30, 0], 0.115, 0.44, 'x', 12);
+  s.box('metal', [0.24, 1.30, 0], [0.16, 0.26, 0.26]);
+  s.box('accent', [-0.22, 1.30, 0], [0.10, 0.20, 0.20]);
+  s.cylinder('gold', [0, 1.16, 0], 0.065, 0.06, 'y', 10);
+  s.cylinder('woodDark', [0, 0.04, 0], 0.06, 0.10, 'y', 10);
+}
+
+function buildMace(s, spec) {
+  s.cylinder('wood', [0, 0.56, 0], 0.045, 1.12, 'y', 10);
+  s.sphere('metal', [0, 1.22, 0], 0.17, 12, 8);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    s.cylinder('metal', [Math.cos(a) * 0.22, 1.22, Math.sin(a) * 0.22], 0.055, 0.20, 'y', 6, { radiusTop: 0 });
+    s.cylinder('gold', [Math.cos(a) * 0.17, 1.22, Math.sin(a) * 0.17], 0.03, 0.08, 'y', 6);
+  }
+  s.cylinder('accent', [0, 1.05, 0], 0.065, 0.12, 'y', 10);
+  s.cylinder('woodDark', [0, 0.04, 0], 0.06, 0.10, 'y', 10);
+  s.sphere('gold', [0, 0.04, 0], 0.075, 8, 6);
+}
+
+function buildCity(s, spec) {
+  const seed = packHashSeed((spec && (spec.seed || spec.prompt)) || 'city');
+  const rnd = mulberry32(seed);
+  s.box('dark', [0, -0.06, 0], [13.0, 0.12, 13.0]);
+  const block = 3.6, gap = 0.9;
+  for (let gx = 0; gx < 3; gx++) {
+    for (let gz = 0; gz < 3; gz++) {
+      const cx = (gx - 1) * block;
+      const cz = (gz - 1) * block;
+      s.box('dark', [cx, 0.005, cz], [block - gap, 0.02, block - gap]);
+      const count = 1 + Math.floor(rnd() * 2);
+      for (let b = 0; b < count; b++) {
+        const w = 0.9 + rnd() * 0.9;
+        const d = 0.9 + rnd() * 0.9;
+        const h = 0.9 + rnd() * 2.8;
+        const ox = cx + (rnd() - 0.5) * (block - gap - w - 0.2);
+        const oz = cz + (rnd() - 0.5) * (block - gap - d - 0.2);
+        const mat = ['wall', 'paint', 'metal', 'ceramic'][Math.floor(rnd() * 4)];
+        s.box(mat, [ox, h / 2 + 0.02, oz], [w, h, d]);
+        s.box('roof', [ox, h + 0.05, oz], [w * 1.04, 0.08, d * 1.04]);
+        const floors = Math.max(1, Math.floor(h / 0.45));
+        for (let f = 0; f < floors; f++) {
+          const y = 0.28 + f * 0.42;
+          if (y > h - 0.15) break;
+          s.box('glass', [ox, y, oz + d / 2 + 0.006], [w * 0.66, 0.16, 0.012]);
+          s.box('glass', [ox + w / 2 + 0.006, y, oz], [0.012, 0.16, d * 0.56]);
+        }
+      }
+      if (rnd() > 0.45) {
+        const tx = cx + (rnd() - 0.5) * 2.2, tz = cz + (rnd() - 0.5) * 2.2;
+        s.cylinder('wood', [tx, 0.35, tz], 0.06, 0.70, 'y', 6);
+        s.sphere('leaf', [tx, 0.82, tz], 0.32, 8, 6, { radiusY: 0.26 });
+      }
+    }
+  }
+  s.box('light', [0, 0.02, 0], [12.4, 0.01, 0.08]);
+  s.box('light', [0, 0.02, 0], [0.08, 0.01, 12.4]);
+}
+
+function buildLoft(scene, spec) {
+  const custom = spec && Array.isArray(spec.loftSections) ? spec.loftSections : null;
+  let sections;
+  if (custom && custom.length >= 2) {
+    sections = custom.map((row) => {
+      if (Array.isArray(row)) return { y: Number(row[0]) || 0, w: Number(row[1]) || 0.3, d: Number(row[2]) || Number(row[1]) || 0.3 };
+      return { y: Number(row.y != null ? row.y : row.x) || 0, w: Number(row.w || row.r || 0.3), d: Number(row.d || row.w || row.r || 0.3) };
+    });
+  } else {
+    sections = [
+      { y: 0.00, w: 0.30, d: 0.30 }, { y: 0.14, w: 0.44, d: 0.40 },
+      { y: 0.55, w: 0.52, d: 0.46 }, { y: 0.90, w: 0.30, d: 0.30 },
+      { y: 1.14, w: 0.24, d: 0.24 }, { y: 1.30, w: 0.34, d: 0.32 },
+      { y: 1.38, w: 0.30, d: 0.28 }
+    ];
+  }
+  const mesh = scene.mesh('paint');
+  const rings = sections.map((row) => {
+    const pts = [];
+    const n = 10;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      pts.push([Math.cos(a) * row.w, row.y, Math.sin(a) * row.d]);
+    }
+    return pts;
+  });
+  for (let s = 0; s < rings.length - 1; s++) {
+    const a = rings[s], b = rings[s + 1];
+    const cy = (sections[s].y + sections[s + 1].y) / 2;
+    const inside = [0, cy, 0];
+    for (let i = 0; i < a.length; i++) {
+      const j = (i + 1) % a.length;
+      faceOut(mesh, [a[i], a[j], b[j], b[i]], inside);
+    }
+  }
+  const bottom = rings[0], top = rings[rings.length - 1];
+  const bottomCenter = [0, sections[0].y, 0];
+  const topCenter = [0, sections[sections.length - 1].y, 0];
+  for (let i = 0; i < bottom.length; i++) {
+    const j = (i + 1) % bottom.length;
+    faceOut(mesh, [bottomCenter, bottom[j], bottom[i]], [0, sections[0].y + 0.1, 0]);
+    faceOut(mesh, [topCenter, top[i], top[j]], [0, sections[sections.length - 1].y - 0.1, 0]);
+  }
+  if (spec && spec.detailPass) {
+    scene.torus('gold', [0, sections[sections.length - 1].y + 0.02, 0], sections[sections.length - 1].w * 0.9, 0.025, 16, 6, 'y');
+  }
+}
+
+/* ---------------------------------------------------------------- model passes */
+
+function p50RecalcModel(model) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let triangles = 0, vertices = 0;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.positions.length; i += 3) {
+      const x = g.positions[i], y = g.positions[i + 1], z = g.positions[i + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    triangles += g.indices.length / 3;
+    vertices += g.positions.length / 3;
+  }
+  if (!Number.isFinite(minX)) { minX = minY = minZ = 0; maxX = maxY = maxZ = 1; }
+  const size = [maxX - minX, maxY - minY, maxZ - minZ];
+  model.bounds = {
+    min: [round(minX, 4), round(minY, 4), round(minZ, 4)],
+    max: [round(maxX, 4), round(maxY, 4), round(maxZ, 4)],
+    size: [round(size[0], 4), round(size[1], 4), round(size[2], 4)],
+    center: [round((minX + maxX) / 2, 4), round((minY + maxY) / 2, 4), round((minZ + maxZ) / 2, 4)]
+  };
+  model.triangles = Math.round(triangles);
+  model.vertices = Math.round(vertices);
+  return model;
+}
+
+function p50SubdivideModel(model, levels) {
+  const depth = clamp(Math.round(Number(levels) || 1), 1, 2);
+  let groups = model.groups.map((g) => ({
+    name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
+    emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha,
+    procedural: g.procedural || null,
+    positions: g.positions.slice(), normals: g.normals.slice(), indices: g.indices.slice()
+  }));
+  for (let pass = 0; pass < depth; pass++) {
+    let total = 0;
+    for (const g of groups) total += g.indices.length / 3;
+    if (total > 70000) break;
+    groups = groups.map((g) => {
+      const positions = [], normals = [], indices = [];
+      const midpoint = (ia, ib) => [
+        (g.positions[ia * 3] + g.positions[ib * 3]) / 2,
+        (g.positions[ia * 3 + 1] + g.positions[ib * 3 + 1]) / 2,
+        (g.positions[ia * 3 + 2] + g.positions[ib * 3 + 2]) / 2
+      ];
+      const addVert = (p, ia) => {
+        const id = positions.length / 3;
+        positions.push(round(p[0], 5), round(p[1], 5), round(p[2], 5));
+        normals.push(g.normals[ia * 3], g.normals[ia * 3 + 1], g.normals[ia * 3 + 2]);
+        return id;
+      };
+      for (let i = 0; i < g.indices.length; i += 3) {
+        const ia = g.indices[i], ib = g.indices[i + 1], ic = g.indices[i + 2];
+        const pa = [g.positions[ia * 3], g.positions[ia * 3 + 1], g.positions[ia * 3 + 2]];
+        const pb = [g.positions[ib * 3], g.positions[ib * 3 + 1], g.positions[ib * 3 + 2]];
+        const pc = [g.positions[ic * 3], g.positions[ic * 3 + 1], g.positions[ic * 3 + 2]];
+        const mab = midpoint(ia, ib), mbc = midpoint(ib, ic), mca = midpoint(ic, ia);
+        const a = addVert(pa, ia), b = addVert(pb, ib), c = addVert(pc, ic);
+        const ab = addVert(mab, ia), bc = addVert(mbc, ib), ca = addVert(mca, ic);
+        indices.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+      }
+      return Object.assign({}, g, { positions, normals, indices });
+    });
+  }
+  return p50RecalcModel(Object.assign({}, model, { groups }));
+}
+
+function p50CleanTopology(model) {
+  let welded = 0, degenerate = 0, beforeV = 0, beforeT = 0;
+  const groups = [];
+  for (const g of model.groups) {
+    beforeV += g.positions.length / 3;
+    beforeT += g.indices.length / 3;
+    const map = new Map();
+    const positions = [], normals = [], indices = [];
+    const keyOf = (i) => [
+      Math.round(g.positions[i * 3] * 10000),
+      Math.round(g.positions[i * 3 + 1] * 10000),
+      Math.round(g.positions[i * 3 + 2] * 10000),
+      Math.round(g.normals[i * 3] * 1000),
+      Math.round(g.normals[i * 3 + 1] * 1000),
+      Math.round(g.normals[i * 3 + 2] * 1000)
+    ].join(',');
+    const remap = (i) => {
+      const k = keyOf(i);
+      if (map.has(k)) { welded++; return map.get(k); }
+      const id = positions.length / 3;
+      positions.push(g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]);
+      normals.push(g.normals[i * 3], g.normals[i * 3 + 1], g.normals[i * 3 + 2]);
+      map.set(k, id);
+      return id;
+    };
+    for (let i = 0; i < g.indices.length; i += 3) {
+      const a = remap(g.indices[i]), b = remap(g.indices[i + 1]), c = remap(g.indices[i + 2]);
+      if (a === b || b === c || a === c) { degenerate++; continue; }
+      indices.push(a, b, c);
+    }
+    if (indices.length) groups.push(Object.assign({}, g, { positions, normals, indices }));
+  }
+  const out = p50RecalcModel(Object.assign({}, model, { groups }));
+  out.clean = { welded, degenerate, before_vertices: beforeV, before_triangles: beforeT };
+  return out;
+}
+
+function p50VoxelizeModel(model, resolution) {
+  const res = clamp(Math.round(Number(resolution) || 12), 5, 22);
+  const b = model.bounds;
+  const maxDim = Math.max(b.size[0], b.size[1], b.size[2]) || 1;
+  const cell = maxDim / res;
+  const cells = new Map();
+  const keyOf = (x, y, z) => x + ',' + y + ',' + z;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.indices.length; i += 3) {
+      const ia = g.indices[i] * 3, ib = g.indices[i + 1] * 3, ic = g.indices[i + 2] * 3;
+      const a = [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]];
+      const bb = [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]];
+      const c = [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]];
+      const steps = 3;
+      for (let u = 0; u <= steps; u++) {
+        for (let v = 0; v <= steps - u; v++) {
+          const w = steps - u - v;
+          const p = [
+            (a[0] * u + bb[0] * v + c[0] * w) / steps,
+            (a[1] * u + bb[1] * v + c[1] * w) / steps,
+            (a[2] * u + bb[2] * v + c[2] * w) / steps
+          ];
+          const k = keyOf(
+            Math.floor((p[0] - b.min[0]) / cell),
+            Math.floor((p[1] - b.min[1]) / cell),
+            Math.floor((p[2] - b.min[2]) / cell)
+          );
+          if (!cells.has(k)) cells.set(k, p);
+          if (cells.size > 2600) break;
+        }
+      }
+    }
+  }
+  const mesh = new Mesh('voxel');
+  const cube = [cell * 0.94, cell * 0.94, cell * 0.94];
+  for (const p of cells.values()) {
+    addBox(mesh, [
+      b.min[0] + (Math.floor((p[0] - b.min[0]) / cell) + 0.5) * cell,
+      b.min[1] + (Math.floor((p[1] - b.min[1]) / cell) + 0.5) * cell,
+      b.min[2] + (Math.floor((p[2] - b.min[2]) / cell) + 0.5) * cell
+    ], cube);
+  }
+  const group = {
+    name: 'voxel', color: model.color || '#F28C28', metallic: 0.15, roughness: 0.72,
+    emissive: 0, alpha: 1, procedural: null,
+    positions: mesh.pos, normals: mesh.nrm, indices: mesh.idx
+  };
+  const out = p50RecalcModel(Object.assign({}, model, { groups: [group] }));
+  out.voxel = { resolution: res, cell: round(cell, 5), cubes: cells.size };
+  return out;
+}
+
+function p50AddOutline(model, thickness) {
+  const t = clamp(Number(thickness) || 0.022, 0.004, 0.08);
+  const c = model.bounds.center;
+  const positions = [], normals = [], indices = [];
+  let base = 0;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.positions.length; i += 3) {
+      positions.push(
+        round(c[0] + (g.positions[i] - c[0]) * (1 + t), 5),
+        round(c[1] + (g.positions[i + 1] - c[1]) * (1 + t), 5),
+        round(c[2] + (g.positions[i + 2] - c[2]) * (1 + t), 5)
+      );
+      normals.push(-g.normals[i], -g.normals[i + 1], -g.normals[i + 2]);
+    }
+    for (let i = 0; i < g.indices.length; i += 3) {
+      indices.push(base + g.indices[i], base + g.indices[i + 2], base + g.indices[i + 1]);
+    }
+    base += g.positions.length / 3;
+  }
+  const group = {
+    name: 'outline', color: '#101114', metallic: 0, roughness: 1,
+    emissive: 0, alpha: 1, procedural: null, positions, normals, indices
+  };
+  const out = Object.assign({}, model, { groups: model.groups.concat([group]) });
+  out.outline = { thickness: t, triangles: indices.length / 3 };
+  return p50RecalcModel(out);
+}
+
+function p50ApplyDetailPass(scene, spec) {
+  const kind = spec.kind;
+  if (kind === 'car') {
+    scene.box('chrome', [1.35, 0.86, 0], [0.02, 0.08, 0.55]);
+    scene.cylinder('chrome', [2.02, 0.30, -0.42], 0.045, 0.14, 'x', 8);
+    scene.cylinder('chrome', [2.02, 0.30, 0.42], 0.045, 0.14, 'x', 8);
+    scene.box('tail', [-2.02, 0.66, 0], [0.03, 0.05, 0.30]);
+    scene.box('light', [2.06, 0.62, 0], [0.02, 0.06, 0.22]);
+    scene.box('dark', [0, 0.88, 0.70], [0.30, 0.02, 0.05], [0, 0, 0.15]);
+  } else if (kind === 'house') {
+    for (const x of [-0.72, 0.72]) {
+      scene.box('ceramic', [x, 1.12, 1.09], [0.46, 0.05, 0.03]);
+      scene.box('ceramic', [x, 0.91, 1.09], [0.46, 0.05, 0.03]);
+    }
+    scene.box('ceramic', [0, 1.30, 1.07], [0.42, 0.04, 0.03]);
+    scene.box('gold', [0.16, 0.55, 1.10], [0.035, 0.035, 0.02]);
+    scene.box('woodDark', [0, 0.03, 1.18], [0.62, 0.06, 0.28]);
+    scene.box('metal', [-0.55, 2.55, 0.42], [0.06, 1.10, 0.06]);
+  } else if (kind === 'robot') {
+    for (let i = 0; i < 3; i++) scene.box('dark', [0, 1.18 - i * 0.10, 0.225], [0.24, 0.03, 0.02]);
+    for (const side of [-1, 1]) {
+      scene.cylinder('gold', [side * 0.24, 1.70, 0.24], 0.025, 0.03, 'z', 8);
+      scene.box('dark', [side * 0.30, 1.52, 0], [0.10, 0.06, 0.30]);
+    }
+    scene.cylinder('chrome', [0.36, 1.95, 0], 0.02, 0.16, 'y', 8);
+    scene.sphere('light', [0.36, 2.04, 0], 0.035, 8, 6);
+  } else if (kind === 'human') {
+    scene.box('dark', [0, 1.20, 0.14], [0.10, 0.08, 0.015]);
+    scene.box('gold', [0, 1.36, 0.14], [0.04, 0.04, 0.02]);
+  }
+}
+
+function p50ApplyVehicleOptions(scene, spec) {
+  const opts = spec.vehicleOptions;
+  if (!opts) return;
+  const o = opts === true ? {} : opts;
+  const cabinTop = spec.style === 'suv' ? 1.64 : spec.style === 'sedan' ? 1.46 : 1.38;
+  if (o.spoiler !== false) {
+    scene.box('paint', [-1.92, cabinTop - 0.12, 0], [0.34, 0.045, 1.55]);
+    for (const side of [-1, 1]) scene.box('dark', [-1.92, cabinTop - 0.24, side * 0.55], [0.06, 0.22, 0.06]);
+  }
+  if (o.roof_rack) {
+    for (const side of [-1, 1]) {
+      scene.box('chrome', [0, cabinTop + 0.09, side * 0.48], [1.30, 0.05, 0.05]);
+      for (const x of [-0.45, 0.45]) scene.box('chrome', [x, cabinTop + 0.05, side * 0.48], [0.05, 0.10, 0.05]);
+    }
+    scene.box('chrome', [0, cabinTop + 0.11, 0], [0.06, 0.04, 1.02]);
+  }
+  if (o.underglow) {
+    scene.box('light', [0, 0.16, 0], [2.30, 0.025, 1.65]);
+    for (const side of [-1, 1]) scene.box('light', [0, 0.20, side * 0.88], [2.10, 0.02, 0.05]);
+  }
+  if (o.sunroof) {
+    scene.box('glass', [0.05, cabinTop + 0.005, 0], [0.92, 0.02, 0.72]);
+  }
+  if (o.bullbar) {
+    for (const side of [-1, 1]) scene.cylinder('metal', [2.12, 0.52, side * 0.42], 0.04, 0.60, 'y', 8);
+    scene.box('metal', [2.12, 0.72, 0], [0.05, 0.05, 1.00]);
+    scene.box('metal', [2.12, 0.38, 0], [0.05, 0.05, 1.00]);
+  }
+  if (o.wheel_style === 'offroad') {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      scene.cylinder('dark', [sx * 1.35, 0.46, sz * 0.94], 0.50, 0.34, 'z', 18);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        scene.box('dark', [sx * 1.35 + Math.cos(a) * 0.42, 0.46 + Math.sin(a) * 0.42, sz * 1.11], [0.16, 0.08, 0.06], [0, 0, a]);
+      }
+    }
+  }
+  if (o.wheel_style === 'sport') {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      scene.cylinder('accent', [sx * 1.35, 0.42, sz * 0.99], 0.30, 0.035, 'z', 16);
+    }
+  }
+}
+
+function p50ApplyCharacterOptions(scene, spec) {
+  const c = spec.character;
+  if (!c) return;
+  const o = c === true ? {} : c;
+  if (o.hat) {
+    const top = spec.proportions === 'chibi' ? 1.63 : spec.proportions === 'cartoon' ? 1.80 : 1.90;
+    scene.cylinder('dark', [0, top, 0], 0.20, 0.16, 'y', 14);
+    scene.cylinder('dark', [0, top - 0.08, 0], 0.32, 0.025, 'y', 14);
+    scene.box('accent', [0, top + 0.01, 0.15], [0.28, 0.03, 0.18]);
+  }
+  if (o.hair) {
+    const hy = spec.proportions === 'chibi' ? 1.38 : spec.proportions === 'cartoon' ? 1.61 : 1.73;
+    scene.sphere('woodDark', [0, hy + 0.10, -0.02], 0.18, 12, 7, { radiusY: 0.12 });
+    for (let i = 0; i < 4; i++) scene.box('woodDark', [-0.12 + i * 0.08, hy + 0.05, -0.14], [0.07, 0.16, 0.06]);
+  }
+  if (o.backpack) {
+    scene.box('accent', [0, 1.18, -0.20], [0.32, 0.42, 0.18]);
+    scene.box('dark', [0, 1.18, -0.30], [0.24, 0.30, 0.03]);
+    for (const side of [-1, 1]) scene.box('dark', [side * 0.12, 1.36, -0.08], [0.04, 0.36, 0.03]);
+  }
+  if (o.cape) {
+    scene.box('accent', [0, 0.90, -0.20], [0.48, 0.86, 0.03], [0.10, 0, 0]);
+    scene.box('gold', [0, 1.36, -0.14], [0.08, 0.06, 0.03]);
+  }
+  if (o.glasses) {
+    const gy = spec.proportions === 'chibi' ? 1.37 : spec.proportions === 'cartoon' ? 1.60 : 1.71;
+    for (const side of [-1, 1]) scene.box('dark', [side * 0.07, gy, 0.165], [0.11, 0.08, 0.02]);
+    scene.box('dark', [0, gy, 0.17], [0.04, 0.015, 0.015]);
+  }
+  if (o.beard) {
+    const by = spec.proportions === 'chibi' ? 1.27 : spec.proportions === 'cartoon' ? 1.50 : 1.60;
+    scene.box('woodDark', [0, by, 0.14], [0.20, 0.12, 0.06]);
+  }
+}
+
+/* ---------------------------------------------------------------- mood + palette */
+
+const P50_MOODS = {
+  happy: { label: 'Happy', palette: ['#FFD166', '#EF476F', '#06D6A0', '#118AB2'], grade: 'vivid' },
+  calm: { label: 'Calm', palette: ['#A8DADC', '#457B9D', '#F1FAEE', '#1D3557'], grade: 'pastel' },
+  dark: { label: 'Dark', palette: ['#23232E', '#3D3D52', '#7B6D8D', '#B8A9C9'], grade: 'cinematic' },
+  scary: { label: 'Scary', palette: ['#160B0B', '#3C0F0F', '#7A1F1F', '#D8D8D8'], grade: 'cinematic' },
+  epic: { label: 'Epic', palette: ['#E9C46A', '#F4A261', '#E76F51', '#264653'], grade: 'filmic' }
+};
+
+function p50DetectMood(text) {
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  if (/\b(scary|horror|haunted|creepy|ghost|zombie|evil|demon|hell)\b/.test(t)) return 'scary';
+  if (/\b(dark|noir|midnight|shadow|gothic|villain)\b/.test(t)) return 'dark';
+  if (/\b(happy|fun|party|birthday|cute|joy|sunny|festive|diwali|holi)\b/.test(t)) return 'happy';
+  if (/\b(calm|zen|peace|minimal|soft|pastel|spa|relax)\b/.test(t)) return 'calm';
+  if (/\b(epic|hero|battle|war|dragon|legend|cinematic)\b/.test(t)) return 'epic';
+  return null;
+}
+
+function p50MoodInfo(id) {
+  const mood = P50_MOODS[id] || null;
+  return mood ? Object.assign({ id }, mood) : null;
+}
+
+function p50ExtractPalette(rgba, width, height, count) {
+  const buckets = new Map();
+  const step = Math.max(1, Math.floor((width * height) / 12000));
+  for (let p = 0; p < width * height; p += step) {
+    const i = p * 4;
+    if (rgba[i + 3] < 40) continue;
+    const r = rgba[i] >> 4, g = rgba[i + 1] >> 4, b = rgba[i + 2] >> 4;
+    const k = (r << 8) | (g << 4) | b;
+    buckets.set(k, (buckets.get(k) || 0) + 1);
+  }
+  const list = [...buckets.entries()].sort((a, b) => b[1] - a[1]).slice(0, clamp(Math.round(Number(count) || 5), 2, 8));
+  return list.map(([k]) => {
+    const r = ((k >> 8) & 15) * 17, g = ((k >> 4) & 15) * 17, b = (k & 15) * 17;
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  });
+}
+
+function p50Luma(hex) {
+  const c = hexToRgb(hex);
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+function p50ApplyPalette(model, palette) {
+  if (!palette || !palette.length) return model;
+  const sorted = palette.slice().sort((a, b) => p50Luma(a) - p50Luma(b));
+  const groups = model.groups.slice().sort((a, b) => p50Luma(a.color) - p50Luma(b.color));
+  const keep = new Set(['glass', 'light', 'screen', 'tail']);
+  let at = 0;
+  for (const g of groups) {
+    if (keep.has(g.name)) continue;
+    const color = sorted[Math.min(sorted.length - 1, Math.floor((at / Math.max(1, groups.length)) * sorted.length))];
+    g.color = color;
+    at++;
+  }
+  model.color = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length / 2))];
+  model.palette = sorted;
+  return model;
+}
+
+/* ---------------------------------------------------------------- text + world */
+
+function p50BuildTextModel(text, opts) {
+  const o = opts || {};
+  const str = String(text || 'FORGE').toUpperCase().slice(0, 24);
+  const scale = clamp(Number(o.size) || 0.16, 0.04, 1);
+  const depth = clamp(Number(o.depth) || 0.18, 0.02, 2);
+  const color = normalizeColorInput(o.color) || '#F28C28';
+  const accent = normalizeColorInput(o.accent_color) || shade(color, 0.32);
+  const mesh = new Mesh('paint');
+  const width = pixelTextWidth(str, 1) * scale;
+  let x = -width / 2;
+  for (const ch of str) {
+    const glyph = PIXEL_FONT[ch] || PIXEL_FONT[' '];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (glyph[r][c] !== '1') continue;
+        addBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth]);
+      }
+    }
+    x += scale * 4;
+  }
+  const group = {
+    name: 'paint', color, metallic: 0.35, roughness: 0.4, emissive: 0, alpha: 1, procedural: null,
+    positions: mesh.pos, normals: mesh.nrm, indices: mesh.idx
+  };
+  const model = p50RecalcModel({
+    name: String(o.name || '3D Text ' + str), kind: 'text3d', style: 'default',
+    color, accent, prompt: String(o.prompt || '3D text ' + str), scale: 1,
+    groups: [group], spec: { kind: 'text3d', color, accent, scale: 1, prompt: '3D text ' + str }
+  });
+  model.text = { value: str, depth, letter_size: scale, width: round(width, 4) };
+  return model;
+}
+
+function p50BuildWorldModel(args) {
+  const a = args || {};
+  const size = clamp(Number(a.size) || 14, 6, 40);
+  const seed = packHashSeed(a.seed || a.prompt || 'world');
+  const rnd = mulberry32(seed);
+  const theme = String(a.theme || '').toLowerCase();
+  const THEME_COLORS = {
+    city: { color: '#6B8E4E', accent: '#C2A36B' },
+    farm: { color: '#7FA650', accent: '#D9A441' },
+    scifi: { color: '#3A4A5A', accent: '#38BDF8' },
+    fantasy: { color: '#4E7A46', accent: '#9B5DE5' }
+  };
+  const themeColors = THEME_COLORS[theme] || null;
+  const spec = normalizeSpec({
+    prompt: a.prompt || 'a low-poly world', kind: 'abstract',
+    color: a.color || (themeColors && themeColors.color) || '#6B8E4E',
+    accent_color: a.accent_color || (themeColors && themeColors.accent) || '#C2A36B', scale: 1
+  });
+  const scene = new Scene(spec);
+  const half = size / 2;
+  scene.box('leafDark', [0, -0.10, 0], [size, 0.20, size]);
+  for (let i = 0; i < 6; i++) {
+    const gx = -half + 1.5 + i * ((size - 3) / 5);
+    scene.box('woodDark', [gx, -0.01, 0], [0.7, 0.04, size]);
+    scene.box('woodDark', [0, -0.01, gx], [size, 0.04, 0.7]);
+  }
+  const buildings = clamp(Math.round(Number(a.buildings) || 6), 0, 20);
+  for (let i = 0; i < buildings; i++) {
+    const w = 1.2 + rnd() * 2.2, d = 1.2 + rnd() * 2.2, h = 1.5 + rnd() * 6.5;
+    const x = (rnd() - 0.5) * (size - w - 2);
+    const z = (rnd() - 0.5) * (size - d - 2);
+    scene.box(['wall', 'paint', 'metal', 'ceramic'][i % 4], [x, h / 2, z], [w, h, d]);
+    scene.box('roof', [x, h + 0.06, z], [w * 1.05, 0.12, d * 1.05]);
+    const floors = Math.max(1, Math.floor(h / 0.7));
+    for (let f = 0; f < floors; f++) {
+      const y = 0.45 + f * 0.65;
+      if (y > h - 0.2) break;
+      scene.box('glass', [x, y, z + d / 2 + 0.006], [w * 0.66, 0.22, 0.012]);
+    }
+  }
+  const trees = clamp(Math.round(Number(a.trees) || 18), 0, 60);
+  for (let i = 0; i < trees; i++) {
+    const x = (rnd() - 0.5) * (size - 1.5);
+    const z = (rnd() - 0.5) * (size - 1.5);
+    const th = 0.8 + rnd() * 1.8;
+    scene.cylinder('wood', [x, th / 2, z], 0.07, th, 'y', 6);
+    scene.sphere(i % 3 ? 'leaf' : 'leafDark', [x, th + 0.28, z], 0.42 + rnd() * 0.25, 8, 6, { radiusY: 0.34 });
+  }
+  const rocks = clamp(Math.round(Number(a.rocks) || 8), 0, 30);
+  for (let i = 0; i < rocks; i++) {
+    const x = (rnd() - 0.5) * (size - 1);
+    const z = (rnd() - 0.5) * (size - 1);
+    scene.sphere('dark', [x, 0.12, z], 0.18 + rnd() * 0.24, 6, 4, { radiusY: 0.12 });
+  }
+  const built = scene.finish();
+  built.spec = spec;
+  built.world = { theme: theme || 'city', size, buildings, trees, rocks, seed: seed >>> 0 };
+  built.collision = buildCollisionModel(built);
+  return built;
+}
+
+/* ---------------------------------------------------------------- themed packs */
+
+const P50_THEME_PACKS = {
+  city: ['a glass office tower', 'a small corner shop', 'a city bus', 'a street lamp', 'a park bench', 'a taxi', 'a traffic light', 'a food cart'],
+  farm: ['a red barn', 'a wooden fence', 'a hay bale', 'a tractor', 'a scarecrow', 'a chicken coop', 'a water trough', 'a windmill'],
+  scifi: ['a hover car', 'a laser rifle', 'a space crate', 'a robot drone', 'a teleporter pad', 'a fuel canister', 'a holo console', 'a satellite'],
+  fantasy: ['a stone cottage', 'a treasure chest', 'a magic sword', 'a wooden shield', 'a potion bottle', 'a wizard tower', 'a campfire', 'a castle gate'],
+  food: ['a cheeseburger', 'a pepperoni pizza', 'a birthday cake', 'a cupcake', 'a coffee mug', 'a donut', 'a taco', 'an ice cream cone'],
+  furniture: ['a teal sofa', 'a wooden bed', 'a bookshelf', 'a TV stand', 'a dining chair', 'a coffee table', 'a floor lamp', 'a desk'],
+  animals: ['a brown puppy', 'a grey cat', 'a horse', 'a blue bird', 'a cactus', 'a palm tree', 'a garden bush', 'a pink flower'],
+  weapons: ['a battle axe', 'a longbow', 'a war hammer', 'a spiked mace', 'a fantasy sword', 'a wooden shield', 'a spear', 'a dagger']
+};
+
+function p50ThemeItems(theme) {
+  const id = String(theme || '').toLowerCase();
+  return P50_THEME_PACKS[id] ? P50_THEME_PACKS[id].slice() : null;
+}
+
+/* ---------------------------------------------------------------- sub animations */
+
+function p50BuildSubAnimations(value) {
+  if (!value) return [];
+  let src = value === true ? { flag: 'wave', fan: 'spin', wheel: 'rotate' } : value;
+  if (Array.isArray(src)) {
+    const obj = {};
+    for (const item of src) {
+      if (!item) continue;
+      if (typeof item === 'string') { obj[item] = 'spin'; continue; }
+      const target = item.target || item.part || item.group || item.name;
+      const motion = item.motion || item.animation || item.anim;
+      if (target && motion) obj[target] = motion;
+    }
+    src = obj;
+  }
+  const out = [];
+  for (const [target, motion] of Object.entries(src || {})) {
+    if (!motion || motion === 'none' || motion === false) continue;
+    const m = String(motion).toLowerCase();
+    out.push({
+      target: String(target),
+      motion: m,
+      speed: m === 'spin' || m === 'rotate' ? 1.0 : 0.6,
+      amplitude: m === 'wave' ? 0.35 : m === 'pulse' ? 0.08 : 1.0
+    });
+  }
+  return out;
+}
+
+/* ===== 42-pack50b.js ===== */
+
+/* Fifty Pack v3.0.0 — USD/USDZ, Minecraft, 3MF, AVI video, print checks,
+   mesh repair, papercraft, passports, prompt gallery, history and accessibility. */
+
+/* ---------------------------------------------------------------- USD / USDZ */
+
+function p50UsdName(value) {
+  return String(value || 'mesh').replace(/[^A-Za-z0-9_]/g, '_').replace(/^([0-9])/, '_$1');
+}
+
+function exportUSDA(model) {
+  const lines = [
+    '#usda 1.0',
+    '(',
+    '    defaultPrim = "BlenderForge"',
+    '    metersPerUnit = 1',
+    '    upAxis = "Y"',
+    ')',
+    '',
+    'def Xform "BlenderForge"',
+    '{'
+  ];
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    const rgb = hexToRgb(g.color).map((v) => round(v, 4));
+    lines.push('    def Mesh "' + p50UsdName(g.name) + '"');
+    lines.push('    {');
+    lines.push('        uniform bool doubleSided = 1');
+    lines.push('        int[] faceVertexCounts = [' + new Array(g.indices.length / 3).fill('3').join(', ') + ']');
+    const idx = [];
+    for (let i = 0; i < g.indices.length; i++) idx.push(g.indices[i]);
+    lines.push('        int[] faceVertexIndices = [' + idx.join(', ') + ']');
+    const pts = [];
+    for (let i = 0; i < g.positions.length; i += 3) {
+      pts.push('(' + round(g.positions[i], 5) + ', ' + round(g.positions[i + 1], 5) + ', ' + round(g.positions[i + 2], 5) + ')');
+    }
+    lines.push('        point3f[] points = [' + pts.join(', ') + ']');
+    const nrms = [];
+    for (let i = 0; i < g.normals.length; i += 3) {
+      nrms.push('(' + round(g.normals[i], 4) + ', ' + round(g.normals[i + 1], 4) + ', ' + round(g.normals[i + 2], 4) + ')');
+    }
+    lines.push('        normal3f[] normals = [' + nrms.join(', ') + '] ( interpolation = "vertex" )');
+    lines.push('        color3f[] primvars:displayColor = [(' + rgb.join(', ') + ')] ( interpolation = "constant" )');
+    lines.push('        uniform token subdivisionScheme = "none"');
+    lines.push('    }');
+  }
+  lines.push('}');
+  lines.push('');
+  return lines.join('\n');
+}
+
+function p50ZipAligned(entries) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() / 2) & 31);
+  const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  for (const entry of entries) {
+    const name = encoder.encode(String(entry.name).replace(/^\/+/, ''));
+    const data = entry.data instanceof Uint8Array ? entry.data : encoder.encode(String(entry.data || ''));
+    const crc = zipCrc32(data);
+    const base = 30 + name.length;
+    let extraLen = (64 - ((offset + base) % 64)) % 64;
+    if (extraLen === 0) extraLen = 0;
+    if (extraLen > 0 && extraLen < 4) extraLen += 64;
+    const local = new Uint8Array(base + extraLen);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034B50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, name.length, true);
+    lv.setUint16(28, extraLen, true);
+    local.set(name, 30);
+    if (extraLen >= 4) {
+      lv.setUint16(30 + name.length, 0x1986, true);
+      lv.setUint16(32 + name.length, extraLen - 4, true);
+    }
+    parts.push(local, data);
+    const cd = new Uint8Array(46 + name.length + extraLen);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014B50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint16(30, extraLen, true);
+    cv.setUint32(42, offset, true);
+    cd.set(name, 46);
+    if (extraLen >= 4) {
+      cv.setUint16(46 + name.length, 0x1986, true);
+      cv.setUint16(48 + name.length, extraLen - 4, true);
+    }
+    central.push(cd);
+    offset += local.length + data.length;
+  }
+  const cdSize = central.reduce((n, c) => n + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054B50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  return concatBytes(parts.concat(central, [eocd]));
+}
+
+function exportUSDZ(model) {
+  const usda = exportUSDA(model);
+  return p50ZipAligned([{ name: 'model.usda', data: usda }]);
+}
+
+/* ---------------------------------------------------------------- Minecraft */
+
+function exportMinecraftModel(model, opts) {
+  const o = opts || {};
+  const b = model.bounds;
+  const maxDim = Math.max(b.size[0], b.size[1], b.size[2]) || 1;
+  const k = 16 / maxDim;
+  const elements = [];
+  const faces = () => ({
+    north: { texture: '#0', uv: [0, 0, 16, 16] },
+    east: { texture: '#0', uv: [0, 0, 16, 16] },
+    south: { texture: '#0', uv: [0, 0, 16, 16] },
+    west: { texture: '#0', uv: [0, 0, 16, 16] },
+    up: { texture: '#0', uv: [0, 0, 16, 16] },
+    down: { texture: '#0', uv: [0, 0, 16, 16] }
+  });
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    let mnx = Infinity, mny = Infinity, mnz = Infinity, mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
+    for (let i = 0; i < g.positions.length; i += 3) {
+      const x = g.positions[i], y = g.positions[i + 1], z = g.positions[i + 2];
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x;
+      if (y < mny) mny = y; if (y > mxy) mxy = y;
+      if (z < mnz) mnz = z; if (z > mxz) mxz = z;
+    }
+    const from = [
+      round(clamp((mnx - b.center[0]) * k + 8, -16, 32), 2),
+      round(clamp((mny - b.min[1]) * k, 0, 32), 2),
+      round(clamp((mnz - b.center[2]) * k + 8, -16, 32), 2)
+    ];
+    const to = [
+      round(clamp((mxx - b.center[0]) * k + 8, -16, 32), 2),
+      round(clamp((mxy - b.min[1]) * k, 0, 32), 2),
+      round(clamp((mxz - b.center[2]) * k + 8, -16, 32), 2)
+    ];
+    if (to[0] - from[0] < 0.1) to[0] = from[0] + 0.1;
+    if (to[1] - from[1] < 0.1) to[1] = from[1] + 0.1;
+    if (to[2] - from[2] < 0.1) to[2] = from[2] + 0.1;
+    elements.push({ name: g.name, from, to, faces: faces() });
+  }
+  return {
+    format_version: '1.12.0',
+    credit: 'Blender Forge ' + PLUGIN_VERSION,
+    textures: { 0: 'forge', particle: '0' },
+    elements
+  };
+}
+
+/* ---------------------------------------------------------------- 3MF */
+
+function p50Xml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function export3MF(model) {
+  const vertices = [];
+  const triangles = [];
+  let base = 0;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.positions.length; i += 3) {
+      vertices.push('<vertex x="' + round(g.positions[i] * 1000, 4) + '" y="' + round(g.positions[i + 1] * 1000, 4) + '" z="' + round(g.positions[i + 2] * 1000, 4) + '"/>');
+    }
+    for (let i = 0; i < g.indices.length; i += 3) {
+      triangles.push('<triangle v1="' + (base + g.indices[i]) + '" v2="' + (base + g.indices[i + 1]) + '" v3="' + (base + g.indices[i + 2]) + '"/>');
+    }
+    base += g.positions.length / 3;
+  }
+  const modelXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n' +
+    '<resources><object id="1" type="model"><mesh><vertices>' + vertices.join('') + '</vertices><triangles>' +
+    triangles.join('') + '</triangles></mesh></object></resources>\n' +
+    '<build><item objectid="1"/></build>\n</model>\n';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
+    '</Types>\n';
+  const rels = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>' +
+    '</Relationships>\n';
+  return zipStore([
+    { name: '[Content_Types].xml', data: contentTypes },
+    { name: '_rels/.rels', data: rels },
+    { name: '3D/3dmodel.model', data: modelXml }
+  ]);
+}
+
+/* ---------------------------------------------------------------- AVI video */
+
+function p50Chunk(id, data) {
+  const out = new Uint8Array(8 + data.length + (data.length & 1));
+  for (let i = 0; i < 4; i++) out[i] = id.charCodeAt(i);
+  new DataView(out.buffer).setUint32(4, data.length, true);
+  out.set(data, 8);
+  return out;
+}
+
+function p50List(type, children) {
+  const data = concatBytes(children);
+  const out = new Uint8Array(12 + data.length + (data.length & 1));
+  out[0] = 76; out[1] = 73; out[2] = 83; out[3] = 84; // LIST
+  const dv = new DataView(out.buffer);
+  dv.setUint32(4, data.length + 4, true);
+  for (let i = 0; i < 4; i++) out[8 + i] = type.charCodeAt(i);
+  out.set(data, 12);
+  return out;
+}
+
+function p50Riff(children) {
+  const data = concatBytes(children);
+  const out = new Uint8Array(12 + data.length + (data.length & 1));
+  out[0] = 82; out[1] = 73; out[2] = 70; out[3] = 70; // RIFF
+  const dv = new DataView(out.buffer);
+  dv.setUint32(4, data.length + 4, true);
+  out[8] = 65; out[9] = 86; out[10] = 73; out[11] = 32; // AVI
+  out.set(data, 12);
+  return out;
+}
+
+function encodeAVI(frames, width, height, fps) {
+  const n = frames.length;
+  const w = Math.max(2, Math.round(width)), h = Math.max(2, Math.round(height));
+  const rate = clamp(Math.round(Number(fps) || 12), 1, 30);
+  const rowBytes = ((w * 3 + 3) & ~3);
+  const frameSize = rowBytes * h;
+  const avih = new Uint8Array(56);
+  const av = new DataView(avih.buffer);
+  av.setUint32(0, Math.round(1000000 / rate), true);
+  av.setUint32(4, frameSize * rate, true);
+  av.setUint32(8, 0, true);
+  av.setUint32(12, 0x10, true);
+  av.setUint32(16, n, true);
+  av.setUint32(20, 0, true);
+  av.setUint32(24, 1, true);
+  av.setUint32(28, frameSize, true);
+  av.setUint32(32, w, true);
+  av.setUint32(36, h, true);
+  const strh = new Uint8Array(56);
+  const sh = new DataView(strh.buffer);
+  const put4 = (at, s) => { for (let i = 0; i < 4; i++) strh[at + i] = s.charCodeAt(i); };
+  put4(0, 'vids'); put4(4, 'DIB ');
+  sh.setUint32(8, 0, true);
+  sh.setUint16(12, 0, true); sh.setUint16(14, 0, true);
+  sh.setUint32(16, 0, true);
+  sh.setUint32(20, 1, true);
+  sh.setUint32(24, rate, true);
+  sh.setUint32(28, 0, true);
+  sh.setUint32(32, n, true);
+  sh.setUint32(36, frameSize, true);
+  sh.setUint32(40, 0xFFFFFFFF, true);
+  sh.setUint32(44, 0, true);
+  sh.setUint16(48, 0, true); sh.setUint16(50, 0, true);
+  sh.setUint16(52, w, true); sh.setUint16(54, h, true);
+  const strf = new Uint8Array(40);
+  const sf = new DataView(strf.buffer);
+  sf.setUint32(0, 40, true);
+  sf.setInt32(4, w, true);
+  sf.setInt32(8, h, true);
+  sf.setUint16(12, 1, true);
+  sf.setUint16(14, 24, true);
+  sf.setUint32(16, 0, true);
+  sf.setUint32(20, frameSize, true);
+  sf.setUint32(24, 0, true);
+  sf.setUint32(28, 0, true);
+  sf.setUint32(32, 0, true);
+  sf.setUint32(36, 0, true);
+  const hdrl = p50List('hdrl', [p50Chunk('avih', avih), p50List('strl', [p50Chunk('strh', strh), p50Chunk('strf', strf)])]);
+  const moviParts = [];
+  const indexParts = [];
+  let moviOffset = 4;
+  for (let f = 0; f < n; f++) {
+    const src = frames[f];
+    const raw = new Uint8Array(frameSize);
+    for (let y = 0; y < h; y++) {
+      const sy = h - 1 - y;
+      let at = y * rowBytes;
+      for (let x = 0; x < w; x++) {
+        const i = (sy * w + x) * 4;
+        raw[at++] = src[i + 2];
+        raw[at++] = src[i + 1];
+        raw[at++] = src[i];
+      }
+    }
+    const chunk = p50Chunk('00db', raw);
+    moviParts.push(chunk);
+    const idx = new Uint8Array(16);
+    const iv = new DataView(idx.buffer);
+    for (let i = 0; i < 4; i++) idx[i] = '00db'.charCodeAt(i);
+    iv.setUint32(4, 0x10, true);
+    iv.setUint32(8, moviOffset, true);
+    iv.setUint32(12, raw.length, true);
+    indexParts.push(idx);
+    moviOffset += chunk.length;
+  }
+  const movi = p50List('movi', moviParts);
+  const idx1 = p50Chunk('idx1', concatBytes(indexParts));
+  return p50Riff([hdrl, movi, idx1]);
+}
+
+/* ---------------------------------------------------------------- print checks */
+
+function p50GroupEdges(g) {
+  const posKey = (i) => [
+    Math.round(g.positions[i * 3] * 10000),
+    Math.round(g.positions[i * 3 + 1] * 10000),
+    Math.round(g.positions[i * 3 + 2] * 10000)
+  ].join(',');
+  const map = new Map();
+  const remap = (i) => {
+    const k = posKey(i);
+    if (!map.has(k)) map.set(k, map.size);
+    return map.get(k);
+  };
+  const edges = new Map();
+  let area = 0, overhang = 0;
+  for (let i = 0; i < g.indices.length; i += 3) {
+    const a = remap(g.indices[i]), b = remap(g.indices[i + 1]), c = remap(g.indices[i + 2]);
+    if (a === b || b === c || a === c) continue;
+    const ia = g.indices[i] * 3, ib = g.indices[i + 1] * 3, ic = g.indices[i + 2] * 3;
+    const pa = [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]];
+    const pb = [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]];
+    const pc = [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]];
+    const n = vNorm(vCross(vSub(pb, pa), vSub(pc, pa)));
+    const triArea = 0.5 * vLen(vCross(vSub(pb, pa), vSub(pc, pa)));
+    area += triArea;
+    if (n[1] < -0.45) overhang += triArea;
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      const k = u < v ? u + ':' + v : v + ':' + u;
+      edges.set(k, (edges.get(k) || 0) + 1);
+    }
+  }
+  let boundary = 0, nonManifold = 0;
+  for (const count of edges.values()) {
+    if (count === 1) boundary++;
+    else if (count > 2) nonManifold++;
+  }
+  return { boundary, nonManifold, area, overhang, edges: edges.size };
+}
+
+function analyzePrintModel(model) {
+  let boundary = 0, nonManifold = 0, area = 0, overhang = 0, triangles = 0;
+  const thin = [];
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    const e = p50GroupEdges(g);
+    boundary += e.boundary;
+    nonManifold += e.nonManifold;
+    area += e.area;
+    overhang += e.overhang;
+    triangles += g.indices.length / 3;
+    let mnx = Infinity, mny = Infinity, mnz = Infinity, mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
+    for (let i = 0; i < g.positions.length; i += 3) {
+      const x = g.positions[i], y = g.positions[i + 1], z = g.positions[i + 2];
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x;
+      if (y < mny) mny = y; if (y > mxy) mxy = y;
+      if (z < mnz) mnz = z; if (z > mxz) mxz = z;
+    }
+    const minDim = Math.min(mxx - mnx, mxy - mny, mxz - mnz);
+    if (minDim * 1000 < 0.8) thin.push({ part: g.name, thickness_mm: round(minDim * 1000, 3) });
+  }
+  const overhangPct = area > 0 ? round((overhang / area) * 100, 2) : 0;
+  const manifold = boundary === 0 && nonManifold === 0;
+  const hints = [];
+  if (boundary > 0) hints.push('Mesh has ' + boundary + ' open boundary edge(s). Run blender_meshdoctor to fill holes.');
+  if (nonManifold > 0) hints.push('Mesh has ' + nonManifold + ' non-manifold edge(s). Split or weld overlapping parts.');
+  if (overhangPct > 35) hints.push('Overhang is ' + overhangPct + '% of surface area. Add supports or rotate the model.');
+  if (thin.length) hints.push(thin.length + ' part(s) look thinner than 0.8 mm. Thicken or scale up before printing.');
+  if (!hints.length) hints.push('Mesh looks watertight and print-ready at this scale.');
+  return {
+    manifold, watertight: manifold, boundary_edges: boundary, non_manifold_edges: nonManifold,
+    overhang_pct: overhangPct, surface_area_m2: round(area, 6), triangles,
+    thin_parts: thin, hints
+  };
+}
+
+function p50ModelFromGroups(model, groups) {
+  return p50RecalcModel(Object.assign({}, model, { groups }));
+}
+
+function p50SplitParts(model) {
+  return model.groups.filter((g) => g.indices.length).map((g, i) => {
+    const part = p50ModelFromGroups(model, [g]);
+    part.name = (model.name || 'Model') + ' ' + g.name;
+    part.part_name = g.name;
+    part.part_index = i;
+    return part;
+  });
+}
+
+function p50BedLayout(model, opts) {
+  const o = opts || {};
+  const bedX = clamp(Number(o.bed_x) || 220, 80, 400);
+  const bedY = clamp(Number(o.bed_z || o.bed_y) || 220, 80, 400);
+  const gap = clamp(Number(o.gap) || 4, 0, 20);
+  let mm = impScaleModel(model, 1000);
+  let parts = p50SplitParts(mm);
+  let maxW = 0, maxD = 0;
+  for (const p of parts) { maxW = Math.max(maxW, p.bounds.size[0]); maxD = Math.max(maxD, p.bounds.size[2]); }
+  let fitScale = 1;
+  if (maxW > bedX || maxD > bedY) fitScale = Math.min(bedX / Math.max(1, maxW), bedY / Math.max(1, maxD));
+  if (fitScale < 1) {
+    mm = impScaleModel(mm, fitScale);
+    parts = p50SplitParts(mm);
+  }
+  parts.sort((a, b) => b.bounds.size[2] - a.bounds.size[2]);
+  let cursorX = 0, cursorZ = 0, rowD = 0;
+  const placed = [];
+  for (const part of parts) {
+    const w = part.bounds.size[0], d = part.bounds.size[2];
+    if (cursorX + w > bedX && cursorX > 0) { cursorX = 0; cursorZ += rowD + gap; rowD = 0; }
+    if (cursorZ + d > bedY) break;
+    const dx = cursorX - part.bounds.min[0];
+    const dz = cursorZ - part.bounds.min[2];
+    const dy = -part.bounds.min[1];
+    for (const g of part.groups) {
+      for (let i = 0; i < g.positions.length; i += 3) {
+        g.positions[i] = round(g.positions[i] + dx, 4);
+        g.positions[i + 1] = round(g.positions[i + 1] + dy, 4);
+        g.positions[i + 2] = round(g.positions[i + 2] + dz, 4);
+      }
+    }
+    p50RecalcModel(part);
+    placed.push({ name: part.part_name, x: round(cursorX, 2), z: round(cursorZ, 2), width: round(w, 2), depth: round(d, 2), height: round(part.bounds.size[1], 2) });
+    cursorX += w + gap;
+    rowD = Math.max(rowD, d);
+  }
+  const groups = [];
+  for (const p of placed) {
+    const src = parts.find((x) => x.part_name === p.name);
+    if (src) groups.push(src.groups[0]);
+  }
+  const combined = p50ModelFromGroups(mm, groups.length ? groups : parts.flatMap((p) => p.groups));
+  combined.name = (model.name || 'Model') + ' Print Bed';
+  combined.layout = { bed: [bedX, bedY], gap, scale: round(fitScale, 5), parts: placed, fits: placed.length === parts.length };
+  return combined;
+}
+
+/* ---------------------------------------------------------------- mesh doctor */
+
+function p50DoctorModel(model) {
+  const stats = { before_triangles: model.triangles, welded: 0, flipped: 0, holes_filled: 0, duplicates_removed: 0, degenerate_removed: 0, parts: 0 };
+  const groups = [];
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    stats.parts++;
+    const posKey = (i) => [
+      Math.round(g.positions[i * 3] * 100000),
+      Math.round(g.positions[i * 3 + 1] * 100000),
+      Math.round(g.positions[i * 3 + 2] * 100000)
+    ].join(',');
+    const vmap = new Map();
+    const positions = [];
+    const remap = (i) => {
+      const k = posKey(i);
+      if (vmap.has(k)) { stats.welded++; return vmap.get(k); }
+      const id = positions.length / 3;
+      positions.push(g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]);
+      vmap.set(k, id);
+      return id;
+    };
+    let tris = [];
+    const seen = new Set();
+    for (let i = 0; i < g.indices.length; i += 3) {
+      const a = remap(g.indices[i]), b = remap(g.indices[i + 1]), c = remap(g.indices[i + 2]);
+      if (a === b || b === c || a === c) { stats.degenerate_removed++; continue; }
+      const k = [a, b, c].sort((x, y) => x - y).join(',');
+      if (seen.has(k)) { stats.duplicates_removed++; continue; }
+      seen.add(k);
+      tris.push([a, b, c]);
+    }
+    const edgeMap = new Map();
+    for (let ti = 0; ti < tris.length; ti++) {
+      const t = tris[ti];
+      for (let e = 0; e < 3; e++) {
+        const u = t[e], v = t[(e + 1) % 3];
+        const k = u < v ? u + ':' + v : v + ':' + u;
+        if (!edgeMap.has(k)) edgeMap.set(k, []);
+        edgeMap.get(k).push({ tri: ti, dir: u < v ? 1 : -1 });
+      }
+    }
+    const flip = new Array(tris.length).fill(null);
+    for (let seed = 0; seed < tris.length; seed++) {
+      if (flip[seed] !== null) continue;
+      flip[seed] = false;
+      const queue = [seed];
+      while (queue.length) {
+        const ti = queue.shift();
+        const t = tris[ti];
+        for (let e = 0; e < 3; e++) {
+          const u = t[e], v = t[(e + 1) % 3];
+          const k = u < v ? u + ':' + v : v + ':' + u;
+          const list = edgeMap.get(k) || [];
+          for (const other of list) {
+            if (other.tri === ti) continue;
+            const dirHere = u < v ? 1 : -1;
+            const shouldDiffer = !flip[ti];
+            const consistent = (dirHere !== other.dir) === shouldDiffer;
+            const next = consistent ? flip[ti] : !flip[ti];
+            if (flip[other.tri] === null) { flip[other.tri] = next; queue.push(other.tri); }
+          }
+        }
+      }
+    }
+    for (let ti = 0; ti < tris.length; ti++) {
+      if (flip[ti]) { const t = tris[ti]; tris[ti] = [t[0], t[2], t[1]]; stats.flipped++; }
+    }
+    // Rebuild edges, then fan-fill boundary loops.
+    const edge2 = new Map();
+    for (const t of tris) {
+      for (let e = 0; e < 3; e++) {
+        const u = t[e], v = t[(e + 1) % 3];
+        const k = u < v ? u + ':' + v : v + ':' + u;
+        edge2.set(k, (edge2.get(k) || 0) + 1);
+      }
+    }
+    let cx = 0, cy = 0, cz = 0;
+    for (let i = 0; i < positions.length; i += 3) { cx += positions[i]; cy += positions[i + 1]; cz += positions[i + 2]; }
+    const vn = Math.max(1, positions.length / 3);
+    cx /= vn; cy /= vn; cz /= vn;
+    const fill = [];
+    for (const t of tris) {
+      for (let e = 0; e < 3; e++) {
+        const u = t[e], v = t[(e + 1) % 3];
+        const k = u < v ? u + ':' + v : v + ':' + u;
+        if (edge2.get(k) === 1) {
+          fill.push([u, v]);
+          stats.holes_filled++;
+        }
+      }
+    }
+    if (fill.length) {
+      const cid = positions.length / 3;
+      positions.push(round(cx, 5), round(cy, 5), round(cz, 5));
+      for (const [u, v] of fill) tris.push([u, v, cid]);
+    }
+    // Flat normals + expanded vertices for clean shading.
+    const outPositions = [], outNormals = [], outIndices = [];
+    for (const t of tris) {
+      const a = [positions[t[0] * 3], positions[t[0] * 3 + 1], positions[t[0] * 3 + 2]];
+      const b = [positions[t[1] * 3], positions[t[1] * 3 + 1], positions[t[1] * 3 + 2]];
+      const c = [positions[t[2] * 3], positions[t[2] * 3 + 1], positions[t[2] * 3 + 2]];
+      const n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+      const base = outPositions.length / 3;
+      for (const p of [a, b, c]) {
+        outPositions.push(round(p[0], 5), round(p[1], 5), round(p[2], 5));
+        outNormals.push(round(n[0], 5), round(n[1], 5), round(n[2], 5));
+      }
+      outIndices.push(base, base + 1, base + 2);
+    }
+    groups.push({
+      name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
+      emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha, procedural: g.procedural || null,
+      positions: outPositions, normals: outNormals, indices: outIndices
+    });
+  }
+  const out = p50RecalcModel(Object.assign({}, model, { groups }));
+  out.doctor = stats;
+  out.print = analyzePrintModel(out);
+  return out;
+}
+
+/* ---------------------------------------------------------------- papercraft */
+
+function p50PaperNet(model, opts) {
+  const o = opts || {};
+  const pageW = 210, pageH = 297;
+  const margin = 10;
+  const parts = p50SplitParts(model).sort((a, b) => b.triangles - a.triangles).slice(0, clamp(Number(o.parts) || 8, 1, 12));
+  const cols = 2, rows = Math.ceil(parts.length / cols);
+  const cellW = (pageW - margin * 2) / cols;
+  const cellH = (pageH - margin * 2 - 18) / Math.max(1, rows);
+  const svg = [];
+  svg.push('<?xml version="1.0" encoding="UTF-8"?>');
+  svg.push('<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">');
+  svg.push('<rect width="210" height="297" fill="#ffffff"/>');
+  svg.push('<text x="105" y="10" font-family="monospace" font-size="5" text-anchor="middle" fill="#111">BLENDER FORGE — PAPER CRAFT NET — ' + escapeHtml(model.name) + '</text>');
+  let cuts = 0, folds = 0;
+  parts.forEach((part, i) => {
+    const cx = margin + (i % cols) * cellW;
+    const cy = margin + 16 + Math.floor(i / cols) * cellH;
+    const maxDim = Math.max(part.bounds.size[0], part.bounds.size[1], part.bounds.size[2]) || 1;
+    const k = Math.min((cellW - 16) / (2.6 * maxDim), (cellH - 16) / (2.2 * maxDim), 1) * 10;
+    const w = Math.max(2, part.bounds.size[0] * k);
+    const h = Math.max(2, part.bounds.size[1] * k);
+    const d = Math.max(2, part.bounds.size[2] * k);
+    const ox = cx + (cellW - (w + 2 * d)) / 2 + d;
+    const oy = cy + (cellH - (h + 2 * d)) / 2 + d;
+    const rect = (x, y, rw, rh, label) => {
+      svg.push('<rect x="' + round(x, 2) + '" y="' + round(y, 2) + '" width="' + round(rw, 2) + '" height="' + round(rh, 2) + '" fill="#f7f7f2" stroke="#111" stroke-width="0.35"/>');
+      if (label) svg.push('<text x="' + round(x + rw / 2, 2) + '" y="' + round(y + rh / 2 + 1.2, 2) + '" font-family="monospace" font-size="2.6" text-anchor="middle" fill="#555">' + label + '</text>');
+      cuts += 4;
+    };
+    rect(ox, oy, w, h, escapeHtml(part.part_name));
+    rect(ox - d, oy, d, h, '');
+    rect(ox + w, oy, d, h, '');
+    rect(ox + w + d, oy, d, h, '');
+    rect(ox, oy - d, w, d, '');
+    rect(ox, oy + h, w, d, '');
+    const fold = (x1, y1, x2, y2) => {
+      svg.push('<line x1="' + round(x1, 2) + '" y1="' + round(y1, 2) + '" x2="' + round(x2, 2) + '" y2="' + round(y2, 2) + '" stroke="#c0392b" stroke-width="0.22" stroke-dasharray="1.2 1.2"/>');
+      folds++;
+    };
+    fold(ox, oy, ox + w, oy); fold(ox, oy + h, ox + w, oy + h);
+    fold(ox, oy, ox, oy + h); fold(ox + w, oy, ox + w, oy + h);
+    fold(ox - d, oy, ox, oy); fold(ox - d, oy + h, ox, oy + h);
+    fold(ox + w, oy, ox + w + d, oy); fold(ox + w, oy + h, ox + w + d, oy + h);
+    fold(ox, oy - d, ox, oy); fold(ox + w, oy - d, ox + w, oy);
+    fold(ox, oy + h, ox, oy + h + d); fold(ox + w, oy + h, ox + w, oy + h + d);
+    svg.push('<text x="' + round(cx + 2, 2) + '" y="' + round(cy + 4, 2) + '" font-family="monospace" font-size="2.8" fill="#111">' + escapeHtml(part.part_name.toUpperCase()) + '</text>');
+  });
+  svg.push('<text x="10" y="292" font-family="monospace" font-size="2.6" fill="#444">Solid = cut, dashed = fold. Score folds before gluing tabs. Generated by Blender Forge v' + PLUGIN_VERSION + '.</text>');
+  svg.push('</svg>');
+  return { svg: svg.join('\n'), stats: { parts: parts.length, cuts, folds, page: 'A4' }, parts: parts.map((p) => p.part_name) };
+}
+
+/* ---------------------------------------------------------------- passport + accessibility */
+
+function p50Blit(dst, dw, dh, src, sw, sh, x, y, w, h) {
+  for (let yy = 0; yy < h; yy++) {
+    const sy = Math.min(sh - 1, Math.floor((yy / h) * sh));
+    for (let xx = 0; xx < w; xx++) {
+      const sx = Math.min(sw - 1, Math.floor((xx / w) * sw));
+      const di = ((y + yy) * dw + (x + xx)) * 4;
+      const si = (sy * sw + sx) * 4;
+      if (di < 0 || di >= dst.length) continue;
+      dst[di] = src[si]; dst[di + 1] = src[si + 1]; dst[di + 2] = src[si + 2]; dst[di + 3] = 255;
+    }
+  }
+}
+
+function p50Fill(pixels, w, h, x, y, rw, rh, rgb, alpha) {
+  fillRectPx(pixels, w, h, x, y, rw, rh, rgb, alpha);
+}
+
+function p50BuildPassport(model, opts) {
+  const o = opts || {};
+  const W = clamp(Math.round(Number(o.width) || 1240), 800, 2400);
+  const H = Math.round(W * 1.414);
+  const pixels = new Uint8Array(W * H * 4);
+  for (let i = 0; i < pixels.length; i += 4) { pixels[i] = 250; pixels[i + 1] = 248; pixels[i + 2] = 244; pixels[i + 3] = 255; }
+  const dark = [0.07, 0.08, 0.10];
+  const accent = hexToRgb(o.accent || model.accent || '#FF9D4D');
+  p50Fill(pixels, W, H, 0, 0, W, 118, dark);
+  drawPixelText(pixels, W, H, 'MODEL PASSPORT', 56, 30, 5, [1, 0.98, 0.94]);
+  drawPixelText(pixels, W, H, String(model.name || 'MODEL').toUpperCase(), 58, 72, 3, accent);
+  p50Fill(pixels, W, H, 0, 118, W, 5, accent);
+  const still = rRenderStills(model, {
+    width: 480, height: 360, background: o.background || 'studio', shadow: true,
+    views: ['hero'], ss: 1, grade: o.grade || 'normal', bloom: false
+  });
+  p50Blit(pixels, W, H, still.views[0].pixels, 480, 360, 64, 160, 480, 360);
+  p50Fill(pixels, W, H, 64, 160, 480, 360, [0, 0, 0], 0);
+  const lines = [
+    'KIND      ' + String(model.kind || '').toUpperCase(),
+    'TRIANGLES ' + model.triangles,
+    'VERTICES  ' + model.vertices,
+    'MATERIALS ' + model.groups.length,
+    'SIZE      ' + model.bounds.size.map((v) => round(v * 100, 1)).join(' x ') + ' cm',
+    'PROMPT    ' + String(model.prompt || '').slice(0, 54),
+    'CREATED   ' + timestamp()
+  ];
+  lines.forEach((line, i) => drawPixelText(pixels, W, H, line, 580, 172 + i * 34, 2, dark));
+  let sy = 430;
+  drawPixelText(pixels, W, H, 'PALETTE', 64, sy, 3, dark);
+  sy += 26;
+  model.groups.slice(0, 10).forEach((g, i) => {
+    p50Fill(pixels, W, H, 64 + i * 76, sy, 64, 64, hexToRgb(g.color));
+    drawPixelText(pixels, W, H, String(i + 1), 64 + i * 76 + 22, sy + 22, 2, [1, 1, 1]);
+  });
+  sy += 110;
+  drawPixelText(pixels, W, H, 'SPECIFICATIONS', 64, sy, 3, dark);
+  sy += 28;
+  const spec = [
+    'BOUNDS  min ' + model.bounds.min.map((v) => round(v, 2)).join(', ') + '   max ' + model.bounds.max.map((v) => round(v, 2)).join(', '),
+    'PIVOT   feet / Y-up   UNITS metres   FORMAT glTF 2.0, OBJ, STL, USD',
+    'NOTES   ' + String(o.notes || 'Generated by Blender Forge. Scan the QR for the source prompt.')
+  ];
+  spec.forEach((line, i) => drawPixelText(pixels, W, H, line, 64, sy + i * 24, 2, [0.18, 0.19, 0.22]));
+  const qr = qrEncode(String(o.qr_text || model.prompt || model.name || 'Blender Forge'));
+  const qrSize = 220;
+  const qx = W - qrSize - 64, qy = H - qrSize - 100;
+  const cell = Math.floor(qrSize / qr.size);
+  p50Fill(pixels, W, H, qx - 8, qy - 8, qrSize + 16, qrSize + 16, [255, 255, 255]);
+  for (let r = 0; r < qr.size; r++) {
+    for (let c = 0; c < qr.size; c++) {
+      if (qr.modules[r][c]) p50Fill(pixels, W, H, qx + c * cell, qy + r * cell, cell, cell, dark);
+    }
+  }
+  drawPixelText(pixels, W, H, 'SCAN TO REMIX', qx + 4, qy + qrSize + 14, 2, dark);
+  p50Fill(pixels, W, H, 0, H - 40, W, 40, dark);
+  drawPixelText(pixels, W, H, 'BLENDER FORGE v' + PLUGIN_VERSION + '  ·  ' + timestamp(), 40, H - 26, 2, [0.9, 0.9, 0.9]);
+  return { png: rEncodePNG(W, H, pixels), width: W, height: H, qr: { size: qr.size, text: String(o.qr_text || model.prompt || model.name) } };
+}
+
+function p50Contrast(hexA, hexB) {
+  const lum = (hex) => {
+    const c = hexToRgb(hex).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const a = lum(hexA), b = lum(hexB);
+  return round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), 2);
+}
+
+function p50SimulateColor(hex, type) {
+  const c = hexToRgb(hex);
+  const matrices = {
+    protanopia: [[0.567, 0.433, 0], [0.558, 0.442, 0], [0, 0.242, 0.758]],
+    deuteranopia: [[0.625, 0.375, 0], [0.70, 0.30, 0], [0, 0.30, 0.70]],
+    tritanopia: [[0.95, 0.05, 0], [0, 0.433, 0.567], [0, 0.475, 0.525]]
+  };
+  const m = matrices[type] || matrices.deuteranopia;
+  const out = [0, 1, 2].map((r) => clamp(Math.round(c[0] * m[r][0] + c[1] * m[r][1] + c[2] * m[r][2]), 0, 255));
+  return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function p50AccessibilityReport(model) {
+  const palette = [];
+  const seen = new Set();
+  for (const g of model.groups) {
+    if (seen.has(g.color)) continue;
+    seen.add(g.color);
+    palette.push({ part: g.name, color: g.color });
+  }
+  const sims = { protanopia: [], deuteranopia: [], tritanopia: [] };
+  for (const p of palette) for (const k of Object.keys(sims)) sims[k].push({ part: p.part, color: p50SimulateColor(p.color, k) });
+  const contrast = [];
+  for (const p of palette) {
+    const onWhite = p50Contrast(p.color, '#FFFFFF');
+    const onBlack = p50Contrast(p.color, '#111111');
+    contrast.push({ part: p.part, color: p.color, on_white: onWhite, on_black: onBlack, best: Math.max(onWhite, onBlack) });
+  }
+  const failing = contrast.filter((c) => c.best < 4.5);
+  const issues = [];
+  if (failing.length) issues.push(failing.length + ' palette colour(s) fail WCAG AA 4.5:1 against both white and black text.');
+  const similar = [];
+  for (let i = 0; i < palette.length; i++) {
+    for (let j = i + 1; j < palette.length; j++) {
+      const d = p50Contrast(palette[i].color, palette[j].color);
+      if (d < 1.35) similar.push([palette[i].part, palette[j].part, d]);
+    }
+  }
+  if (similar.length) issues.push(similar.length + ' colour pair(s) are hard to tell apart in normal vision.');
+  const score = clamp(Math.round(100 - failing.length * 12 - similar.length * 6), 0, 100);
+  return {
+    palette, simulations: sims, contrast, issues, score,
+    wcag: failing.length ? 'needs-work' : 'AA-pass',
+    recommendations: issues.length ? [
+      'Darken the low-contrast parts or add a dark outline for text overlays.',
+      'Use shape or pattern differences alongside colour for colour-blind users.'
+    ] : ['Palette passes the basic contrast and distinctness checks.']
+  };
+}
+
+/* ---------------------------------------------------------------- prompts + history */
+
+const P50_PROMPT_GALLERY = [
+  { category: 'Vehicles', prompt: 'a cherry red sports car with a spoiler and roof rack', tags: ['car', 'sport'] },
+  { category: 'Vehicles', prompt: 'a matte black pickup truck with offroad wheels', tags: ['car', 'pickup'] },
+  { category: 'Characters', prompt: 'a friendly blue robot with a gold antenna', tags: ['robot', 'toy'] },
+  { category: 'Characters', prompt: 'a chibi hero with a red cape and glasses', tags: ['human', 'chibi'] },
+  { category: 'Animals', prompt: 'a cute brown puppy with a red collar', tags: ['dog', 'cute'] },
+  { category: 'Animals', prompt: 'a sleepy grey cat with green eyes', tags: ['cat'] },
+  { category: 'Animals', prompt: 'a low-poly horse with a dark mane', tags: ['horse'] },
+  { category: 'Nature', prompt: 'a tall palm tree leaning over a beach rock', tags: ['palm', 'nature'] },
+  { category: 'Nature', prompt: 'a flowering cactus in a terracotta pot', tags: ['cactus', 'flower'] },
+  { category: 'Nature', prompt: 'a cluster of pink flowers with green leaves', tags: ['flower'] },
+  { category: 'Food', prompt: 'a double cheeseburger with sesame seeds', tags: ['burger', 'food'] },
+  { category: 'Food', prompt: 'a pepperoni pizza with extra cheese', tags: ['pizza', 'food'] },
+  { category: 'Food', prompt: 'a three-tier birthday cake with candles', tags: ['cake', 'party'] },
+  { category: 'Furniture', prompt: 'a mid-century teal sofa with wooden legs', tags: ['sofa', 'furniture'] },
+  { category: 'Furniture', prompt: 'a cozy bed with a tall wooden headboard', tags: ['bed', 'furniture'] },
+  { category: 'Furniture', prompt: 'a tall bookshelf packed with colourful books', tags: ['bookshelf'] },
+  { category: 'Weapons', prompt: 'a fantasy battle axe with a golden grip', tags: ['axe', 'fantasy'] },
+  { category: 'Weapons', prompt: 'a wooden longbow with a taut string', tags: ['bow'] },
+  { category: 'Weapons', prompt: 'a heavy war hammer with a steel head', tags: ['hammer'] },
+  { category: 'Worlds', prompt: 'a tiny low-poly city block with glass towers', tags: ['city', 'world'] },
+  { category: 'Worlds', prompt: 'a fantasy village world with trees, rocks and cottages', tags: ['world', 'fantasy'] },
+  { category: 'Props', prompt: 'a modern TV stand with a big screen', tags: ['tvstand'] },
+  { category: 'Props', prompt: 'a low-poly coffee mug with a gold handle', tags: ['mug'] },
+  { category: 'Props', prompt: 'a retro rocket with red fins', tags: ['rocket'] },
+  { category: 'Vehicles', prompt: 'a yellow race car with black racing stripes', tags: ['car', 'race'] },
+  { category: 'Vehicles', prompt: 'a white family sedan with chrome details', tags: ['car', 'sedan'] },
+  { category: 'Characters', prompt: 'a low-poly knight with a silver helmet and cape', tags: ['human', 'knight'] },
+  { category: 'Characters', prompt: 'a friendly green alien with big eyes', tags: ['robot', 'alien'] },
+  { category: 'Characters', prompt: 'a pirate captain with a beard, hat and sword', tags: ['human', 'pirate'] },
+  { category: 'Animals', prompt: 'a small blue bird perched on a branch', tags: ['bird', 'cute'] },
+  { category: 'Animals', prompt: 'a brown horse with a flowing dark mane', tags: ['horse'] },
+  { category: 'Nature', prompt: 'a mossy boulder beside a round garden bush', tags: ['rock', 'bush'] },
+  { category: 'Nature', prompt: 'a tall cactus with pink flowers in a clay pot', tags: ['cactus', 'flower'] },
+  { category: 'Food', prompt: 'a strawberry cupcake with rainbow sprinkles', tags: ['cupcake', 'food'] },
+  { category: 'Food', prompt: 'a chocolate layer cake with cherries on top', tags: ['cake', 'food'] },
+  { category: 'Furniture', prompt: 'a wooden dining chair with a woven seat', tags: ['chair', 'furniture'] },
+  { category: 'Furniture', prompt: 'a warm floor lamp beside a small table', tags: ['lamp', 'furniture'] },
+  { category: 'Weapons', prompt: 'a spiked mace with a leather-wrapped grip', tags: ['mace', 'fantasy'] },
+  { category: 'Weapons', prompt: 'a fantasy sword with a glowing blue gem', tags: ['sword', 'fantasy'] },
+  { category: 'Worlds', prompt: 'a snowy mountain village with pine trees', tags: ['world', 'snow'] },
+  { category: 'Worlds', prompt: 'a futuristic city with neon signs and glass towers', tags: ['city', 'scifi'] },
+  { category: 'Worlds', prompt: 'a desert outpost with cacti and rocky cliffs', tags: ['world', 'desert'] },
+  { category: 'Props', prompt: 'a glowing treasure chest with gold trim', tags: ['chest', 'prop'] },
+  { category: 'Props', prompt: 'a wooden barrel with metal bands', tags: ['barrel', 'prop'] },
+  { category: 'Props', prompt: 'a tall street lamp with a warm glow', tags: ['lamp', 'prop'] }
+];
+
+function p50DailyPrompt(dateStr) {
+  const d = dateStr ? new Date(dateStr) : new Date();
+  const key = isNaN(d.getTime()) ? String(dateStr || 'today') : d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  const seed = packHashSeed(key);
+  const item = P50_PROMPT_GALLERY[seed % P50_PROMPT_GALLERY.length];
+  return { date: key, prompt: item.prompt, category: item.category, tags: item.tags };
+}
+
+function p50PromptGallery(filter) {
+  const q = String(filter || '').toLowerCase();
+  const items = q
+    ? P50_PROMPT_GALLERY.filter((p) => (p.category + ' ' + p.prompt + ' ' + p.tags.join(' ')).toLowerCase().includes(q))
+    : P50_PROMPT_GALLERY.slice();
+  return items;
+}
+
+function p50HistoryPath() { return FORGE_ROOT + '/history.json'; }
+
+async function p50ReadHistory(io) {
+  try {
+    const raw = await io.readFile({ path: p50HistoryPath(), encoding: 'utf8' });
+    const text = typeof raw === 'string' ? raw : raw.data;
+    const data = JSON.parse(text);
+    return Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+  } catch (e) { return []; }
+}
+
+async function p50RecordHistory(io, model, files) {
+  try {
+    const items = await p50ReadHistory(io);
+    const entry = {
+      id: 'mdl_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1e6).toString(36),
+      name: model.name, prompt: model.prompt, kind: model.kind, color: model.color,
+      triangles: model.triangles, at: timestamp(),
+      files: files || {}
+    };
+    const deduped = items.filter((x) => !(x.prompt === entry.prompt && x.kind === entry.kind && x.name === entry.name));
+    deduped.unshift(entry);
+    await writeText(io, p50HistoryPath(), JSON.stringify({ format: 'blender-forge-history', version: 1, items: deduped.slice(0, 120) }, null, 2));
+    return entry;
+  } catch (e) { return null; }
+}
+
+/* ---------------------------------------------------------------- spin + AR pages */
+
+function p50BuildSpinPage(model) {
+  return buildPreviewHtml(model, { camera: 'turntable' });
+}
+
+function p50BuildArPage(model) {
+  const glb = exportGLB(model);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < glb.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, glb.subarray(i, Math.min(glb.length, i + chunk)));
+  }
+  const dataUri = 'data:model/gltf-binary;base64,' + btoa(bin);
+  const title = escapeHtml(model.name || 'Blender Forge model');
+  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    '<title>' + title + ' · AR</title>\n' +
+    '<script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>\n' +
+    '<style>html,body{margin:0;height:100%;background:#0d1016;color:#f2f4f8;font:14px/1.5 system-ui,sans-serif}' +
+    'model-viewer{width:100%;height:88vh;background:radial-gradient(circle at 50% 35%,#28313f,#0d1016 70%)}' +
+    '.bar{display:flex;gap:12px;align-items:center;justify-content:center;height:12vh;padding:0 16px;text-align:center}' +
+    '.bar b{color:#ff9d4d}.bar a{color:#7dd3fc}</style>\n</head>\n<body>\n' +
+    '<model-viewer src="' + dataUri + '" ar ar-modes="webxr scene-viewer quick-look" camera-controls auto-rotate ' +
+    'shadow-intensity="0.9" exposure="1.05" alt="' + title + '"></model-viewer>\n' +
+    '<div class="bar"><b>' + title + '</b><span>Tap AR on a supported phone, or drag to orbit.</span>' +
+    '<a href="preview.html">WebGL preview</a></div>\n</body>\n</html>\n';
+}
+
+/* ---------------------------------------------------------------- tools */
+
+async function toolWorld(args, io) {
+  const a = args || {};
+  const model = p50BuildWorldModel(a);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir, format: a.format || 'all', camera: a.camera || 'orbit',
+    preview: a.preview, blender_python: a.blender_python, export_downloads: a.export_downloads
+  });
+  const collisionStl = await writeBinary(io, dir + '/collision.stl', exportSTL(model.collision));
+  const files = Object.assign({}, out.files, { collision_stl: collisionStl });
+  files.world_json = await writeText(io, dir + '/world.json', JSON.stringify({
+    format: 'blender-forge-world', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), world: model.world,
+    triangles: model.triangles, vertices: model.vertices,
+    collision_triangles: model.collision ? model.collision.triangles : 0
+  }, null, 2));
+  files.scene_json = await writeText(io, dir + '/scene.json', JSON.stringify(Object.assign({}, out.scene, {
+    world: model.world, files, updated_at: timestamp()
+  }), null, 2));
+  const downloads = a.export_downloads === false ? null : await exportDownloads(io, files, model);
+  return {
+    success: true,
+    model: { name: model.name, kind: 'world', triangles: model.triangles, vertices: model.vertices, materials: model.groups.length, size_m: model.bounds.size },
+    world: model.world,
+    files, folder: dir, downloads,
+    next_steps: [
+      'Open preview.html to walk around the generated world in WebGL.',
+      'Import model.glb and collision.stl into your engine; the collision mesh is a simple low-poly proxy.',
+      'Call blender_world again with theme:"city", "farm", "scifi" or "fantasy" for a different recipe.'
+    ]
+  };
+}
+
+async function toolPapercraft(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const model = loaded.model;
+  const net = p50PaperNet(model, a);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const files = {
+    net_svg: await writeText(io, dir + '/papercraft-net.svg', net.svg),
+    net_json: await writeText(io, dir + '/papercraft.json', JSON.stringify({
+      format: 'blender-forge-papercraft', version: 1, plugin_version: PLUGIN_VERSION,
+      name: model.name, created_at: timestamp(), stats: net.stats, parts: net.parts
+    }, null, 2))
+  };
+  return {
+    success: true,
+    model: { name: model.name, triangles: model.triangles },
+    papercraft: net.stats,
+    files, folder: dir, downloads: null,
+    next_steps: [
+      'Open papercraft-net.svg in a browser or vector editor and print it at 100% on A4.',
+      'Cut on solid lines, score and fold on dashed lines, then glue the tabs.',
+      'Increase parts to unfold more groups, or simplify the model first with detail:"low".'
+    ]
+  };
+}
+
+async function toolPrintcheck(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  let model = loaded.model;
+  const targetH = a.target_height_mm != null ? Number(a.target_height_mm) : null;
+  if (targetH && targetH > 0) model = impScaleModel(model, (targetH / 1000) / Math.max(1e-9, model.bounds.size[1]));
+  const report = analyzePrintModel(model);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const files = {};
+  files.report_json = await writeText(io, dir + '/print-report.json', JSON.stringify({
+    format: 'blender-forge-print-check', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), report, size_mm: model.bounds.size.map((v) => round(v * 1000, 2))
+  }, null, 2));
+  if (a.three_mf !== false) files.model_3mf = await writeBinary(io, dir + '/model.3mf', export3MF(model));
+  if (a.split_parts) {
+    const parts = p50SplitParts(model);
+    const splitFiles = {};
+    for (const part of parts) {
+      const safe = part.part_name.replace(/[^A-Za-z0-9_-]/g, '_');
+      splitFiles[safe] = await writeBinary(io, dir + '/parts/' + safe + '.stl', exportSTL(part));
+    }
+    files.parts = splitFiles;
+  }
+  if (a.bed_layout) {
+    const bed = p50BedLayout(model, a);
+    files.bed_stl = await writeBinary(io, dir + '/print-bed.stl', exportSTL(bed));
+    files.bed_json = await writeText(io, dir + '/print-bed.json', JSON.stringify(bed.layout, null, 2));
+  }
+  if (a.multi_size) {
+    const sizes = [0.75, 1, 1.25];
+    const entries = [];
+    for (const s of sizes) {
+      const scaled = impScaleModel(model, s);
+      entries.push({ name: 'size-' + Math.round(s * 100) + '.stl', data: exportSTL(scaled) });
+    }
+    entries.push({ name: 'README.txt', data: 'S/M/L STL pack generated by Blender Forge v' + PLUGIN_VERSION + ' at 75%, 100% and 125%.' });
+    files.sizes_zip = await writeBinary(io, dir + '/stl-sizes.zip', zipStore(entries));
+  }
+  return {
+    success: true,
+    model: { name: model.name, triangles: model.triangles, size_mm: model.bounds.size.map((v) => round(v * 1000, 2)) },
+    print: report,
+    files, folder: dir, downloads: null,
+    next_steps: report.hints.concat([
+      'Import model.3mf into PrusaSlicer, Cura or Bambu Studio for slicing.',
+      'Use split_parts:true for per-colour STLs and bed_layout:true to pack them on a 220 mm bed.'
+    ])
+  };
+}
+
+async function toolMeshdoctor(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const fixed = p50DoctorModel(loaded.model);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(loaded.model));
+  const files = {
+    repaired_glb: await writeBinary(io, dir + '/model-repaired.glb', exportGLB(fixed)),
+    repaired_stl: await writeBinary(io, dir + '/model-repaired.stl', exportSTL(fixed)),
+    report_json: await writeText(io, dir + '/mesh-doctor.json', JSON.stringify({
+      format: 'blender-forge-mesh-doctor', version: 1, plugin_version: PLUGIN_VERSION,
+      name: fixed.name, created_at: timestamp(), stats: fixed.doctor, print: fixed.print
+    }, null, 2))
+  };
+  return {
+    success: true,
+    model: { name: fixed.name, triangles: fixed.triangles, vertices: fixed.vertices },
+    repair: fixed.doctor,
+    print: fixed.print,
+    files, folder: dir, downloads: null,
+    next_steps: [
+      'Open model-repaired.glb to inspect the fixed normals and filled holes.',
+      'Run blender_printcheck on the repaired STL before slicing.',
+      'For severe meshes, lower detail or rebuild the model from the prompt.'
+    ]
+  };
+}
+
+async function toolPassport(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const model = loaded.model;
+  const page = p50BuildPassport(model, a);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const files = {
+    passport_png: await writeBinary(io, dir + '/model-passport.png', page.png),
+    passport_json: await writeText(io, dir + '/model-passport.json', JSON.stringify({
+      format: 'blender-forge-model-passport', version: 1, plugin_version: PLUGIN_VERSION,
+      name: model.name, created_at: timestamp(), qr: page.qr,
+      stats: { triangles: model.triangles, vertices: model.vertices, materials: model.groups.length, size_m: model.bounds.size },
+      palette: model.groups.map((g) => ({ part: g.name, color: g.color }))
+    }, null, 2))
+  };
+  return {
+    success: true,
+    model: { name: model.name, triangles: model.triangles },
+    passport: { width: page.width, height: page.height, qr: page.qr },
+    files, folder: dir, downloads: null,
+    next_steps: ['Print model-passport.png on A4 for a spec sheet with render, palette and QR.', 'Scan the QR to get the original prompt back.']
+  };
+}
+
+async function toolAccessibility(args, io) {
+  const a = args || {};
+  const loaded = await packLoadModel(a, io);
+  const model = loaded.model;
+  const report = p50AccessibilityReport(model);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const files = {
+    report_json: await writeText(io, dir + '/accessibility.json', JSON.stringify({
+      format: 'blender-forge-accessibility', version: 1, plugin_version: PLUGIN_VERSION,
+      name: model.name, created_at: timestamp(), report
+    }, null, 2))
+  };
+  return {
+    success: true,
+    model: { name: model.name },
+    accessibility: report,
+    files, folder: dir, downloads: null,
+    next_steps: report.recommendations
+  };
+}
+
+async function toolPrompts(args, io) {
+  const a = args || {};
+  const mode = String(a.mode || 'gallery').toLowerCase();
+  if (mode === 'daily' || mode === 'challenge') {
+    const daily = p50DailyPrompt(a.date);
+    return { success: true, mode: 'daily', daily, prompt: daily.prompt, next_steps: ['Call blender_model with this prompt, or ask for a full daily challenge render.'] };
+  }
+  const items = p50PromptGallery(a.filter || a.query || '');
+  return { success: true, mode: 'gallery', count: items.length, prompts: items, next_steps: ['Pass any prompt to blender_model, blender_hero or blender_queue.'] };
+}
+
+async function toolHistory(args, io) {
+  const a = args || {};
+  const action = String(a.action || 'list').toLowerCase();
+  const items = await p50ReadHistory(io);
+  if (action === 'search') {
+    const q = String(a.query || a.q || '').toLowerCase();
+    const found = items.filter((x) => (String(x.name || '') + ' ' + String(x.prompt || '') + ' ' + String(x.kind || '')).toLowerCase().includes(q));
+    return { success: true, action: 'search', query: q, count: found.length, items: found.slice(0, clamp(Number(a.limit) || 20, 1, 100)) };
+  }
+  if (action === 'remix') {
+    const id = String(a.id || '');
+    const entry = id ? items.find((x) => x.id === id) : items[Number(a.index) || 0];
+    if (!entry) throw new Error('No history entry found. Run blender_model first or pass a valid id/index.');
+    const remixed = await toolModel(Object.assign({}, a, {
+      prompt: a.prompt || entry.prompt,
+      kind: a.kind || entry.kind,
+      color: a.color || entry.color,
+      out_dir: a.out_dir,
+      export_downloads: a.export_downloads
+    }), io);
+    remixed.remixed_from = { id: entry.id, name: entry.name, prompt: entry.prompt };
+    return remixed;
+  }
+  return {
+    success: true, action: 'list', count: items.length,
+    items: items.slice(0, clamp(Number(a.limit) || 20, 1, 100)),
+    next_steps: ['Use action:"search" with query:"car" or action:"remix" with an id to rebuild a past model.']
+  };
+}
+
+async function toolText3d(args, io) {
+  const a = args || {};
+  const text = String(a.text || a.value || a.prompt || 'FORGE');
+  const model = p50BuildTextModel(text, {
+    size: a.size, depth: a.depth, color: a.color, accent_color: a.accent_color, name: a.name, prompt: a.prompt
+  });
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const out = await writeModelOutputs(io, model, {
+    dir, format: a.format || 'all', camera: a.camera || 'orbit',
+    preview: a.preview, blender_python: a.blender_python, export_downloads: a.export_downloads
+  });
+  await p50RecordHistory(io, model, out.files);
+  return {
+    success: true,
+    model: { name: model.name, kind: 'text3d', text: model.text, triangles: model.triangles, vertices: model.vertices },
+    files: out.files, folder: dir, downloads: out.downloads,
+    next_steps: ['Open model.glb in Blender or the preview.html to see the extruded letters.', 'Use depth to control extrusion and size for letter height.']
+  };
+}
+
+async function toolQueue(args, io) {
+  const a = args || {};
+  const prompts = (Array.isArray(a.prompts) ? a.prompts : (Array.isArray(a.items) ? a.items.map((x) => typeof x === 'string' ? x : x.prompt) : [])).filter(Boolean).slice(0, 9);
+  if (!prompts.length) throw new Error('Provide prompts: ["a red car", "a blue robot", ...]');
+  const width = 320, height = 240;
+  const items = [];
+  for (const prompt of prompts) {
+    const model = buildModel(Object.assign({}, a.model_options || {}, { prompt }));
+    const still = rRenderStills(model, { width, height, background: 'studio', shadow: true, views: ['hero'], ss: 1, grade: a.grade, bloom: false });
+    items.push({ prompt, model, pixels: still.views[0].pixels });
+  }
+  const cols = Math.min(3, items.length);
+  const rows = Math.ceil(items.length / cols);
+  const sheetW = width * cols, sheetH = height * rows;
+  const sheet = new Uint8Array(sheetW * sheetH * 4);
+  for (let i = 0; i < sheet.length; i += 4) { sheet[i] = 20; sheet[i + 1] = 22; sheet[i + 2] = 28; sheet[i + 3] = 255; }
+  items.forEach((item, i) => {
+    const x = (i % cols) * width, y = Math.floor(i / cols) * height;
+    p50Blit(sheet, sheetW, sheetH, item.pixels, width, height, x, y, width, height);
+  });
+  const dir = resolveOutDir(a.out_dir, FORGE_ROOT + '/queue-' + sceneStamp());
+  const files = {
+    contact_sheet: await writeBinary(io, dir + '/queue-sheet.png', rEncodePNG(sheetW, sheetH, sheet)),
+    queue_json: await writeText(io, dir + '/queue.json', JSON.stringify({
+      format: 'blender-forge-render-queue', version: 1, plugin_version: PLUGIN_VERSION,
+      created_at: timestamp(), items: items.map((x) => ({ prompt: x.prompt, name: x.model.name, triangles: x.model.triangles }))
+    }, null, 2))
+  };
+  for (let i = 0; i < items.length; i++) {
+    files['render_' + i] = await writeBinary(io, dir + '/render-' + (i + 1) + '.png', rEncodePNG(width, height, items[i].pixels));
+  }
+  return {
+    success: true, count: items.length, sheet: { width: sheetW, height: sheetH },
+    items: items.map((x) => ({ prompt: x.prompt, name: x.model.name, triangles: x.model.triangles })),
+    files, folder: dir, downloads: null,
+    next_steps: ['Open queue-sheet.png for a single contact sheet of every render.', 'Use blender_hero on any prompt for a larger single shot.']
+  };
 }
 
 /* ===== 45-render.js ===== */
@@ -9793,6 +12313,158 @@ function rApplyFilm(pixels, w, h, opts) {
   return pixels;
 }
 
+function rApplyShadeBands(pixels, w, h, bands) {
+  const n = clamp(Math.round(Number(bands) || 3), 2, 8);
+  for (let i = 0; i < w * h * 4; i += 4) {
+    const lum = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+    const q = Math.round((lum / 255) * (n - 1)) / (n - 1) * 255;
+    const k = lum > 1 ? q / lum : 1;
+    pixels[i] = clamp(Math.round(pixels[i] * k), 0, 255);
+    pixels[i + 1] = clamp(Math.round(pixels[i + 1] * k), 0, 255);
+    pixels[i + 2] = clamp(Math.round(pixels[i + 2] * k), 0, 255);
+  }
+  return pixels;
+}
+
+function rApplyFakeAO(pixels, depth, w, h, strength) {
+  const s = clamp(Number(strength == null ? 0.55 : strength) || 0.55, 0.05, 1);
+  const radius = clamp(Math.round(Math.min(w, h) / 90), 1, 4);
+  const out = new Uint8Array(pixels);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const d = depth[idx];
+      if (d >= 1.99) continue;
+      let nearest = d;
+      for (const [dx, dy] of [[radius, 0], [-radius, 0], [0, radius], [0, -radius]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const nd = depth[yy * w + xx];
+        if (nd < nearest) nearest = nd;
+      }
+      const occ = clamp((d - nearest) * 9, 0, 1) * s;
+      if (occ <= 0.002) continue;
+      const i = idx * 4;
+      out[i] = Math.round(pixels[i] * (1 - occ));
+      out[i + 1] = Math.round(pixels[i + 1] * (1 - occ));
+      out[i + 2] = Math.round(pixels[i + 2] * (1 - occ));
+    }
+  }
+  return out;
+}
+
+function rScaleModel(model, factor, pivotY) {
+  const s = Number(factor) || 1;
+  const c = model.bounds.center;
+  const base = pivotY == null ? model.bounds.min[1] : Number(pivotY);
+  const groups = model.groups.map((g) => {
+    const positions = new Array(g.positions.length);
+    for (let i = 0; i < g.positions.length; i += 3) {
+      positions[i] = round(c[0] + (g.positions[i] - c[0]) * s, 5);
+      positions[i + 1] = round(base + (g.positions[i + 1] - base) * s, 5);
+      positions[i + 2] = round(c[2] + (g.positions[i + 2] - c[2]) * s, 5);
+    }
+    return Object.assign({}, g, { positions });
+  });
+  return p50RecalcModel(Object.assign({}, model, { groups }));
+}
+
+function rRenderGrowGif(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 320), 160, 640);
+  const height = clamp(Math.round(Number(o.height) || 240), 120, 640);
+  const count = clamp(Math.round(Number(o.frames) || 12), 6, 24);
+  const fps = clamp(Math.round(Number(o.fps) || 10), 4, 24);
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / Math.max(1, count - 1);
+    const s = t < 0.72 ? animationEaseOutBack(t / 0.72) : 1;
+    const scaled = rScaleModel(model, Math.max(0.04, s));
+    const still = rRenderStills(scaled, {
+      width, height, background: o.background || 'studio', shadow: true, views: ['hero'], ss: 1,
+      grade: o.grade, bloom: o.bloom, film: o.film
+    });
+    frames.push(still.views[0].pixels);
+  }
+  return { width, height, frames: count, fps, gif: encodeGifFromFrames(frames, width, height, fps) };
+}
+
+function rRenderStoryboardGif(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 360), 160, 720);
+  const height = clamp(Math.round(Number(o.height) || 270), 120, 720);
+  const fps = clamp(Math.round(Number(o.fps) || 8), 4, 20);
+  const views = (Array.isArray(o.views) && o.views.length ? o.views : ['front', 'side', 'hero', 'top'])
+    .map((v) => normalizeRenderView(v));
+  const stills = rRenderStills(model, {
+    width, height, background: o.background || 'studio', shadow: true, views, ss: 1,
+    grade: o.grade, bloom: o.bloom, film: o.film
+  });
+  const frames = [];
+  const hold = 3;
+  for (let i = 0; i < stills.views.length; i++) {
+    const cur = stills.views[i].pixels;
+    for (let h = 0; h < hold; h++) frames.push(cur);
+    const next = stills.views[(i + 1) % stills.views.length].pixels;
+    for (let f = 1; f <= 2; f++) {
+      const mix = new Uint8Array(cur.length);
+      const k = f / 3;
+      for (let p = 0; p < cur.length; p += 4) {
+        mix[p] = Math.round(cur[p] * (1 - k) + next[p] * k);
+        mix[p + 1] = Math.round(cur[p + 1] * (1 - k) + next[p + 1] * k);
+        mix[p + 2] = Math.round(cur[p + 2] * (1 - k) + next[p + 2] * k);
+        mix[p + 3] = 255;
+      }
+      frames.push(mix);
+    }
+  }
+  return { width, height, frames: frames.length, fps, views, gif: encodeGifFromFrames(frames, width, height, fps) };
+}
+
+function rRenderDropGif(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 320), 160, 640);
+  const height = clamp(Math.round(Number(o.height) || 240), 120, 640);
+  const count = clamp(Math.round(Number(o.frames) || 18), 8, 32);
+  const fps = clamp(Math.round(Number(o.fps) || 12), 4, 24);
+  const unit = Math.max(0.5, model.bounds.size[1]);
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / Math.max(1, count - 1);
+    const fall = clamp(t / 0.62, 0, 1);
+    let y = (1 - fall * fall) * unit * 2.2;
+    if (t > 0.62) {
+      const b = (t - 0.62) / 0.38;
+      y = Math.abs(Math.sin(b * Math.PI * 2.2)) * (1 - b) * unit * 0.22;
+    }
+    const moved = translateModel(cloneModelDeep(model), [0, y, 0]);
+    const still = rRenderStills(moved, {
+      width, height, background: o.background || 'studio', shadow: true, views: ['hero'], ss: 1,
+      grade: o.grade, bloom: o.bloom, film: o.film
+    });
+    frames.push(still.views[0].pixels);
+  }
+  return { width, height, frames: count, fps, gif: encodeGifFromFrames(frames, width, height, fps) };
+}
+
+function rRenderShadowArt(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
+  const height = clamp(Math.round(Number(o.height) || 720), 120, 1600);
+  const still = rRenderStills(model, {
+    width, height, background: o.background || 'dark', shadow: false, views: [o.view || 'hero'],
+    ss: 1, passMode: 'id', depthMap: true, bloom: false
+  });
+  const depth = still.views[0].depthPixels;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const silhouette = depth ? depth[i * 4] > 24 : false;
+    const v = silhouette ? 8 : 250;
+    pixels[i * 4] = v; pixels[i * 4 + 1] = v; pixels[i * 4 + 2] = v; pixels[i * 4 + 3] = 255;
+  }
+  return { width, height, pixels, png: rEncodePNG(width, height, pixels) };
+}
+
 function rDownsampleDepth(src, sw, sh, dw, dh) {
   const out = new Float32Array(dw * dh);
   const sx = sw / dw, sy = sh / dh;
@@ -9854,8 +12526,10 @@ function rRenderStills(model, opts) {
     rDrawModel(target, model, cam, 0, bg, fogDensity, o.light_angle || 0, o.passMode || null);
     let pixels = rDownsample(target.color, iw, ih, width, height);
     let depthPixels = null;
-    if (o.dof || o.depthMap) {
+    let depthBuf = null;
+    if (o.dof || o.depthMap || o.fakeAo) {
       const depth = rDownsampleDepth(target.depth, iw, ih, width, height);
+      depthBuf = depth;
       if (o.depthMap) {
         let mn = Infinity, mx = -Infinity;
         for (const d of depth) { if (d < 1.99) { if (d < mn) mn = d; if (d > mx) mx = d; } }
@@ -9870,6 +12544,7 @@ function rRenderStills(model, opts) {
       if (o.dof && !o.passMode) pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
     }
     if (!o.passMode) {
+      if (o.fakeAo && depthBuf) pixels = rApplyFakeAO(pixels, depthBuf, width, height, o.fakeAo === true ? 0.55 : o.fakeAo);
       if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
       if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
       if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
@@ -9877,6 +12552,7 @@ function rRenderStills(model, opts) {
       if (o.glitch) pixels = rApplyGlitch(pixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: o.glitch_seed });
       if (o.film) pixels = rApplyFilm(pixels, width, height, typeof o.film === 'object' ? o.film : {});
       if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
+      if (o.shadeBands) pixels = rApplyShadeBands(pixels, width, height, o.shadeBands);
     }
     out.push({ view: id, pixels, depthPixels });
   }
@@ -9908,12 +12584,14 @@ function rRenderTurntable(model, opts) {
     if (o.shadow !== false) rDrawShadow(target, model, cam);
     rDrawModel(target, model, cam, spin, bg, o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6), o.light_angle || 0);
     let framePixels = rDownsample(target.color, iw, ih, width, height);
+    if (o.fakeAo) framePixels = rApplyFakeAO(framePixels, rDownsampleDepth(target.depth, iw, ih, width, height), width, height, o.fakeAo === true ? 0.55 : o.fakeAo);
     if (o.wireframe) framePixels = drawWireframeOnPixels(framePixels, width, height, model, 'hero', spin, cam);
     if (o.ink) framePixels = rApplyInk(framePixels, width, height, o.ink === true ? 1 : o.ink);
     if (o.glitch) framePixels = rApplyGlitch(framePixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: (Number(o.glitch_seed) || 777) + f * 13 });
     if (o.film) framePixels = rApplyFilm(framePixels, width, height, typeof o.film === 'object' ? Object.assign({}, o.film, { seed: (o.film.seed || 4242) + f }) : { seed: 4242 + f });
     if (o.weather) framePixels = rApplyWeather(framePixels, width, height, o.weather, { seed: (Number(o.weather_seed) || 12345) + f * 7, amount: o.weather_amount });
     if (o.pixelate) framePixels = rApplyPixelate(framePixels, width, height, o.pixelate);
+    if (o.shadeBands) framePixels = rApplyShadeBands(framePixels, width, height, o.shadeBands);
     frames.push(normalizeRenderGrade(o.grade) === 'normal' ? framePixels : rApplyGrade(framePixels, width, height, o.grade));
   }
   const palette = rBuildPalette(frames, bgSmall, width, height);
@@ -9923,6 +12601,7 @@ function rRenderTurntable(model, opts) {
   return {
     width, height, frames: framesCount, fps, background: bg,
     palette,
+    framesRaw: frames,
     gif: rEncodeGIF(indexed, width, height, fps, palette)
   };
 }
@@ -9934,6 +12613,7 @@ async function writeRenderOutputs(io, model, opts) {
   const format = String(o.format || 'both').toLowerCase();
   const wantPNG = format === 'png' || format === 'both' || format === 'all';
   const wantGIF = format === 'gif' || format === 'both' || format === 'all';
+  const wantAVI = format === 'avi' || o.video === true;
   const viewArg = String(o.view || 'hero').toLowerCase();
   const viewIds = viewArg === 'all' ? RENDER_VIEWS.map((v) => v.id) : [normalizeRenderView(viewArg)];
   const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
@@ -9949,7 +12629,7 @@ async function writeRenderOutputs(io, model, opts) {
       fog: o.fog, fog_density: o.fog_density, weather: o.weather, weather_seed: o.weather_seed,
       weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate,
       glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film, passMode: o.passMode,
-      depthMap: o.depthMap, wireframe: o.wireframe
+      depthMap: o.depthMap, wireframe: o.wireframe, shadeBands: o.shadeBands, fakeAo: o.fakeAo
     });
     for (const still of stills.views) {
       const png = rEncodePNG(width, height, still.pixels);
@@ -9964,7 +12644,8 @@ async function writeRenderOutputs(io, model, opts) {
     }
   }
   let gifInfo = null;
-  if (wantGIF) {
+  let aviInfo = null;
+  if (wantGIF || wantAVI) {
     const gifWidth = clamp(Math.round(Number(o.gif_size) || 480), 200, 800);
     const gifHeight = clamp(Math.round(gifWidth * height / width), 140, 800);
     const frames = clamp(Math.round(Number(o.gif_frames) || 24), 6, 48);
@@ -9974,10 +12655,17 @@ async function writeRenderOutputs(io, model, opts) {
       grade: o.grade, fog: o.fog, fog_density: o.fog_density,
       weather: o.weather, weather_seed: o.weather_seed, weather_amount: o.weather_amount,
       ink: o.ink, pixelate: o.pixelate, glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film,
-      wireframe: o.wireframe
+      wireframe: o.wireframe, shadeBands: o.shadeBands, fakeAo: o.fakeAo
     });
-    files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
-    gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
+    if (wantGIF) {
+      files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
+      gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
+    }
+    if (wantAVI) {
+      const bytes = encodeAVI(gif.framesRaw || [], gif.width, gif.height, gif.fps);
+      files.render_avi = await writeBinary(io, actualDir + '/turntable.avi', bytes);
+      aviInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: bytes.length };
+    }
   }
   return {
     dir: actualDir,
@@ -9994,7 +12682,8 @@ async function writeRenderOutputs(io, model, opts) {
       bloom: o.bloom !== false,
       dof: !!o.dof,
       fog: o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6),
-      gif: gifInfo
+      gif: gifInfo,
+      avi: aviInfo
     }
   };
 }
@@ -10171,12 +12860,20 @@ async function writeModelOutputs(io, model, opts) {
   const fps = clamp(Math.round(Number(o.fps) || 24), 12, 60);
   const resolution = clamp(Math.round(Number(o.resolution) || 1080), 360, 4096);
   const animation = o.animation || null;
+  const subAnimations = (animation && animation.subAnimations && animation.subAnimations.length)
+    ? animation.subAnimations
+    : p50BuildSubAnimations(o.sub_animations || o.subAnimations || null);
   const materials = o.materials || model.material_lab || null;
   const files = {};
 
   const wantGLB = format === 'all' || format === 'glb' || format === 'glb_obj';
   const wantOBJ = format === 'all' || format === 'obj' || format === 'glb_obj';
   const wantSTL = format === 'all' || format === 'stl' || format === 'obj_stl';
+  const wantUSD = format === 'all' || format === 'usd' || format === 'usd_usdz';
+  const wantUSDZ = format === 'all' || format === 'usdz' || format === 'usd_usdz';
+  const wantMC = format === 'minecraft' || format === 'mc';
+  const want3MF = format === '3mf';
+  const wantAVI = format === 'avi' || format === 'video' || o.video === true;
   const wantPy = o.blender_python !== false;
   const wantPreview = o.preview !== false;
 
@@ -10193,8 +12890,47 @@ async function writeModelOutputs(io, model, opts) {
     const bytes = exportSTL(model);
     files.stl = await writeBinary(io, dir + '/model.stl', bytes);
   }
+  if (wantUSD) {
+    files.usda = await writeText(io, dir + '/model.usda', exportUSDA(model));
+  }
+  if (wantUSDZ) {
+    files.usdz = await writeBinary(io, dir + '/model.usdz', exportUSDZ(model));
+  }
+  if (wantMC) {
+    const mc = exportMinecraftModel(model);
+    files.minecraft = await writeText(io, dir + '/model-minecraft.json', JSON.stringify(mc, null, 2));
+    files.minecraft_readme = await writeText(io, dir + '/MINECRAFT.txt',
+      'Blender Forge Minecraft block model\n' +
+      '==================================\n' +
+      '1. Drop model-minecraft.json into a resource pack under assets/<namespace>/models/item/.\n' +
+      '2. Add a 16x16 texture named forge.png to assets/<namespace>/textures/item/.\n' +
+      '3. Point your item model at it with "parent": "item/generated" or use a block model.\n' +
+      'Generated by Blender Forge v' + PLUGIN_VERSION + '.\n');
+  }
+  if (want3MF) {
+    files.three_mf = await writeBinary(io, dir + '/model.3mf', export3MF(model));
+  }
+  if (wantAVI) {
+    const video = rRenderTurntable(model, {
+      width: clamp(Number(o.video_width) || 480, 160, 960),
+      height: clamp(Number(o.video_height) || 360, 120, 720),
+      frames: clamp(Number(o.video_frames) || 24, 8, 60),
+      fps: clamp(Number(o.video_fps) || 15, 4, 30),
+      background: o.background || 'studio', shadow: true, ss: 1,
+      grade: o.grade || (model.spec && model.spec.autoGrade) || 'normal',
+      bloom: o.bloom, film: o.film
+    });
+    files.avi = await writeBinary(io, dir + '/turntable.avi',
+      encodeAVI(video.framesRaw || [], video.width, video.height, video.fps));
+  }
+  if (o.spin_page) files.spin_html = await writeText(io, dir + '/spin.html', p50BuildSpinPage(model));
+  if (o.ar_page) files.ar_html = await writeText(io, dir + '/ar.html', p50BuildArPage(model));
   if (wantPy) {
-    const py = exportBlenderPython(model, { camera, duration, fps, resolution, animation });
+    const py = exportBlenderPython(model, {
+      camera, duration, fps, resolution, animation,
+      cameraWaypoints: o.camera_waypoints || o.cameraWaypoints || [],
+      sub_animations: subAnimations
+    });
     files.blender_python = await writeText(io, dir + '/scene.py', py);
   }
   if (wantPreview) {
@@ -10214,6 +12950,7 @@ async function writeModelOutputs(io, model, opts) {
       amplitude: animation.amplitude,
       tracks: animation.tracks,
       interpolation: animation.interpolation,
+      sub_animations: animation.subAnimations || [],
       keys: animation.keys
     }, null, 2));
   }
@@ -10230,7 +12967,25 @@ async function writeModelOutputs(io, model, opts) {
     scale: model.scale,
     smooth: !!model.smooth,
     smart_smooth: model.smartSmooth || 0,
+    detail: (model.spec && model.spec.detail) || 'medium',
+    bevel: (model.spec && model.spec.bevel) || 0,
+    proportions: (model.spec && model.spec.proportions) || '',
+    character: (model.spec && model.spec.character) || null,
+    vehicle_options: (model.spec && model.spec.vehicleOptions) || null,
+    detail_pass: !!(model.spec && model.spec.detailPass),
+    outline: !!(model.spec && model.spec.outline),
+    voxel: (model.spec && model.spec.voxel) || 0,
+    clean_topology: !!(model.spec && model.spec.cleanTopology),
+    shade_bands: (model.spec && model.spec.shadeBands) || 0,
+    fake_ao: !!(model.spec && model.spec.fakeAo),
+    loft_sections: (model.spec && model.spec.loftSections) || null,
+    mood: (model.spec && model.spec.mood) || null,
+    text: model.text || null,
+    world: model.world || null,
+    palette: model.palette || null,
     camera,
+    camera_waypoints: (o.camera_waypoints || o.cameraWaypoints || []).length ? (o.camera_waypoints || o.cameraWaypoints) : null,
+    sub_animations: subAnimations.length ? subAnimations : null,
     duration,
     fps,
     resolution,
@@ -10281,6 +13036,15 @@ function modelSummary(model, out, camera) {
       materials: model.groups.length,
       size_m: model.bounds.size.map((v) => round(v, 2)),
       smooth: !!model.smooth,
+      detail: (model.spec && model.spec.detail) || 'medium',
+      bevel: (model.spec && model.spec.bevel) || 0,
+      voxel: (model.spec && model.spec.voxel) || 0,
+      outline: !!(model.spec && model.spec.outline),
+      clean_topology: !!(model.spec && model.spec.cleanTopology),
+      mood: (model.spec && model.spec.mood) || null,
+      palette: model.palette || null,
+      text: model.text || null,
+      world: model.world || null,
       bounds: model.bounds
     },
     camera: camera,
@@ -10298,20 +13062,35 @@ function modelSummary(model, out, camera) {
 }
 
 async function toolModel(args, io) {
-  const model = buildModel(args || {});
-  const dir = resolveOutDir(args && args.out_dir, defaultExportDir(model));
+  const a = args || {};
+  const model = buildModel(a);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const out = await writeModelOutputs(io, model, {
     dir,
-    format: (args && args.format) || 'all',
-    camera: (args && args.camera) || 'orbit',
-    duration: args && args.duration,
-    fps: args && args.fps,
-    resolution: args && args.resolution,
-    preview: args && args.preview,
-    blender_python: args && args.blender_python,
-    export_downloads: args && args.export_downloads
+    format: a.format || 'all',
+    camera: a.camera || 'orbit',
+    duration: a.duration,
+    fps: a.fps,
+    resolution: a.resolution,
+    preview: a.preview,
+    blender_python: a.blender_python,
+    export_downloads: a.export_downloads,
+    video: a.video,
+    video_width: a.video_width,
+    video_height: a.video_height,
+    video_frames: a.video_frames,
+    video_fps: a.video_fps,
+    spin_page: a.spin_page,
+    ar_page: a.ar_page,
+    camera_waypoints: a.camera_waypoints || a.cameraWaypoints,
+    sub_animations: a.sub_animations || a.subAnimations,
+    grade: a.grade || (model.spec && model.spec.autoGrade),
+    bloom: a.bloom,
+    film: a.film,
+    background: a.background
   });
-  return modelSummary(model, out, normalizeCamera((args && args.camera) || 'orbit'));
+  await p50RecordHistory(io, model, out.files);
+  return modelSummary(model, out, normalizeCamera(a.camera || 'orbit'));
 }
 
 async function readScene(io, modelPath) {
@@ -10325,6 +13104,16 @@ async function readScene(io, modelPath) {
 }
 
 function modelFromScene(scene) {
+  if (scene && scene.world) {
+    const w = p50BuildWorldModel({
+      prompt: scene.prompt, size: scene.world.size, buildings: scene.world.buildings,
+      trees: scene.world.trees, rocks: scene.world.rocks, seed: scene.world.seed,
+      theme: scene.world.theme, color: scene.color, accent_color: scene.accent
+    });
+    w.name = scene.name || w.name;
+    if (scene.materials) applyMaterialLab(w, scene.materials);
+    return w;
+  }
   if (scene && Array.isArray(scene.imported_groups) && scene.imported_groups.length) {
     const imported = modelFromImportedGroups(scene);
     if (imported) {
@@ -10342,7 +13131,21 @@ function modelFromScene(scene) {
     scale: scene.scale,
     name: scene.name,
     smooth: !!scene.smooth,
-    smart_smooth: scene.smart_smooth || 0
+    smart_smooth: scene.smart_smooth || 0,
+    detail: scene.detail,
+    bevel: scene.bevel,
+    proportions: scene.proportions,
+    character: scene.character,
+    vehicle_options: scene.vehicle_options,
+    detail_pass: !!scene.detail_pass,
+    outline: !!scene.outline,
+    voxel: scene.voxel,
+    clean_topology: !!scene.clean_topology,
+    shade_bands: scene.shade_bands,
+    fake_ao: !!scene.fake_ao,
+    loft_sections: scene.loft_sections,
+    mood: scene.mood,
+    text: scene.text && scene.text.value
   });
   if (scene && scene.materials) applyMaterialLab(model, scene.materials);
   return model;
@@ -10368,7 +13171,8 @@ async function toolCamera(args, io) {
   const duration = (args && args.duration) || (scene && scene.duration) || 6;
   const fps = (args && args.fps) || (scene && scene.fps) || 24;
   const resolution = (args && args.resolution) || (scene && scene.resolution) || 1080;
-  const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+  const waypoints = (args && (args.camera_waypoints || args.cameraWaypoints)) || (scene && scene.camera_waypoints) || [];
+  const py = exportBlenderPython(model, { camera, duration, fps, resolution, cameraWaypoints: waypoints });
   const html = buildPreviewHtml(model, { camera, duration, fps, resolution });
   const files = {
     blender_python: await writeText(io, targetDir + '/scene.py', py),
@@ -10379,7 +13183,9 @@ async function toolCamera(args, io) {
     prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
     created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
   }, {
-    camera, duration, fps, resolution, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files)
+    camera, duration, fps, resolution,
+    camera_waypoints: waypoints.length ? waypoints : null,
+    updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files)
   });
   files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
   files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, files, camera));
@@ -10417,13 +13223,18 @@ async function toolScript(args, io) {
   const duration = (args && args.duration) || (scene && scene.duration) || 6;
   const fps = (args && args.fps) || (scene && scene.fps) || 24;
   const resolution = (args && args.resolution) || (scene && scene.resolution) || 1080;
-  const py = exportBlenderPython(model, { camera, duration, fps, resolution });
+  const waypoints = (args && (args.camera_waypoints || args.cameraWaypoints)) || (scene && scene.camera_waypoints) || [];
+  const py = exportBlenderPython(model, { camera, duration, fps, resolution, cameraWaypoints: waypoints });
   const files = { blender_python: await writeText(io, targetDir + '/scene.py', py) };
   const newScene = Object.assign({}, scene || {
     format: 'blender-forge-scene', version: 1, name: model.name, kind: model.kind, style: model.style,
     prompt: model.prompt, color: model.color, accent: model.accent, scale: model.scale,
     created_at: timestamp(), bounds: model.bounds, triangles: model.triangles
-  }, { camera, duration, fps, resolution, updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files) });
+  }, {
+    camera, duration, fps, resolution,
+    camera_waypoints: waypoints.length ? waypoints : null,
+    updated_at: timestamp(), files: Object.assign({}, (scene && scene.files) || {}, files)
+  });
   files.scene_json = await writeText(io, targetDir + '/scene.json', JSON.stringify(newScene, null, 2));
   files.readme = await writeText(io, targetDir + '/README.txt', readmeText(model, files, camera));
   return { success: true, model: { name: model.name, triangles: model.triangles }, camera, files, folder: targetDir,
@@ -10467,6 +13278,47 @@ async function toolRender(args, io) {
   const renderStyle = normalizeRenderStyle(args && (args.render_style || args.style_mode));
   const styledModel = renderStyle === 'normal' ? model : applyRenderStyle(model, renderStyle);
   const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
+  const motion = String((args && (args.motion || args.anim_gif)) || '').toLowerCase();
+  if (motion === 'grow' || motion === 'drop' || motion === 'storyboard' || motion === 'shadow') {
+    const mFiles = {};
+    let info = {};
+    if (motion === 'grow') {
+      const r = rRenderGrowGif(model, args);
+      mFiles.grow_gif = await writeBinary(io, targetDir + '/grow.gif', r.gif);
+      info = { motion, width: r.width, height: r.height, frames: r.frames, fps: r.fps, bytes: r.gif.length };
+    } else if (motion === 'drop') {
+      const r = rRenderDropGif(model, args);
+      mFiles.drop_gif = await writeBinary(io, targetDir + '/drop.gif', r.gif);
+      info = { motion, width: r.width, height: r.height, frames: r.frames, fps: r.fps, bytes: r.gif.length };
+    } else if (motion === 'storyboard') {
+      const r = rRenderStoryboardGif(model, args);
+      mFiles.storyboard_gif = await writeBinary(io, targetDir + '/storyboard.gif', r.gif);
+      info = { motion, width: r.width, height: r.height, frames: r.frames, fps: r.fps, views: r.views, bytes: r.gif.length };
+    } else {
+      const r = rRenderShadowArt(model, args);
+      mFiles.shadow_png = await writeBinary(io, targetDir + '/shadow-art.png', r.png);
+      info = { motion, width: r.width, height: r.height, bytes: r.png.length };
+    }
+    mFiles.motion_json = await writeText(io, targetDir + '/motion.json', JSON.stringify({
+      format: 'blender-forge-motion', version: 1, plugin_version: PLUGIN_VERSION,
+      name: model.name, created_at: timestamp(), motion: info
+    }, null, 2));
+    let downloads = null;
+    if (!args || args.export_downloads !== false) downloads = await exportDownloads(io, mFiles, model);
+    return {
+      success: true,
+      model: { name: model.name, kind: model.kind, triangles: model.triangles },
+      motion: info,
+      files: mFiles,
+      folder: targetDir,
+      downloads,
+      next_steps: [
+        motion === 'shadow' ? 'Open shadow-art.png for a two-tone silhouette poster.' : 'Open the GIF to preview the motion; it loops forever.',
+        'Use motion:"storyboard" for a rotating multi-view GIF or motion:"grow"/"drop" for reveal and physics clips.',
+        'Render a full turntable with format:"avi" for video editing.'
+      ]
+    };
+  }
   let out;
   if (renderStyle === 'wireframe') {
     const fmt = String((args && args.format) || 'both').toLowerCase();
@@ -10528,6 +13380,8 @@ async function toolRender(args, io) {
     weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount,
     glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film,
     passMode: args && (args.pass_mode || args.passMode), depthMap: args && args.depth_map,
+    shadeBands: args && (args.shade_bands || args.shadeBands), fakeAo: args && (args.fake_ao || args.fakeAo),
+    video: args && args.video,
     ss: args && args.ss
   });
   out.render.style = renderStyle;
@@ -10660,7 +13514,8 @@ async function toolStyle(args, io) {
     // Keep original material name but apply preset values
   }
   const targetDir = resolveOutDir(args && args.out_dir, dir || defaultExportDir(model));
-  const py = exportBlenderPython(model, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080 });
+  const styleWaypoints = (args && (args.camera_waypoints || args.cameraWaypoints)) || (scene && scene.camera_waypoints) || [];
+  const py = exportBlenderPython(model, { camera: 'orbit', duration: 6, fps: 24, resolution: 1080, cameraWaypoints: styleWaypoints });
   const html = buildPreviewHtml(model, { camera: 'orbit' });
   const files = { blender_python: await writeText(io, targetDir + '/scene.py', py),
     preview_html: await writeText(io, targetDir + '/preview.html', html) };
@@ -10871,7 +13726,8 @@ async function toolAnimation(args, io) {
     duration: (args && args.duration) || (scene && scene.duration),
     fps: (args && args.fps) || (scene && scene.fps),
     amplitude: (args && args.amplitude) || (scene && scene.animation && scene.animation.amplitude),
-    loop: args && args.loop
+    loop: args && args.loop,
+    sub_animations: (args && (args.sub_animations || args.subAnimations)) || (scene && scene.animation && scene.animation.sub_animations) || null
   });
   if (!animation && normalizeAnimation(requested) !== 'none') {
     throw new Error('Unknown animation "' + requested + '". Use one of: ' + ANIMATION_PRESETS.map((p) => p.id).join(', '));
@@ -10888,6 +13744,8 @@ async function toolAnimation(args, io) {
     preview: args && args.preview,
     blender_python: args && args.blender_python,
     animation,
+    camera_waypoints: (args && (args.camera_waypoints || args.cameraWaypoints)) || (scene && scene.camera_waypoints) || null,
+    sub_animations: (args && (args.sub_animations || args.subAnimations)) || (scene && scene.animation && scene.animation.sub_animations) || null,
     materials: (scene && scene.materials) || null,
     export_downloads: args && args.export_downloads
   });
@@ -10968,6 +13826,8 @@ async function toolPaint(args, io) {
     preview: args && args.preview,
     blender_python: args && args.blender_python,
     animation,
+    camera_waypoints: (args && (args.camera_waypoints || args.cameraWaypoints)) || (scene && scene.camera_waypoints) || null,
+    sub_animations: (args && (args.sub_animations || args.subAnimations)) || (scene && (scene.sub_animations || (scene.animation && scene.animation.sub_animations))) || null,
     materials,
     export_downloads: args && args.export_downloads
   });
@@ -11033,8 +13893,11 @@ async function toolBatch(args, io) {
   const a = args || {};
   const festivalId = a.festival ? normalizeFestival(a.festival) : null;
   if (a.festival && !festivalId) throw new Error('Unknown festival "' + a.festival + '". Use diwali, holi, christmas or eid.');
-  const items = parseBatchItems(festivalId ? { prompts: festivalItems(festivalId) } : a);
-  const packName = String(a.name || (festivalId ? FESTIVAL_PRESETS[festivalId].label.toLowerCase() + '-pack-' + sceneStamp() : ('asset-pack-' + sceneStamp())));
+  const themeId = a.theme ? String(a.theme).toLowerCase() : null;
+  const themeItems = themeId ? p50ThemeItems(themeId) : null;
+  if (themeId && !themeItems) throw new Error('Unknown theme "' + a.theme + '". Use city, farm, scifi, fantasy, food, furniture, animals or weapons.');
+  const items = parseBatchItems(themeItems ? { prompts: themeItems } : (festivalId ? { prompts: festivalItems(festivalId) } : a));
+  const packName = String(a.name || (themeId ? themeId + '-pack-' + sceneStamp() : (festivalId ? FESTIVAL_PRESETS[festivalId].label.toLowerCase() + '-pack-' + sceneStamp() : ('asset-pack-' + sceneStamp()))));
   const baseDir = resolveOutDir(a.out_dir, FORGE_ROOT + '/' + slugify(packName));
   const camera = normalizeCamera(a.camera || 'orbit');
   const format = String(a.format || 'all').toLowerCase();
@@ -11044,14 +13907,19 @@ async function toolBatch(args, io) {
   const renderThumbs = a.render_thumbnails !== false;
   const thumbW = clamp(Math.round(Number(a.thumb_width) || 320), 160, 640);
   const thumbH = clamp(Math.round(Number(a.thumb_height) || 240), 120, 480);
-  const pack = { name: packName, festival: festivalId, created_at: timestamp(), items: [], errors: [] };
+  const globalOptions = {
+    detail: a.detail, bevel: a.bevel, voxel: a.voxel, outline: a.outline,
+    clean_topology: a.clean_topology, detail_pass: a.detail_pass, mood: a.mood,
+    proportions: a.proportions, shade_bands: a.shade_bands, fake_ao: a.fake_ao
+  };
+  const pack = { name: packName, festival: festivalId, theme: themeId, created_at: timestamp(), items: [], errors: [] };
   const thumbs = [];
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     try {
       if (!item.prompt && !item.kind) throw new Error('prompt is required');
-      const model = buildModel(Object.assign({}, item, { smooth: item.smooth != null ? item.smooth : a.smooth, smart_smooth: item.smart_smooth != null ? item.smart_smooth : a.smart_smooth, smooth_angle: item.smooth_angle != null ? item.smooth_angle : a.smooth_angle }));
+      const model = buildModel(Object.assign({}, globalOptions, item, { smooth: item.smooth != null ? item.smooth : a.smooth, smart_smooth: item.smart_smooth != null ? item.smart_smooth : a.smart_smooth, smooth_angle: item.smooth_angle != null ? item.smooth_angle : a.smooth_angle }));
       const itemMaterial = item.material || item.preset || globalMaterial;
       if (itemMaterial) {
         applyMaterialLab(model, {
@@ -11178,6 +14046,8 @@ async function toolBatch(args, io) {
     name: packName,
     created_at: pack.created_at,
     plugin_version: PLUGIN_VERSION,
+    festival: festivalId,
+    theme: themeId,
     requested: items.length,
     created: pack.items.length,
     failed: pack.errors.length,
@@ -11216,6 +14086,8 @@ async function toolBatch(args, io) {
     pack: {
       name: packName,
       folder: baseDir,
+      festival: festivalId,
+      theme: themeId,
       requested: items.length,
       created: pack.items.length,
       failed: pack.errors.length,
@@ -12303,23 +15175,31 @@ function toolCatalog() {
       car: 'a red sports car', chair: 'a wooden dining chair', table: 'a long oak table', house: 'a small cottage',
       tree: 'a low-poly pine tree', robot: 'a friendly blue robot', mug: 'a white coffee mug', sword: 'a fantasy sword',
       lamp: 'a floor lamp', rocket: 'a retro rocket', plane: 'a small propeller plane', human: 'a low-poly character',
-      cube: 'a glowing cube', sphere: 'a faceted sphere', torus: 'a chrome torus', abstract: 'an abstract sculpture'
+      cube: 'a glowing cube', sphere: 'a faceted sphere', torus: 'a chrome torus', abstract: 'an abstract sculpture',
+      dog: 'a cute brown puppy', cat: 'a sleepy grey cat', horse: 'a low-poly horse with a dark mane',
+      bird: 'a small blue bird', palm: 'a tall leaning palm tree', cactus: 'a flowering cactus',
+      rock: 'a mossy boulder', bush: 'a round garden bush', flower: 'a pink flower with green leaves',
+      burger: 'a double cheeseburger', pizza: 'a pepperoni pizza', cake: 'a three-tier birthday cake',
+      cupcake: 'a strawberry cupcake', sofa: 'a mid-century teal sofa', bed: 'a cozy bed with a wooden headboard',
+      bookshelf: 'a tall bookshelf full of books', tvstand: 'a modern TV stand with a big screen',
+      axe: 'a fantasy battle axe', bow: 'a wooden longbow', hammer: 'a heavy war hammer', mace: 'a spiked mace',
+      city: 'a tiny low-poly city block', loft: 'a curved spline vase', text3d: '3D text FORGE'
     })[id] })),
     cameras: CAMERA_PRESETS,
-    formats: ['glb', 'obj', 'stl', 'all'],
+    formats: ['glb', 'obj', 'stl', 'usd', 'usdz', 'minecraft', '3mf', 'avi', 'all'],
     render: {
       shading: 'PBR (GGX direct lights, Schlick Fresnel, procedural environment reflections) in CPU renders and WebGL preview',
       grades: RENDER_GRADES,
       weather: RENDER_WEATHERS,
       post_fx: 'Soft layered shadows by default; bloom on bright emissives by default (bloom:false to skip); optional dof and fog pass-through grade/bloom/dof/fog to blender_render, blender_share and blender_hero.',
-      effects: ['bloom', 'ink', 'pixelate', 'glitch', 'film', 'dof', 'fog', 'weather'],
+      effects: ['bloom', 'ink', 'pixelate', 'glitch', 'film', 'dof', 'fog', 'weather', 'shade_bands', 'fake_ao'],
       passes: ['id', 'normal'],
       depth_map: true,
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
-      formats: ['png', 'gif', 'both'],
-      note: 'blender_render rasterises PNG stills and a looping turntable GIF on the CPU; no Blender install or WebGL needed.'
+      formats: ['png', 'gif', 'both', 'avi'],
+      note: 'blender_render rasterises PNG stills and a looping turntable GIF on the CPU; pass video:true or format:"avi" for an uncompressed AVI, shade_bands:4 for toon bands and fake_ao:true for contact shadows.'
     },
     styles: [
       { id: 'chrome', label: 'Chrome', description: 'Mirror-like reflective finish' },
@@ -12337,9 +15217,10 @@ function toolCatalog() {
     materials: materialLabCatalog(),
     batch: {
       festivals: festivalCatalog(),
+      themes: Object.keys(P50_THEME_PACKS),
       max_items: 30,
       formats: ['all', 'glb', 'obj', 'stl', 'glb_obj', 'obj_stl'],
-      note: 'blender_batch builds a numbered asset pack with pack.json, pack.html and contact-sheet.png.'
+      note: 'blender_batch builds a numbered asset pack with pack.json, pack.html and contact-sheet.png. Pass theme:"city|farm|scifi|fantasy|food|furniture|animals|weapons" for a ready-made 8-model pack.'
     },
     lod: {
       levels: [2, 3, 4, 5],
@@ -12451,6 +15332,78 @@ function toolCatalog() {
     estimate: { note: 'blender_estimate computes solid volume, filament grams/metres, print time and cost; target_*_mm scales the model to an exact print size and writes model-print.stl in millimetres.' },
     marker: { note: 'blender_marker builds a printable A4-style card: finder corners, model render, QR payload and scan instructions.' },
     diorama: { note: 'blender_diorama grounds the model on a soil/grass disc base with rocks and mini trees.' },
+    options: {
+      detail: ['low', 'medium', 'high'],
+      bevel: '0.01-0.3 (fraction of the smallest box edge); true = 0.08',
+      proportions: ['realistic', 'cartoon', 'chibi'],
+      character: ['hat', 'hair', 'backpack', 'cape', 'glasses', 'beard'],
+      vehicle_options: ['spoiler', 'roof_rack', 'underglow', 'sunroof', 'bullbar', 'wheel_style:offroad|sport'],
+      post: ['outline', 'voxel (5-22)', 'clean_topology', 'shade_bands (2-8)', 'fake_ao', 'detail_pass'],
+      mood: ['auto', 'happy', 'calm', 'dark', 'scary', 'epic'],
+      note: 'Pass these to blender_model and most other tools. detail:"high" subdivides once, "low" decimates, voxel re-cubes the mesh, outline adds an inverted hull and mood auto-picks a palette + grade.'
+    },
+    world: {
+      params: ['size', 'buildings', 'trees', 'rocks', 'seed', 'theme'],
+      themes: ['city', 'farm', 'scifi', 'fantasy'],
+      files: ['model.glb', 'collision.stl', 'preview.html', 'scene.json', 'world.json'],
+      note: 'blender_world builds a whole low-poly environment with a walkable WebGL preview and a simple collision proxy.'
+    },
+    papercraft: {
+      page: 'A4 210x297 mm',
+      files: ['papercraft-net.svg', 'papercraft.json'],
+      note: 'blender_papercraft unfolds the biggest material groups into a cut/fold net with tabs. Print at 100%, cut solid lines, fold dashed lines.'
+    },
+    printcheck: {
+      outputs: ['print-report.json', 'model.3mf', 'parts/*.stl', 'print-bed.stl', 'stl-sizes.zip'],
+      checks: ['watertight', 'non-manifold edges', 'overhang %', 'thin parts < 0.8 mm', 'surface area'],
+      note: 'blender_printcheck analyses printability, writes a 3MF, optionally splits per material, lays parts on a 220 mm bed and packs 75/100/125% STLs.'
+    },
+    meshdoctor: {
+      fixes: ['weld vertices', 'remove degenerate triangles', 'remove duplicate faces', 'unify normals', 'fill boundary holes'],
+      files: ['model-repaired.glb', 'model-repaired.stl', 'mesh-doctor.json'],
+      note: 'blender_meshdoctor repairs broken meshes and reports the before/after print checks.'
+    },
+    passport: {
+      page: 'A4 portrait PNG',
+      note: 'blender_passport renders a spec sheet with hero render, palette swatches, bounds, triangle count and a scannable QR of the prompt.'
+    },
+    prompts: {
+      modes: ['gallery', 'daily', 'challenge'],
+      categories: ['Vehicles', 'Characters', 'Animals', 'Nature', 'Food', 'Furniture', 'Weapons', 'Worlds', 'Props'],
+      note: 'blender_prompts returns ready-to-use prompts; mode:"daily" gives a deterministic challenge for a date.'
+    },
+    history: {
+      actions: ['list', 'search', 'remix'],
+      storage: '~/blender-forge/history.json',
+      note: 'blender_history lists every model built by blender_model, searches by prompt/kind and remixes a past model by id or index.'
+    },
+    accessibility: {
+      checks: ['WCAG AA contrast', 'protanopia', 'deuteranopia', 'tritanopia', 'colour distinctness'],
+      note: 'blender_accessibility scores the palette and simulates colour-blind vision so assets work for everyone.'
+    },
+    text3d: {
+      params: ['text', 'size', 'depth', 'color', 'accent_color'],
+      note: 'blender_text3d extrudes pixel-font letters into a real 3D sign with GLB/OBJ/STL and preview.'
+    },
+    queue: {
+      max_items: 9,
+      files: ['queue-sheet.png', 'queue.json', 'render-1.png ... render-9.png'],
+      note: 'blender_queue renders up to 9 prompts in one batch contact sheet — ideal for comparing ideas.'
+    },
+    animations_v3: {
+      clips: ['idle', 'run', 'wave', 'jump', 'drop'],
+      sub_animations: 'fan:"spin", flag:"wave", button:"pulse", head:"bob"',
+      note: 'New clips work in Blender Python, GLB animation and the WebGL preview; sub_animations keyframe individual material groups on pivots in the generated Blender scene.'
+    },
+    camera_waypoints: {
+      shape: '[{t:0, pos:[x,y,z], target:[x,y,z]}, ...]',
+      note: 'Pass camera_waypoints to blender_model, blender_camera or blender_script to keyframe an exact camera path in Blender.'
+    },
+    pages: {
+      spin_page: 'Self-contained spin.html with orbit + turntable preset.',
+      ar_page: 'ar.html uses model-viewer with WebXR/scene-viewer/quick-look AR.',
+      note: 'Both are generated on request (spin_page:true, ar_page:true).'
+    },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
@@ -12501,7 +15454,24 @@ function toolCatalog() {
       'Hinglish: blender_prompt {prompt:"ek laal gaadi banao"}',
       'Blender script only: blender_script {prompt:"a wooden chair", camera:"dolly"}',
       'Preview only: blender_preview {model_path:".../scene.json", camera:"turntable"}',
-      'Android build: blender_android {task:"repackage", config:"full"}'
+      'Android build: blender_android {task:"repackage", config:"full"}',
+      'Voxel: blender_model {prompt:"a red sports car", voxel:14, outline:true}',
+      'Chibi: blender_model {prompt:"a blue hero", proportions:"chibi", character:{cape:true, glasses:true}}',
+      'Vehicle kit: blender_model {prompt:"a matte black pickup", vehicle_options:{bullbar:true, roof_rack:true, wheel_style:"offroad"}}',
+      'Mood: blender_model {prompt:"a scary haunted cottage", mood:"auto"}',
+      'Text: blender_text3d {text:"FORGE", depth:0.25, color:"gold"}',
+      'World: blender_world {theme:"fantasy", size:18, buildings:4, trees:30}',
+      'Papercraft: blender_papercraft {model_path:".../scene.json"}',
+      'Print check: blender_printcheck {model_path:".../scene.json", target_height_mm:120, split_parts:true, bed_layout:true}',
+      'Mesh doctor: blender_meshdoctor {file_path:"~/Downloads/broken.stl"}',
+      'Passport: blender_passport {model_path:".../scene.json"}',
+      'Prompts: blender_prompts {mode:"daily"}',
+      'History: blender_history {action:"search", query:"car"}',
+      'Accessibility: blender_accessibility {model_path:".../scene.json"}',
+      'Queue: blender_queue {prompts:["a red car","a blue robot","a pine tree"]}',
+      'Video: blender_render {model_path:".../scene.json", format:"avi"}',
+      'Waypoints: blender_camera {model_path:".../scene.json", camera_waypoints:[{t:0,pos:[4,2,4]},{t:1,pos:[-3,3,2]}]}',
+      'Sub-animation: blender_animation {prompt:"a robot", animation:"idle", sub_animations:{head:"bob", antenna:"pulse"}}'
     ]
   };
 }
@@ -12613,6 +15583,29 @@ async function toolSelftest(args, io) {
       gr.game_ready.steps.lod && gr.game_ready.steps.lod.levels.length === 2 &&
       gr.game_ready.files.baked_glb && gr.game_ready.files.share_zip && gr.game_ready.files.manifest);
   } catch (e) { gameReadyOk = false; }
+  const v3Kinds = ['dog', 'cat', 'horse', 'bird', 'palm', 'cactus', 'rock', 'bush', 'flower', 'burger', 'pizza', 'cake', 'cupcake', 'sofa', 'bed', 'bookshelf', 'tvstand', 'axe', 'bow', 'hammer', 'mace', 'city', 'loft'];
+  const v3KindOk = v3Kinds.every((k) => buildModel({ prompt: 'a ' + k, kind: k }).triangles > 0);
+  const bevelCheck = buildModel({ prompt: 'a red cube', kind: 'cube', bevel: true });
+  const voxelCheck = buildModel({ prompt: 'a red cube', kind: 'cube', voxel: 8 });
+  const outlineCheck = buildModel({ prompt: 'a red cube', kind: 'cube', outline: true });
+  const textCheck = p50BuildTextModel('HI', {});
+  const worldCheck = p50BuildWorldModel({ size: 8, buildings: 2, trees: 2, rocks: 1 });
+  const usdaCheck = exportUSDA(model);
+  const usdzCheck = exportUSDZ(model);
+  const mcCheck = exportMinecraftModel(model);
+  const tmfCheck = export3MF(model);
+  const aviCheck = encodeAVI([new Uint8Array(16 * 12 * 4).fill(200), new Uint8Array(16 * 12 * 4).fill(100)], 16, 12, 8);
+  const printCheck = analyzePrintModel(model);
+  const doctorCheck = p50DoctorModel(model);
+  const paperCheck = p50PaperNet(model, { parts: 4 });
+  const passportCheck = p50BuildPassport(model, { width: 800 });
+  const accessCheck = p50AccessibilityReport(model);
+  const moodCheck = p50DetectMood('a scary haunted house');
+  const themeCheck = p50ThemeItems('city');
+  const animIdle = buildAnimation(model, { animation: 'idle', duration: 2, fps: 12 });
+  const subAnimCheck = p50BuildSubAnimations({ fan: 'spin' });
+  const spinCheck = p50BuildSpinPage(model);
+  const arCheck = p50BuildArPage(model);
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const magic = dv.getUint32(0, true);
   const checks = {
@@ -12695,7 +15688,29 @@ async function toolSelftest(args, io) {
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
       platMerged.args.levels === 2 && platMerged.args.pivot === 'feet' && platMerged.args.size === 1024,
-    hinglish: normalizeSpec({ prompt: 'laal gaadi' }).kind === 'car'
+    hinglish: normalizeSpec({ prompt: 'laal gaadi' }).kind === 'car',
+    kinds_v3: v3KindOk,
+    bevel_mesh: bevelCheck.triangles > 12 && bevelCheck.bounds.size[0] > 0,
+    voxel_mesh: voxelCheck.voxel && voxelCheck.voxel.cubes > 0 && voxelCheck.triangles > 12,
+    outline_mesh: outlineCheck.outline && outlineCheck.outline.triangles > 0,
+    text3d_mesh: textCheck.text && textCheck.text.value === 'HI' && textCheck.triangles > 0,
+    world_builder: worldCheck.world && worldCheck.world.buildings === 2 && worldCheck.groups.length > 0 && worldCheck.collision,
+    usda_export: usdaCheck.includes('#usda 1.0') && usdaCheck.includes('def Mesh'),
+    usdz_export: usdzCheck[0] === 0x50 && usdzCheck[1] === 0x4B,
+    minecraft_export: mcCheck.elements.length > 0 && mcCheck.format_version === '1.12.0',
+    three_mf_export: tmfCheck[0] === 0x50 && tmfCheck[1] === 0x4B,
+    avi_export: aviCheck[0] === 0x52 && aviCheck[1] === 0x49 && aviCheck.length > 100,
+    print_check: typeof printCheck.manifold === 'boolean' && printCheck.hints.length > 0 && printCheck.triangles > 0,
+    mesh_doctor: doctorCheck.doctor && doctorCheck.triangles > 0 && doctorCheck.print,
+    papercraft_net: paperCheck.svg.includes('<svg') && paperCheck.stats.parts > 0,
+    passport_page: passportCheck.png[0] === 137 && passportCheck.qr.size > 0,
+    accessibility_report: accessCheck.simulations && accessCheck.contrast.length > 0 && accessCheck.score >= 0,
+    mood_auto: moodCheck === 'scary',
+    theme_pack: themeCheck.length === 8,
+    anim_idle: animIdle.keys.length > 0 && animIdle.tracks.length > 0,
+    sub_animations: subAnimCheck.length === 1 && subAnimCheck[0].motion === 'spin',
+    spin_page: spinCheck.includes('webgl') && spinCheck.length > 10000,
+    ar_page: arCheck.includes('model-viewer') && arCheck.includes('data:model/gltf-binary')
   };
   checks.all_ok = Object.keys(checks).filter((k) => typeof checks[k] === 'boolean').every((k) => checks[k]);
   const out = { success: true, checks, model: { name: model.name, triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, bounds: model.bounds } };
@@ -12766,6 +15781,16 @@ async function runTool(name, args, io) {
     case 'blender_estimate': return await toolEstimate(input, IO);
     case 'blender_marker': return await toolMarker(input, IO);
     case 'blender_diorama': return await toolDiorama(input, IO);
+    case 'blender_world': return await toolWorld(input, IO);
+    case 'blender_papercraft': return await toolPapercraft(input, IO);
+    case 'blender_printcheck': return await toolPrintcheck(input, IO);
+    case 'blender_meshdoctor': return await toolMeshdoctor(input, IO);
+    case 'blender_passport': return await toolPassport(input, IO);
+    case 'blender_prompts': return await toolPrompts(input, IO);
+    case 'blender_history': return await toolHistory(input, IO);
+    case 'blender_accessibility': return await toolAccessibility(input, IO);
+    case 'blender_text3d': return await toolText3d(input, IO);
+    case 'blender_queue': return await toolQueue(input, IO);
     case 'blender_prompt': return toolPrompt(input);
     case 'blender_android': return toolAndroid(input);
     case 'blender_catalog': return toolCatalog(input);
@@ -12844,6 +15869,13 @@ if (typeof module !== 'undefined' && module.exports) {
     buildBlueprintSvg, buildExplodedModel,
     rollDice, composeSpriteSheet, makeTextureModel, scoreStillPixels,
     FESTIVAL_PRESETS, normalizeFestival, festivalItems, festivalCatalog,
+    exportUSDA, exportUSDZ, exportMinecraftModel, export3MF, encodeAVI,
+    p50RecalcModel, p50CleanTopology, p50VoxelizeModel, p50AddOutline, p50DetectMood,
+    p50BuildTextModel, p50BuildWorldModel, p50BuildSubAnimations,
+    analyzePrintModel, p50DoctorModel, p50BedLayout, p50SplitParts, p50PaperNet,
+    p50BuildPassport, p50AccessibilityReport, p50PromptGallery, p50DailyPrompt,
+    toolWorld, toolPapercraft, toolPrintcheck, toolMeshdoctor, toolPassport,
+    toolPrompts, toolHistory, toolAccessibility, toolText3d, toolQueue,
     toolAndroid, toolCatalog, toolSelftest
   };
 }

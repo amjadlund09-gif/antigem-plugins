@@ -1,8 +1,8 @@
 {
   "name": "blender-forge",
   "displayName": "Blender Forge · AI 3D Model & Camera Studio",
-  "version": "2.8.0",
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL and STL models, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF, keyframe animations (spin, hover, walk, drive), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, and WhatsApp-ready share bundles with a ZIP, card and turntable GIF. 16 model families, 9 camera moves, 6 render views, Hinglish/Hindi prompt parsing (gaadi, kursi, laal, neela), plus blueprint SVGs, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs smart hero shots, an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references, the v2.5 Deca Pack (style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs), photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases, smooth-shaded (global or angle-based smart smooth), physically-lit generation (PBR GGX renders, soft shadows, bloom, colour grades, DOF, fog, edge-wear bakes, clearcoat and 4K textures), plus bundled skills for 3D modelling and building/debugging Blender for Android.",
+  "version": "3.0.0",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL, STL, USD/USDZ, Minecraft block models and 3MF, a ready-to-run Blender 4.x/5.x scene with materials, lights and an animated camera, a self-contained WebGL preview, CPU-rendered PNG stills plus a 360-degree turntable GIF/AVI, keyframe animations (spin, hover, walk, drive, idle, run, wave, jump, drop), 17 procedural material presets with per-part colours, batch asset packs with a contact sheet and gallery, game-ready LOD sets with collision meshes, baked PBR texture atlases embedded in GLB, and WhatsApp-ready share bundles. v3.0 adds 24 new model families (animals, nature, food, furniture, weapons, city, loft, 3D text), detail/bevel/voxel/outline/topology options, mood palettes, character and vehicle kits, camera waypoints, sub-animations, physics/grow/storyboard GIFs, shadow art, spin and AR pages, print checks, mesh doctor, papercraft nets, model passports, accessibility reports, prompt gallery, history/remix, themed batch packs and a render queue. 57 MCP tools plus bundled skills for 3D modelling and building/debugging Blender for Android.",
   "logo": "icon.png",
   "author": {
     "name": "amjadlund09-gif",
@@ -80,7 +80,30 @@
     "storyboard",
     "sticker",
     "terrain",
-    "bas-relief"
+    "bas-relief",
+    "usd",
+    "usdz",
+    "3mf",
+    "minecraft",
+    "avi",
+    "voxel",
+    "bevel",
+    "outline",
+    "papercraft",
+    "print-check",
+    "mesh-repair",
+    "passport",
+    "accessibility",
+    "prompt-gallery",
+    "history",
+    "remix",
+    "render-queue",
+    "3d-text",
+    "world",
+    "camera-waypoints",
+    "sub-animation",
+    "physics",
+    "ar"
   ],
   "suggestedPrompts": [
     "Make me a red sports car with an orbit camera and export the GLB",
@@ -100,10 +123,22 @@
     "Show this cottage next to a human for scale",
     "Make a smooth-shaded red sports car with no facets",
     "Make heightmap terrain from seed 7",
-    "Show this cottage next to a 1.87m human"
+    "Show this cottage next to a 1.87m human",
+    "Make a cute brown puppy with a red collar",
+    "Build a low-poly fantasy world with trees and cottages",
+    "Make a voxel version of a red sports car",
+    "Create a chibi hero with a cape and glasses",
+    "Give me a print check and a 3MF for this model",
+    "Repair this broken STL and run the mesh doctor",
+    "Make a papercraft net for a low-poly cottage",
+    "Write a model passport card with a QR code",
+    "Make 3D text that says FORGE in gold",
+    "Show me today's daily 3D challenge",
+    "Remix my last car model in blue",
+    "Render 6 ideas in one contact sheet"
   ],
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "license": "GPL-3.0-or-later",
-  "toolCount": 47
+  "toolCount": 57
 }

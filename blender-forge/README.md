@@ -4,9 +4,9 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 2.8.0
-- **Tools:** 47
-- **Skills:** 11 guides (1 main + 10 detail files) + upstream reference material
+- **Version:** 3.0.0
+- **Tools:** 57
+- **Skills:** 12 guides (1 main + 11 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-2.8.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-3.0.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -29,13 +29,31 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 | Family | Examples | Car styles |
 | --- | --- | --- |
 | Vehicles | car, plane, rocket | `sports`, `sedan`, `suv`, `pickup`, `race` |
+| Animals | dog, cat, horse, bird | — |
+| Nature | palm, cactus, rock, bush, flower | — |
+| Food | burger, pizza, cake, cupcake | — |
+| Furniture | sofa, bed, bookshelf, tvstand | — |
+| Weapons | axe, bow, hammer, mace | — |
 | Props | chair, table, mug, sword, lamp, tree, house, robot | — |
-| Characters | stylised human | — |
+| Scenes | city, loft, text3d | — |
+| Characters | stylised human (realistic/cartoon/chibi) | — |
 | Primitives | cube, sphere, torus, abstract sculpture | — |
 
 Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and hex (`#7C3AED`).
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
+
+## What's new in 3.0.0
+
+- 24 new model families + `text3d`; Hinglish detection for the new animals, food, furniture and weapons.
+- `blender_world` themed worlds with a **walkable WASD preview** and collision STL.
+- `blender_papercraft`, `blender_printcheck`, `blender_meshdoctor`, `blender_passport`,
+  `blender_accessibility`, `blender_prompts`, `blender_history`, `blender_text3d`, `blender_queue`.
+- Bevel, voxel, outline, clean topology, detail levels, chibi/cartoon proportions, character extras,
+  vehicle kits and detail passes.
+- Mood grading, toon shade bands, fake AO, camera waypoints and per-part sub-animations.
+- USD/USDZ/Minecraft/3MF export, AVI video, `spin.html` and `ar.html`.
+- Grow/drop/storyboard/shadow motion renders; themed batch packs.
 
 ## Tools
 
@@ -84,6 +102,16 @@ any time.
 | `blender_estimate` | Filament estimator. |
 | `blender_marker` | AR marker card. |
 | `blender_diorama` | Diorama base model. |
+| `blender_world` | Themed world with roads, buildings, trees, rocks, walkable preview + collision. |
+| `blender_papercraft` | Printable A4 cut-and-fold net with numbered tabs. |
+| `blender_printcheck` | Printability report, 3MF, split parts and bed layout. |
+| `blender_meshdoctor` | Repairs welds, holes, duplicate/degenerate faces and normals. |
+| `blender_passport` | A4 spec sheet with hero render, palette, stats and QR. |
+| `blender_prompts` | Prompt gallery + deterministic daily challenge. |
+| `blender_history` | List/search past models and remix them. |
+| `blender_accessibility` | WCAG contrast + colour-blindness simulation. |
+| `blender_text3d` | Extruded 3D lettering. |
+| `blender_queue` | Render up to 9 prompts with a contact sheet. |
 | `blender_sceneComposer` | Combine multiple models into one scene. |
 | `blender_android` | Build/package/install/debug commands for the Blender for Android port. |
 | `blender_catalog` | List model families, car styles, camera presets, render views, animation and material presets. |
@@ -118,6 +146,18 @@ any time.
 {"tool":"blender_prompt","args":{"prompt":"ek laal gaadi banao"}}
 {"tool":"blender_camera","args":{"model_path":"~/blender-forge/red-car-20261205-112924","camera":"dolly"}}
 {"tool":"blender_android","args":{"task":"repackage","config":"full"}}
+{"tool":"blender_world","args":{"theme":"fantasy","size":12,"buildings":2,"trees":4}}
+{"tool":"blender_papercraft","args":{"model_path":"~/blender-forge/cottage-.../scene.json","parts":3}}
+{"tool":"blender_printcheck","args":{"model_path":"~/blender-forge/car-.../scene.json","target_height_mm":100,"three_mf":true}}
+{"tool":"blender_meshdoctor","args":{"model_path":"~/blender-forge/broken-.../scene.json"}}
+{"tool":"blender_passport","args":{"model_path":"~/blender-forge/car-.../scene.json","width":900}}
+{"tool":"blender_prompts","args":{"mode":"daily"}}
+{"tool":"blender_history","args":{"action":"search","query":"car"}}
+{"tool":"blender_accessibility","args":{"model_path":"~/blender-forge/car-.../scene.json"}}
+{"tool":"blender_text3d","args":{"text":"FORGE","size":0.2,"depth":0.2}}
+{"tool":"blender_queue","args":{"prompts":["a red car","a blue robot","a pine tree"]}}
+{"tool":"blender_model","args":{"prompt":"a scary haunted cottage","mood":"scary","shade_bands":4,"fake_ao":true}}
+{"tool":"blender_model","args":{"prompt":"a low-poly dog","format":"usdz"}}
 ```
 
 `blender_share` also writes `qr.png` and prints a scannable QR badge on `card.png`. Pass `qr_text`
@@ -133,6 +173,11 @@ Default folder: `~/blender-forge/<slug>-<timestamp>/`, with a phone copy in
 | `model.glb` | glTF 2.0 binary — Blender, Godot, Unity, Three.js, any viewer |
 | `model.obj` + `model.mtl` | Universal mesh and materials |
 | `model.stl` | Binary STL for 3D printing |
+| `model.usda` / `model.usdz` | USD text and 64-byte-aligned USDZ package |
+| `model.3mf` | Slicer-ready 3MF package |
+| `model-minecraft.json` + `MINECRAFT.txt` | Minecraft Java block model and notes |
+| `turntable.avi` | Uncompressed BI_RGB video |
+| `spin.html` / `ar.html` | 360° spin page and AR model-viewer page |
 | `scene.py` | Blender 4.x/5.x: mesh, materials, lights, ground, animated camera |
 | `preview.html` | Offline WebGL viewer with 9 camera presets and model animation, no CDN or network |
 | `animation.json` | Keyframe times, translations, rotations and scale for the animated model |
@@ -156,6 +201,7 @@ render setup. The preview plays the same moves in real time.
 - `modeling` — prompt patterns, car styles, scale, materials, extending the library
 - `cameras` — choosing and tuning camera moves
 - `studio-tools` — animation presets, Material Lab presets and per-part colours, batch packs
+- `v3-studio` — v3 pack: 24 new kinds, geometry passes, mood, worlds, papercraft, print check, mesh doctor, passport, accessibility, prompts, history/remix, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations
 - `game-tools` — LODs, collision meshes, texture baking, share bundles and Hinglish prompts
 - `import-tools` — GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes
 - `pack-tools` — blueprint, exploded, render styles, festive packs, dice, transfer, variants, sprites, textures, hero shots
@@ -197,7 +243,9 @@ src/37-pack10.js     Ten-Pack tools (blueprint, dice, transfer, …)
 src/38-pack5.js      cutaway, mirror/array, brand kit, scale reference
 src/39-deca.js       Deca Pack: recipes, QR3D, terrain, relief, GIFs
 src/40-deca2.js      Deca 2: composite, panorama, wave, globe, compare, estimate, marker, diorama
-src/40-preview.js    offline WebGL viewer
+src/40-preview.js    offline WebGL viewer (walk mode included)
+src/41-pack50.js     v3 model families, geometry passes, mood, text/world/sub-animation builders
+src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passport/accessibility/prompts/history/queue tools
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
 build.py             concatenates src/*.js -> worker.js
@@ -215,6 +263,7 @@ test/v23.js          Graphics Pack tests
 test/v24.js          Deca Pack tests
 test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
+test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/render.js       CPU rasterizer for visual checks
 ```
 

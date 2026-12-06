@@ -1203,6 +1203,158 @@ function rApplyFilm(pixels, w, h, opts) {
   return pixels;
 }
 
+function rApplyShadeBands(pixels, w, h, bands) {
+  const n = clamp(Math.round(Number(bands) || 3), 2, 8);
+  for (let i = 0; i < w * h * 4; i += 4) {
+    const lum = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+    const q = Math.round((lum / 255) * (n - 1)) / (n - 1) * 255;
+    const k = lum > 1 ? q / lum : 1;
+    pixels[i] = clamp(Math.round(pixels[i] * k), 0, 255);
+    pixels[i + 1] = clamp(Math.round(pixels[i + 1] * k), 0, 255);
+    pixels[i + 2] = clamp(Math.round(pixels[i + 2] * k), 0, 255);
+  }
+  return pixels;
+}
+
+function rApplyFakeAO(pixels, depth, w, h, strength) {
+  const s = clamp(Number(strength == null ? 0.55 : strength) || 0.55, 0.05, 1);
+  const radius = clamp(Math.round(Math.min(w, h) / 90), 1, 4);
+  const out = new Uint8Array(pixels);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const d = depth[idx];
+      if (d >= 1.99) continue;
+      let nearest = d;
+      for (const [dx, dy] of [[radius, 0], [-radius, 0], [0, radius], [0, -radius]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const nd = depth[yy * w + xx];
+        if (nd < nearest) nearest = nd;
+      }
+      const occ = clamp((d - nearest) * 9, 0, 1) * s;
+      if (occ <= 0.002) continue;
+      const i = idx * 4;
+      out[i] = Math.round(pixels[i] * (1 - occ));
+      out[i + 1] = Math.round(pixels[i + 1] * (1 - occ));
+      out[i + 2] = Math.round(pixels[i + 2] * (1 - occ));
+    }
+  }
+  return out;
+}
+
+function rScaleModel(model, factor, pivotY) {
+  const s = Number(factor) || 1;
+  const c = model.bounds.center;
+  const base = pivotY == null ? model.bounds.min[1] : Number(pivotY);
+  const groups = model.groups.map((g) => {
+    const positions = new Array(g.positions.length);
+    for (let i = 0; i < g.positions.length; i += 3) {
+      positions[i] = round(c[0] + (g.positions[i] - c[0]) * s, 5);
+      positions[i + 1] = round(base + (g.positions[i + 1] - base) * s, 5);
+      positions[i + 2] = round(c[2] + (g.positions[i + 2] - c[2]) * s, 5);
+    }
+    return Object.assign({}, g, { positions });
+  });
+  return p50RecalcModel(Object.assign({}, model, { groups }));
+}
+
+function rRenderGrowGif(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 320), 160, 640);
+  const height = clamp(Math.round(Number(o.height) || 240), 120, 640);
+  const count = clamp(Math.round(Number(o.frames) || 12), 6, 24);
+  const fps = clamp(Math.round(Number(o.fps) || 10), 4, 24);
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / Math.max(1, count - 1);
+    const s = t < 0.72 ? animationEaseOutBack(t / 0.72) : 1;
+    const scaled = rScaleModel(model, Math.max(0.04, s));
+    const still = rRenderStills(scaled, {
+      width, height, background: o.background || 'studio', shadow: true, views: ['hero'], ss: 1,
+      grade: o.grade, bloom: o.bloom, film: o.film
+    });
+    frames.push(still.views[0].pixels);
+  }
+  return { width, height, frames: count, fps, gif: encodeGifFromFrames(frames, width, height, fps) };
+}
+
+function rRenderStoryboardGif(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 360), 160, 720);
+  const height = clamp(Math.round(Number(o.height) || 270), 120, 720);
+  const fps = clamp(Math.round(Number(o.fps) || 8), 4, 20);
+  const views = (Array.isArray(o.views) && o.views.length ? o.views : ['front', 'side', 'hero', 'top'])
+    .map((v) => normalizeRenderView(v));
+  const stills = rRenderStills(model, {
+    width, height, background: o.background || 'studio', shadow: true, views, ss: 1,
+    grade: o.grade, bloom: o.bloom, film: o.film
+  });
+  const frames = [];
+  const hold = 3;
+  for (let i = 0; i < stills.views.length; i++) {
+    const cur = stills.views[i].pixels;
+    for (let h = 0; h < hold; h++) frames.push(cur);
+    const next = stills.views[(i + 1) % stills.views.length].pixels;
+    for (let f = 1; f <= 2; f++) {
+      const mix = new Uint8Array(cur.length);
+      const k = f / 3;
+      for (let p = 0; p < cur.length; p += 4) {
+        mix[p] = Math.round(cur[p] * (1 - k) + next[p] * k);
+        mix[p + 1] = Math.round(cur[p + 1] * (1 - k) + next[p + 1] * k);
+        mix[p + 2] = Math.round(cur[p + 2] * (1 - k) + next[p + 2] * k);
+        mix[p + 3] = 255;
+      }
+      frames.push(mix);
+    }
+  }
+  return { width, height, frames: frames.length, fps, views, gif: encodeGifFromFrames(frames, width, height, fps) };
+}
+
+function rRenderDropGif(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 320), 160, 640);
+  const height = clamp(Math.round(Number(o.height) || 240), 120, 640);
+  const count = clamp(Math.round(Number(o.frames) || 18), 8, 32);
+  const fps = clamp(Math.round(Number(o.fps) || 12), 4, 24);
+  const unit = Math.max(0.5, model.bounds.size[1]);
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / Math.max(1, count - 1);
+    const fall = clamp(t / 0.62, 0, 1);
+    let y = (1 - fall * fall) * unit * 2.2;
+    if (t > 0.62) {
+      const b = (t - 0.62) / 0.38;
+      y = Math.abs(Math.sin(b * Math.PI * 2.2)) * (1 - b) * unit * 0.22;
+    }
+    const moved = translateModel(cloneModelDeep(model), [0, y, 0]);
+    const still = rRenderStills(moved, {
+      width, height, background: o.background || 'studio', shadow: true, views: ['hero'], ss: 1,
+      grade: o.grade, bloom: o.bloom, film: o.film
+    });
+    frames.push(still.views[0].pixels);
+  }
+  return { width, height, frames: count, fps, gif: encodeGifFromFrames(frames, width, height, fps) };
+}
+
+function rRenderShadowArt(model, opts) {
+  const o = opts || {};
+  const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
+  const height = clamp(Math.round(Number(o.height) || 720), 120, 1600);
+  const still = rRenderStills(model, {
+    width, height, background: o.background || 'dark', shadow: false, views: [o.view || 'hero'],
+    ss: 1, passMode: 'id', depthMap: true, bloom: false
+  });
+  const depth = still.views[0].depthPixels;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const silhouette = depth ? depth[i * 4] > 24 : false;
+    const v = silhouette ? 8 : 250;
+    pixels[i * 4] = v; pixels[i * 4 + 1] = v; pixels[i * 4 + 2] = v; pixels[i * 4 + 3] = 255;
+  }
+  return { width, height, pixels, png: rEncodePNG(width, height, pixels) };
+}
+
 function rDownsampleDepth(src, sw, sh, dw, dh) {
   const out = new Float32Array(dw * dh);
   const sx = sw / dw, sy = sh / dh;
@@ -1264,8 +1416,10 @@ function rRenderStills(model, opts) {
     rDrawModel(target, model, cam, 0, bg, fogDensity, o.light_angle || 0, o.passMode || null);
     let pixels = rDownsample(target.color, iw, ih, width, height);
     let depthPixels = null;
-    if (o.dof || o.depthMap) {
+    let depthBuf = null;
+    if (o.dof || o.depthMap || o.fakeAo) {
       const depth = rDownsampleDepth(target.depth, iw, ih, width, height);
+      depthBuf = depth;
       if (o.depthMap) {
         let mn = Infinity, mx = -Infinity;
         for (const d of depth) { if (d < 1.99) { if (d < mn) mn = d; if (d > mx) mx = d; } }
@@ -1280,6 +1434,7 @@ function rRenderStills(model, opts) {
       if (o.dof && !o.passMode) pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
     }
     if (!o.passMode) {
+      if (o.fakeAo && depthBuf) pixels = rApplyFakeAO(pixels, depthBuf, width, height, o.fakeAo === true ? 0.55 : o.fakeAo);
       if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
       if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
       if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
@@ -1287,6 +1442,7 @@ function rRenderStills(model, opts) {
       if (o.glitch) pixels = rApplyGlitch(pixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: o.glitch_seed });
       if (o.film) pixels = rApplyFilm(pixels, width, height, typeof o.film === 'object' ? o.film : {});
       if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
+      if (o.shadeBands) pixels = rApplyShadeBands(pixels, width, height, o.shadeBands);
     }
     out.push({ view: id, pixels, depthPixels });
   }
@@ -1318,12 +1474,14 @@ function rRenderTurntable(model, opts) {
     if (o.shadow !== false) rDrawShadow(target, model, cam);
     rDrawModel(target, model, cam, spin, bg, o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6), o.light_angle || 0);
     let framePixels = rDownsample(target.color, iw, ih, width, height);
+    if (o.fakeAo) framePixels = rApplyFakeAO(framePixels, rDownsampleDepth(target.depth, iw, ih, width, height), width, height, o.fakeAo === true ? 0.55 : o.fakeAo);
     if (o.wireframe) framePixels = drawWireframeOnPixels(framePixels, width, height, model, 'hero', spin, cam);
     if (o.ink) framePixels = rApplyInk(framePixels, width, height, o.ink === true ? 1 : o.ink);
     if (o.glitch) framePixels = rApplyGlitch(framePixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: (Number(o.glitch_seed) || 777) + f * 13 });
     if (o.film) framePixels = rApplyFilm(framePixels, width, height, typeof o.film === 'object' ? Object.assign({}, o.film, { seed: (o.film.seed || 4242) + f }) : { seed: 4242 + f });
     if (o.weather) framePixels = rApplyWeather(framePixels, width, height, o.weather, { seed: (Number(o.weather_seed) || 12345) + f * 7, amount: o.weather_amount });
     if (o.pixelate) framePixels = rApplyPixelate(framePixels, width, height, o.pixelate);
+    if (o.shadeBands) framePixels = rApplyShadeBands(framePixels, width, height, o.shadeBands);
     frames.push(normalizeRenderGrade(o.grade) === 'normal' ? framePixels : rApplyGrade(framePixels, width, height, o.grade));
   }
   const palette = rBuildPalette(frames, bgSmall, width, height);
@@ -1333,6 +1491,7 @@ function rRenderTurntable(model, opts) {
   return {
     width, height, frames: framesCount, fps, background: bg,
     palette,
+    framesRaw: frames,
     gif: rEncodeGIF(indexed, width, height, fps, palette)
   };
 }
@@ -1344,6 +1503,7 @@ async function writeRenderOutputs(io, model, opts) {
   const format = String(o.format || 'both').toLowerCase();
   const wantPNG = format === 'png' || format === 'both' || format === 'all';
   const wantGIF = format === 'gif' || format === 'both' || format === 'all';
+  const wantAVI = format === 'avi' || o.video === true;
   const viewArg = String(o.view || 'hero').toLowerCase();
   const viewIds = viewArg === 'all' ? RENDER_VIEWS.map((v) => v.id) : [normalizeRenderView(viewArg)];
   const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
@@ -1359,7 +1519,7 @@ async function writeRenderOutputs(io, model, opts) {
       fog: o.fog, fog_density: o.fog_density, weather: o.weather, weather_seed: o.weather_seed,
       weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate,
       glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film, passMode: o.passMode,
-      depthMap: o.depthMap, wireframe: o.wireframe
+      depthMap: o.depthMap, wireframe: o.wireframe, shadeBands: o.shadeBands, fakeAo: o.fakeAo
     });
     for (const still of stills.views) {
       const png = rEncodePNG(width, height, still.pixels);
@@ -1374,7 +1534,8 @@ async function writeRenderOutputs(io, model, opts) {
     }
   }
   let gifInfo = null;
-  if (wantGIF) {
+  let aviInfo = null;
+  if (wantGIF || wantAVI) {
     const gifWidth = clamp(Math.round(Number(o.gif_size) || 480), 200, 800);
     const gifHeight = clamp(Math.round(gifWidth * height / width), 140, 800);
     const frames = clamp(Math.round(Number(o.gif_frames) || 24), 6, 48);
@@ -1384,10 +1545,17 @@ async function writeRenderOutputs(io, model, opts) {
       grade: o.grade, fog: o.fog, fog_density: o.fog_density,
       weather: o.weather, weather_seed: o.weather_seed, weather_amount: o.weather_amount,
       ink: o.ink, pixelate: o.pixelate, glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film,
-      wireframe: o.wireframe
+      wireframe: o.wireframe, shadeBands: o.shadeBands, fakeAo: o.fakeAo
     });
-    files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
-    gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
+    if (wantGIF) {
+      files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
+      gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
+    }
+    if (wantAVI) {
+      const bytes = encodeAVI(gif.framesRaw || [], gif.width, gif.height, gif.fps);
+      files.render_avi = await writeBinary(io, actualDir + '/turntable.avi', bytes);
+      aviInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: bytes.length };
+    }
   }
   return {
     dir: actualDir,
@@ -1404,7 +1572,8 @@ async function writeRenderOutputs(io, model, opts) {
       bloom: o.bloom !== false,
       dof: !!o.dof,
       fog: o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6),
-      gif: gifInfo
+      gif: gifInfo,
+      avi: aviInfo
     }
   };
 }

@@ -236,17 +236,32 @@ function buildPlane(s) {
   s.cylinder('dark', [0.15, 0.78, -1.28], 0.16, 0.10, 'y', 12);
 }
 
-function buildHuman(s) {
-  s.sphere('skin', [0, 1.70, 0], 0.17, 14, 9);
-  s.cylinder('skin', [0, 1.51, 0], 0.06, 0.18, 'y', 10);
-  s.box('paint', [0, 1.18, 0], [0.42, 0.58, 0.24]);
+function buildHuman(s, spec) {
+  const prop = spec && spec.proportions;
+  const chibi = prop === 'chibi';
+  const cartoon = prop === 'cartoon';
+  const headR = chibi ? 0.27 : cartoon ? 0.21 : 0.17;
+  const legH = chibi ? 0.46 : cartoon ? 0.62 : 0.88;
+  const torsoH = chibi ? 0.48 : cartoon ? 0.56 : 0.62;
+  const torsoW = chibi ? 0.50 : cartoon ? 0.46 : 0.42;
+  const torsoD = chibi ? 0.30 : cartoon ? 0.27 : 0.24;
+  const legX = chibi ? 0.14 : 0.12;
+  const armR = chibi ? 0.085 : 0.07;
+  const torsoY = legH + torsoH / 2;
+  const headY = legH + torsoH + headR + 0.025;
+  const shoulderY = torsoY + torsoH * 0.34;
+  s.sphere('skin', [0, headY, 0], headR, 14, 9);
+  s.cylinder('skin', [0, legH + torsoH + 0.01, 0], headR * 0.36, 0.16, 'y', 10);
+  s.box('paint', [0, torsoY, 0], [torsoW, torsoH, torsoD]);
   for (const side of [-1, 1]) {
-    s.cylinder('paint', [side * 0.30, 1.22, 0], 0.07, 0.58, 'y', 10);
-    s.sphere('skin', [side * 0.30, 0.91, 0], 0.075, 10, 7);
-    s.cylinder('dark', [side * 0.12, 0.46, 0], 0.085, 0.72, 'y', 10);
-    s.box('dark', [side * 0.12, 0.06, 0.05], [0.18, 0.12, 0.30]);
+    s.cylinder('paint', [side * (torsoW / 2 + armR * 0.8), shoulderY, 0], armR, torsoH * 0.92, 'y', 10);
+    s.sphere('skin', [side * (torsoW / 2 + armR * 0.8), shoulderY - torsoH * 0.46, 0], armR * 1.02, 10, 7);
+    s.cylinder('dark', [side * legX, legH / 2, 0], legX * 0.72, legH, 'y', 10);
+    s.box('dark', [side * legX, 0.06, 0.05], [legX * 1.55, 0.12, legX * 2.6]);
   }
-  s.box('accent', [0, 1.20, 0.13], [0.22, 0.26, 0.02]);
+  s.box('accent', [0, torsoY + torsoH * 0.06, torsoD / 2 + 0.005], [torsoW * 0.52, torsoH * 0.44, 0.02]);
+  s.box('dark', [0, torsoY - torsoH * 0.44, 0], [torsoW * 1.02, 0.06, torsoD * 1.02]);
+  if (chibi) s.box('accent', [0, headY + headR * 0.72, 0], [headR * 1.1, headR * 0.28, headR * 1.05]);
 }
 
 function buildPrimitive(s, spec) {
@@ -263,7 +278,17 @@ function buildAbstract(s) {
 }
 
 function buildModel(args) {
-  const spec = normalizeSpec(args || {});
+  const a = args || {};
+  const spec = normalizeSpec(a);
+  if (spec.kind === 'text3d') {
+    const model = p50BuildTextModel(a.text || a.value || 'FORGE', {
+      color: spec.color, accent_color: spec.accent, size: a.size, depth: a.depth, name: spec.name, prompt: spec.prompt
+    });
+    model.spec = spec;
+    model.color = spec.color;
+    model.accent = spec.accent;
+    return model;
+  }
   const scene = new Scene(spec);
   switch (spec.kind) {
     case 'car': buildCar(scene, spec); break;
@@ -277,15 +302,56 @@ function buildModel(args) {
     case 'lamp': buildLamp(scene); break;
     case 'rocket': buildRocket(scene); break;
     case 'plane': buildPlane(scene); break;
-    case 'human': buildHuman(scene); break;
+    case 'human': buildHuman(scene, spec); break;
+    case 'dog': buildDog(scene, spec); break;
+    case 'cat': buildCat(scene, spec); break;
+    case 'horse': buildHorse(scene, spec); break;
+    case 'bird': buildBird(scene, spec); break;
+    case 'palm': buildPalm(scene, spec); break;
+    case 'cactus': buildCactus(scene, spec); break;
+    case 'rock': buildRock(scene, spec); break;
+    case 'bush': buildBush(scene, spec); break;
+    case 'flower': buildFlower(scene, spec); break;
+    case 'burger': buildBurger(scene, spec); break;
+    case 'pizza': buildPizza(scene, spec); break;
+    case 'cake': buildCake(scene, spec); break;
+    case 'cupcake': buildCupcake(scene, spec); break;
+    case 'sofa': buildSofa(scene, spec); break;
+    case 'bed': buildBed(scene, spec); break;
+    case 'bookshelf': buildBookshelf(scene, spec); break;
+    case 'tvstand': buildTvStand(scene, spec); break;
+    case 'axe': buildAxe(scene, spec); break;
+    case 'bow': buildBow(scene, spec); break;
+    case 'hammer': buildHammer(scene, spec); break;
+    case 'mace': buildMace(scene, spec); break;
+    case 'city': buildCity(scene, spec); break;
+    case 'loft': buildLoft(scene, spec); break;
     case 'sphere': case 'torus': case 'cube': buildPrimitive(scene, spec); break;
     default: buildAbstract(scene); break;
   }
-  const built = scene.finish();
+  if (spec.kind === 'car' && spec.vehicleOptions) p50ApplyVehicleOptions(scene, spec);
+  if (spec.kind === 'human' && spec.character) p50ApplyCharacterOptions(scene, spec);
+  if (spec.detailPass) p50ApplyDetailPass(scene, spec);
+
+  let built = scene.finish();
   built.spec = spec;
   built.smooth = !!spec.smooth;
   built.smartSmooth = spec.smartSmooth || 0;
-  if (spec.smartSmooth > 0) return smartSmoothModel(built, { angle: spec.smartSmooth });
-  if (spec.smooth) return smoothModel(built);
+  if (spec.cleanTopology) built = p50CleanTopology(built);
+  if (spec.detail === 'high') built = p50SubdivideModel(built, 1);
+  else if (spec.detail === 'low') built = decimateModel(built, 0.55);
+  if (spec.voxel) built = p50VoxelizeModel(built, spec.voxel);
+  built.spec = spec;
+  built.smooth = !!spec.smooth;
+  built.smartSmooth = spec.smartSmooth || 0;
+  if (!spec.voxel) {
+    if (spec.smartSmooth > 0) built = smartSmoothModel(built, { angle: spec.smartSmooth });
+    else if (spec.smooth) built = smoothModel(built);
+  }
+  built.spec = spec;
+  built.smooth = !!(built.smooth || spec.smooth || spec.smartSmooth > 0);
+  built.smartSmooth = spec.smartSmooth || built.smartSmooth || 0;
+  if (spec.outline) built = p50AddOutline(built, 0.022);
+  built.spec = spec;
   return built;
 }

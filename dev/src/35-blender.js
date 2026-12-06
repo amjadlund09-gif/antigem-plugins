@@ -38,18 +38,30 @@ function exportBlenderPython(model, opts) {
       size: bsize.map((v) => round(v, 4)),
       center: bcenter.map((v) => round(v, 4))
     },
-    groups: model.groups.map((g) => ({
-      name: g.name,
-      color: hexToRgb(g.color).map((v) => round(v, 4)),
-      metallic: round(g.metallic || 0, 3),
-      clearcoat: round(g.clearcoat || 0, 3),
-      roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
-      emissive: round(g.emissive || 0, 3),
-      alpha: round(g.alpha == null ? 1 : g.alpha, 3),
-      procedural: g.procedural || null,
-      positions: toBlenderPositions(g.positions),
-      indices: g.indices
+    groups: model.groups.map((g) => {
+      let gx = 0, gy = 0, gz = 0;
+      for (let i = 0; i < g.positions.length; i += 3) { gx += g.positions[i]; gy += g.positions[i + 1]; gz += g.positions[i + 2]; }
+      const gn = Math.max(1, g.positions.length / 3);
+      return {
+        name: g.name,
+        color: hexToRgb(g.color).map((v) => round(v, 4)),
+        metallic: round(g.metallic || 0, 3),
+        clearcoat: round(g.clearcoat || 0, 3),
+        roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
+        emissive: round(g.emissive || 0, 3),
+        alpha: round(g.alpha == null ? 1 : g.alpha, 3),
+        procedural: g.procedural || null,
+        center: toBlenderPoint([gx / gn, gy / gn, gz / gn]).map((v) => round(v, 4)),
+        positions: toBlenderPositions(g.positions),
+        indices: g.indices
+      };
+    }),
+    camera_waypoints: (o.cameraWaypoints || []).map((w, i, arr) => ({
+      t: w.t == null ? (arr.length > 1 ? i / (arr.length - 1) : 0) : round(clamp(Number(w.t) || 0, 0, 1), 4),
+      pos: toBlenderPoint(w.pos || [model.bounds.center[0], model.bounds.center[1], model.bounds.max[1] + 2]),
+      target: toBlenderPoint(w.target || model.bounds.center)
     })),
+    sub_animations: o.animation && o.animation.subAnimations ? o.animation.subAnimations : p50BuildSubAnimations(o.sub_animations),
     animation: o.animation ? {
       name: o.animation.name,
       label: o.animation.label,
@@ -502,6 +514,22 @@ try:
 except Exception:
     pass
 
+# ---------------------------------------------------------------- camera waypoints
+waypoints = DATA.get("camera_waypoints") or []
+if len(waypoints) >= 2:
+    if cam.animation_data:
+        cam.animation_data_clear()
+    if cam_target.animation_data:
+        cam_target.animation_data_clear()
+    for i, wp in enumerate(waypoints):
+        f = 1 + int(round(wp["t"] * max(1, scene.frame_end - 1)))
+        cam.location = wp["pos"]
+        cam_target.location = wp["target"]
+        cam.keyframe_insert(data_path="location", frame=f)
+        cam_target.keyframe_insert(data_path="location", frame=f)
+    if cam.animation_data and cam.animation_data.action:
+        cam.animation_data.action.name = "BF_CameraWaypoints"
+
 # ---------------------------------------------------------------- model animation
 anim = DATA.get("animation")
 if anim and anim.get("keys"):
@@ -520,6 +548,51 @@ if anim and anim.get("keys"):
             for kp in fc.keyframe_points:
                 kp.interpolation = 'LINEAR' if interp == 'LINEAR' else 'BEZIER'
 
+# ---------------------------------------------------------------- sub animations
+sub_anims = DATA.get("sub_animations") or []
+for sa in sub_anims:
+    target_name = "BF_" + sa["target"]
+    obj = bpy.data.objects.get(target_name)
+    if obj is None:
+        for cand in bpy.data.objects:
+            if cand.name.lower() == target_name.lower():
+                obj = cand
+                break
+    if obj is None:
+        continue
+    center = None
+    for g in DATA["groups"]:
+        if g["name"] == sa["target"]:
+            center = g.get("center")
+            break
+    pivot = bpy.data.objects.new("BF_Sub_" + sa["target"], None)
+    bpy.context.collection.objects.link(pivot)
+    pivot.parent = root
+    if center:
+        pivot.location = center
+    obj.parent = pivot
+    obj.matrix_parent_inverse = pivot.matrix_world.inverted()
+    motion = sa.get("motion", "spin")
+    speed = float(sa.get("speed") or 1.0)
+    amp = float(sa.get("amplitude") or 0.3)
+    for f in frames:
+        t = (f - 1) / max(1, n - 1)
+        if motion in ("spin", "rotate"):
+            pivot.rotation_euler[2] = t * math.tau * speed
+            pivot.keyframe_insert(data_path="rotation_euler", index=2, frame=f)
+        elif motion == "wave":
+            pivot.rotation_euler[0] = math.sin(t * math.tau * 2 * speed) * amp
+            pivot.keyframe_insert(data_path="rotation_euler", index=0, frame=f)
+        elif motion == "pulse":
+            s = 1.0 + amp * math.sin(t * math.tau * 2 * speed)
+            pivot.scale = (s, s, s)
+            pivot.keyframe_insert(data_path="scale", frame=f)
+        elif motion == "bob" and center:
+            pivot.location = (center[0], center[1], center[2] + math.sin(t * math.tau * 2 * speed) * amp)
+            pivot.keyframe_insert(data_path="location", frame=f)
+    if pivot.animation_data and pivot.animation_data.action:
+        pivot.animation_data.action.name = "BF_Sub_" + sa["target"]
+
 # ---------------------------------------------------------------- notes
 notes = bpy.data.texts.new("README_BlenderForge")
 notes.write("Blender Forge ${PLUGIN_VERSION}\\n")
@@ -528,6 +601,10 @@ notes.write("Triangles: " + str(DATA.get("triangles", 0)) + "\\n")
 notes.write("Camera: " + preset + " (" + str(DATA["duration"]) + "s @ " + str(DATA["fps"]) + " fps)\\n")
 if anim:
     notes.write("Animation: " + anim["name"] + " (" + str(anim["duration"]) + "s, " + str(len(anim["keys"])) + " keys, " + ("loop" if anim.get("loop") else "one-shot") + ")\\n")
+if len(waypoints) >= 2:
+    notes.write("Camera waypoints: " + str(len(waypoints)) + " custom keys (BF_CameraWaypoints)\\n")
+if sub_anims:
+    notes.write("Sub animations: " + ", ".join([sa["target"] + ":" + sa["motion"] for sa in sub_anims]) + "\\n")
 notes.write("\\n")
 notes.write("Play the timeline to see the camera move.\\n")
 notes.write("Render > Render Animation writes PNG frames to //blender-forge-render/.\\n")

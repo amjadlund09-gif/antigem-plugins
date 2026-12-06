@@ -141,8 +141,8 @@ function pngMagic(file) {
   assert(catalog.smooth && catalog.smooth.note.includes('smooth:true'));
   assert(catalog.workflows.some((w) => w.startsWith('Smooth:')));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.tool_count, 47);
-  assert.equal(manifest.version, '2.8.0');
+  assert.equal(manifest.tool_count, 57);
+  assert.equal(manifest.version, '3.0.0');
   for (const name of ['blender_model', 'blender_game_ready', 'blender_lod', 'blender_import', 'blender_random']) {
     const schema = manifest.mcp_tools.find((t) => t.name === name).inputSchema;
     assert('smooth' in schema.properties, name + ' has smooth prop');
