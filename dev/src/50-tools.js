@@ -2251,6 +2251,7 @@ function toolCatalog() {
     cameras: CAMERA_PRESETS,
     formats: ['glb', 'obj', 'stl', 'all'],
     render: {
+      shading: 'PBR (GGX direct lights, Schlick Fresnel, procedural environment reflections) in CPU renders and WebGL preview',
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
@@ -2439,6 +2440,11 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const pbrBall = (metal, rough) => { const m = buildModel({ prompt: 'a sphere', kind: 'sphere', color: '#E2E8F0' }); m.groups.forEach((g) => { g.metallic = metal; g.roughness = rough; }); return m; };
+  const pbrSat = (model) => { const st = rRenderStills(model, { width: 64, height: 48, background: 'studio', shadow: true, views: ['hero'], ss: 1 }); const px = st.views[0].pixels; let sat = 0, sum = 0; for (let i = 0; i < px.length; i += 4) { const mx = Math.max(px[i], px[i + 1], px[i + 2]); if (mx >= 250) sat++; sum += mx; } return { sat, avg: sum / (px.length / 4) }; };
+  const pbrShiny = pbrSat(pbrBall(1, 0.05));
+  const pbrRough = pbrSat(pbrBall(1, 0.9));
+  const pbrDiff = pbrSat(pbrBall(0, 0.95));
   const smoothCube = buildModel({ prompt: 'a red cube', kind: 'cube', smooth: true });
   const smoothCar = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', smooth: true });
   const cutCheck = buildCutModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { axis: 'x', at: 0.5 });
@@ -2501,6 +2507,8 @@ async function toolSelftest(args, io) {
     array_copies: arrayCheck.model.triangles === arrayCheck.model.triangles && arrayCheck.stats.copies === 2,
     composer_parse: composerCheck.length === 3 && composerCheck[1].kind === 'robot',
     brand_overlay: brandCheck.bar_height > 0 && brandPixels[(119 * 200 + 5) * 4 + 3] === 255,
+    pbr_metal: pbrShiny.sat > pbrRough.sat && pbrShiny.avg < pbrDiff.avg,
+    pbr_preview: html.includes('fresnelF') && html.includes('uMetallic'),
     smooth_cube: smoothCube.smooth === true && smoothCube.vertices === 8 && smoothCube.triangles === 12,
     smooth_car: smoothCar.smooth === true && smoothCar.triangles <= model.triangles && smoothCar.triangles > 0 && smoothCar.vertices < model.vertices,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',

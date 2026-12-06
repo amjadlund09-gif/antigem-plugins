@@ -394,13 +394,16 @@ function rDrawModel(target, model, cam, spin, background) {
       let mr = 0, mg = 0, mb = 0;
       const base = hexToRgb(g.color);
       mr = Math.pow(base[0], 2.2); mg = Math.pow(base[1], 2.2); mb = Math.pow(base[2], 2.2);
-      const metallic = g.metallic == null ? 0 : g.metallic;
-      const roughness = g.roughness == null ? 0.5 : g.roughness;
+      const metallic = clamp(g.metallic == null ? 0 : g.metallic, 0, 1);
+      const roughness = clamp(g.roughness == null ? 0.5 : g.roughness, 0.05, 1);
       const emissive = g.emissive || 0;
-      const specStrength = (0.10 + metallic * 0.48) * (1 - roughness * 0.52);
-      const specR = 0.28 + 0.72 * Math.sqrt(mr);
-      const specG = 0.28 + 0.72 * Math.sqrt(mg);
-      const specB = 0.28 + 0.72 * Math.sqrt(mb);
+      const ggxAlpha = roughness * roughness;
+      const ggxAlpha2 = ggxAlpha * ggxAlpha;
+      const geomK = Math.pow(roughness + 1, 2) / 8;
+      const f0r = 0.04 * (1 - metallic) + mr * metallic;
+      const f0g = 0.04 * (1 - metallic) + mg * metallic;
+      const f0b = 0.04 * (1 - metallic) + mb * metallic;
+      const directLights = [[l1x, l1y, l1z, 1.0], [l2x, l2y, l2z, 0.38]];
       const opaque = alpha >= 0.999;
 
       for (let t = 0; t < idx.length; t += 3) {
@@ -449,27 +452,54 @@ function rDrawModel(target, model, cam, spin, background) {
             let ndv = nx * vx + ny * vy + nz * vz;
             if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
 
-            let d1 = nx * l1x + ny * l1y + nz * l1z;
-            if (d1 < 0) d1 = 0;
-            let d2 = nx * l2x + ny * l2y + nz * l2z;
-            if (d2 < 0) d2 = 0;
-            const amb = 0.28 + 0.20 * (ny > 0 ? ny : 0) + lightBoost;
-            const shade = amb + 0.82 * d1 + 0.24 * d2;
-
-            let spec = 0;
-            if (specStrength > 0.02) {
-              const ldv = l1x * vx + l1y * vy + l1z * vz;
-              let s = 2 * d1 * ndv - ldv;
-              if (s > 0) {
-                const s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
-                spec = s16 * s8 * s4 * specStrength;
-              }
+            // PBR: hemisphere ambient + GGX direct lights + Fresnel environment reflections.
+            const hemiMix = clamp(ny * 0.5 + 0.5, 0, 1);
+            const ambR = 0.14 + 0.26 * hemiMix + lightBoost;
+            const ambG = 0.15 + 0.28 * hemiMix + lightBoost;
+            const ambB = 0.14 + 0.30 * hemiMix + lightBoost;
+            const diffScale = 1 - metallic;
+            let cr = mr * diffScale * ambR;
+            let cg = mg * diffScale * ambG;
+            let cb = mb * diffScale * ambB;
+            for (let li = 0; li < directLights.length; li++) {
+              const lx = directLights[li][0], ly = directLights[li][1], lz = directLights[li][2], gain = directLights[li][3];
+              const ndl = Math.max(0, nx * lx + ny * ly + nz * lz);
+              if (ndl <= 0) continue;
+              let hx = lx + vx, hy = ly + vy, hz = lz + vz;
+              const hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+              hx /= hl; hy /= hl; hz /= hl;
+              const ndh = Math.max(0, nx * hx + ny * hy + nz * hz);
+              const vdh = Math.max(0, vx * hx + vy * hy + vz * hz);
+              const denom = ndh * ndh * (ggxAlpha2 - 1) + 1;
+              const dist = ggxAlpha2 / (Math.PI * denom * denom);
+              const g1l = ndl / (ndl * (1 - geomK) + geomK);
+              const g1v = ndv / (ndv * (1 - geomK) + geomK);
+              const geom = g1l * g1v;
+              const omv = 1 - vdh, omv2 = omv * omv, f5 = omv2 * omv2 * omv;
+              const fr = f0r + (1 - f0r) * f5, fg = f0g + (1 - f0g) * f5, fb = f0b + (1 - f0b) * f5;
+              const specTerm = dist * geom / (4 * Math.max(ndv, 0.001) * ndl + 0.0001);
+              const rad = gain * ndl;
+              cr += (mr * diffScale * (1 - fr) + specTerm * fr) * rad;
+              cg += (mg * diffScale * (1 - fg) + specTerm * fg) * rad;
+              cb += (mb * diffScale * (1 - fb) + specTerm * fb) * rad;
             }
-            const rim = (1 - ndv) * (1 - ndv) * 0.10;
-
-            let cr = mr * shade + spec * specR + rim * 0.55 + mr * emissive * 1.6;
-            let cg = mg * shade + spec * specG + rim * 0.75 + mg * emissive * 1.6;
-            let cb = mb * shade + spec * specB + rim * 1.05 + mb * emissive * 1.6;
+            {
+              const rx = 2 * ndv * nx - vx, ry = 2 * ndv * ny - vy;
+              const t = clamp(ry * 0.5 + 0.5, 0, 1);
+              let er, eg, eb;
+              if (t < 0.5) { const k = t * 2; er = 0.16 + 0.39 * k; eg = 0.14 + 0.48 * k; eb = 0.12 + 0.60 * k; }
+              else { const k = (t - 0.5) * 2; er = 0.55 - 0.33 * k; eg = 0.62 - 0.24 * k; eb = 0.72 - 0.04 * k; }
+              const blur = roughness * 0.65;
+              er += (0.32 - er) * blur; eg += (0.36 - eg) * blur; eb += (0.42 - eb) * blur;
+              const omv = 1 - ndv, omv2 = omv * omv, f5 = omv2 * omv2 * omv;
+              const envGain = (1 - roughness * 0.25) * 0.85;
+              cr += (f0r + (1 - f0r) * f5) * er * envGain;
+              cg += (f0g + (1 - f0g) * f5) * eg * envGain;
+              cb += (f0b + (1 - f0b) * f5) * eb * envGain;
+            }
+            cr += mr * emissive * 1.6;
+            cg += mg * emissive * 1.6;
+            cb += mb * emissive * 1.6;
 
             let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
             let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;

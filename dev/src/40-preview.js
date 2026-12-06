@@ -108,14 +108,20 @@ const MODEL = __DATA__;
   const modelProg = program(
     'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uProj, uView, uModel; uniform mat3 uNormal; varying vec3 vNormal; varying vec3 vWorld;' +
     'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; vNormal = normalize(uNormal * aNormal); gl_Position = uProj * uView * wp; }',
-    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive;' +
-    'void main(){ vec3 N = normalize(vNormal); vec3 V = normalize(uCam - vWorld);' +
+    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive; uniform float uMetallic; uniform float uRoughness;' +
+    'float geomG(float ndx, float k){ return ndx / (ndx * (1.0 - k) + k); }' +
+    'vec3 fresnelF(vec3 f0, float vdh){ float f5 = pow(1.0 - vdh, 5.0); return f0 + (1.0 - f0) * f5; }' +
+    'vec3 envCol(vec3 r, float rough){ float t = clamp(r.y * 0.5 + 0.5, 0.0, 1.0); vec3 c = t < 0.5 ? mix(vec3(0.16,0.14,0.12), vec3(0.55,0.62,0.72), t * 2.0) : mix(vec3(0.55,0.62,0.72), vec3(0.22,0.38,0.68), (t - 0.5) * 2.0); return mix(c, vec3(0.32,0.36,0.42), rough * 0.65); }' +
+    'vec3 pbrLight(vec3 N, vec3 V, vec3 L, float ndv, vec3 alb, vec3 f0, float metal, float a2, float k, float gain){ float ndl = max(dot(N, L), 0.0); if(ndl <= 0.0) return vec3(0.0); vec3 H = normalize(L + V); float ndh = max(dot(N, H), 0.0); float vdh = max(dot(V, H), 0.0); float den = ndh * ndh * (a2 - 1.0) + 1.0; float D = a2 / (3.14159 * den * den); float G = geomG(ndl, k) * geomG(ndv, k); vec3 F = fresnelF(f0, vdh); float spec = D * G / (4.0 * max(ndv, 0.001) * ndl + 0.0001); return (alb * (1.0 - metal) * (1.0 - F) + spec * F) * gain * ndl; }' +
+    'void main(){ vec3 N = normalize(vNormal); vec3 V = normalize(uCam - vWorld); float ndv = dot(N, V); if(ndv < 0.0){ N = -N; ndv = -ndv; } ndv = max(ndv, 0.0);' +
+    ' vec3 alb = pow(uColor, vec3(2.2)); float metal = clamp(uMetallic, 0.0, 1.0); float rough = clamp(uRoughness, 0.05, 1.0); float ar = rough * rough; float a2 = ar * ar; float k = (rough + 1.0) * (rough + 1.0) / 8.0; vec3 f0 = mix(vec3(0.04), alb, metal);' +
     ' vec3 L1 = normalize(vec3(0.55, 0.95, 0.70)); vec3 L2 = normalize(vec3(-0.80, 0.35, -0.55));' +
-    ' float d1 = max(dot(N, L1), 0.0), d2 = max(dot(N, L2), 0.0);' +
-    ' float amb = 0.34 + 0.22 * max(N.y, 0.0);' +
-    ' vec3 col = uColor * (amb + 0.78 * d1 + 0.22 * d2);' +
-    ' float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 28.0) * 0.45;' +
-    ' col += vec3(spec); col += uColor * uEmissive * 1.6;' +
+    ' float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0); vec3 amb = mix(vec3(0.14,0.15,0.14), vec3(0.40,0.43,0.44), hemi);' +
+    ' vec3 col = alb * (1.0 - metal) * amb;' +
+    ' col += pbrLight(N, V, L1, ndv, alb, f0, metal, a2, k, 1.0);' +
+    ' col += pbrLight(N, V, L2, ndv, alb, f0, metal, a2, k, 0.38);' +
+    ' vec3 R = reflect(-V, N); col += fresnelF(f0, ndv) * envCol(R, rough) * (1.0 - rough * 0.25) * 0.85;' +
+    ' col += alb * uEmissive * 1.6;' +
     ' col = pow(col, vec3(0.4545)); gl_FragColor = vec4(col, uAlpha); }'
   );
   const gridProg = program(
@@ -131,7 +137,7 @@ const MODEL = __DATA__;
     proj: gl.getUniformLocation(modelProg, 'uProj'), view: gl.getUniformLocation(modelProg, 'uView'),
     model: gl.getUniformLocation(modelProg, 'uModel'), normal: gl.getUniformLocation(modelProg, 'uNormal'),
     color: gl.getUniformLocation(modelProg, 'uColor'), cam: gl.getUniformLocation(modelProg, 'uCam'),
-    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive')
+    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive'), metallic: gl.getUniformLocation(modelProg, 'uMetallic'), roughness: gl.getUniformLocation(modelProg, 'uRoughness')
   };
   const G = { proj: gl.getUniformLocation(gridProg, 'uProj'), view: gl.getUniformLocation(gridProg, 'uView'), color: gl.getUniformLocation(gridProg, 'uColor') };
   const S = { proj: gl.getUniformLocation(shadowProg, 'uProj'), view: gl.getUniformLocation(shadowProg, 'uView') };
@@ -144,7 +150,7 @@ const MODEL = __DATA__;
     const pos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
     const nrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
     const idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.indices), gl.STATIC_DRAW);
-    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0 };
+    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0, metallic: g.metallic == null ? 0 : g.metallic, roughness: g.roughness == null ? 0.5 : g.roughness };
   }
   const groups = MODEL.groups.map(buildGroup).sort(function (a, b) { return a.alpha - b.alpha; });
 
@@ -404,6 +410,8 @@ const MODEL = __DATA__;
       gl.uniform3fv(U.color, new Float32Array(hex(g.color)));
       gl.uniform1f(U.alpha, g.alpha);
       gl.uniform1f(U.emissive, g.emissive);
+      gl.uniform1f(U.metallic, g.metallic == null ? 0 : g.metallic);
+      gl.uniform1f(U.roughness, g.roughness == null ? 0.5 : g.roughness);
       gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
     }
     requestAnimationFrame(draw);

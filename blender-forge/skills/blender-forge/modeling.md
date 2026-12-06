@@ -135,3 +135,21 @@ Trade-offs: sharp edges (cube corners, car creases) become soft-shaded too — u
 `smooth:false` (default) for the crisp low-poly look, and smooth for hero/product models.
 For imported files, `smooth:true` is an alias for `normals:"smooth"` in the import
 optimizer. After smoothing, `blender_lod` can still decimate the mesh for games.
+
+## PBR rendering (v2.3.0)
+
+CPU renders (`blender_render`, share cards, batch thumbs, hero shots) and the WebGL
+preview now share one physically-based shading model:
+
+- Linear albedo (sRGB^2.2), F0 = mix(0.04, albedo, metallic)
+- GGX/Trowbridge-Reitz distribution + Schlick-GGX geometry + Schlick Fresnel
+  for the two directional lights (Cook-Torrance)
+- Hemisphere ambient for diffuse, plus procedural gradient-sky environment
+  reflections (Fresnel-weighted, roughness-blurred) — chrome/glass/metal reflect
+  the sky instead of flat grey
+- Emissive unchanged (albedo × emissive × 1.6, gamma LUT output)
+
+Metallic/roughness come from each material group (Material Lab presets, paints,
+imports). Roughness near 0 gives tight highlights; near 1 spreads them out.
+The GLB/OBJ files are unchanged — they always carried metallic/roughness factors;
+only the renderers now honour them properly.

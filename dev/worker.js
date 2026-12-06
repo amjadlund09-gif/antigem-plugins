@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.2.0';
+const PLUGIN_VERSION = '2.3.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -6307,14 +6307,20 @@ const MODEL = __DATA__;
   const modelProg = program(
     'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uProj, uView, uModel; uniform mat3 uNormal; varying vec3 vNormal; varying vec3 vWorld;' +
     'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; vNormal = normalize(uNormal * aNormal); gl_Position = uProj * uView * wp; }',
-    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive;' +
-    'void main(){ vec3 N = normalize(vNormal); vec3 V = normalize(uCam - vWorld);' +
+    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive; uniform float uMetallic; uniform float uRoughness;' +
+    'float geomG(float ndx, float k){ return ndx / (ndx * (1.0 - k) + k); }' +
+    'vec3 fresnelF(vec3 f0, float vdh){ float f5 = pow(1.0 - vdh, 5.0); return f0 + (1.0 - f0) * f5; }' +
+    'vec3 envCol(vec3 r, float rough){ float t = clamp(r.y * 0.5 + 0.5, 0.0, 1.0); vec3 c = t < 0.5 ? mix(vec3(0.16,0.14,0.12), vec3(0.55,0.62,0.72), t * 2.0) : mix(vec3(0.55,0.62,0.72), vec3(0.22,0.38,0.68), (t - 0.5) * 2.0); return mix(c, vec3(0.32,0.36,0.42), rough * 0.65); }' +
+    'vec3 pbrLight(vec3 N, vec3 V, vec3 L, float ndv, vec3 alb, vec3 f0, float metal, float a2, float k, float gain){ float ndl = max(dot(N, L), 0.0); if(ndl <= 0.0) return vec3(0.0); vec3 H = normalize(L + V); float ndh = max(dot(N, H), 0.0); float vdh = max(dot(V, H), 0.0); float den = ndh * ndh * (a2 - 1.0) + 1.0; float D = a2 / (3.14159 * den * den); float G = geomG(ndl, k) * geomG(ndv, k); vec3 F = fresnelF(f0, vdh); float spec = D * G / (4.0 * max(ndv, 0.001) * ndl + 0.0001); return (alb * (1.0 - metal) * (1.0 - F) + spec * F) * gain * ndl; }' +
+    'void main(){ vec3 N = normalize(vNormal); vec3 V = normalize(uCam - vWorld); float ndv = dot(N, V); if(ndv < 0.0){ N = -N; ndv = -ndv; } ndv = max(ndv, 0.0);' +
+    ' vec3 alb = pow(uColor, vec3(2.2)); float metal = clamp(uMetallic, 0.0, 1.0); float rough = clamp(uRoughness, 0.05, 1.0); float ar = rough * rough; float a2 = ar * ar; float k = (rough + 1.0) * (rough + 1.0) / 8.0; vec3 f0 = mix(vec3(0.04), alb, metal);' +
     ' vec3 L1 = normalize(vec3(0.55, 0.95, 0.70)); vec3 L2 = normalize(vec3(-0.80, 0.35, -0.55));' +
-    ' float d1 = max(dot(N, L1), 0.0), d2 = max(dot(N, L2), 0.0);' +
-    ' float amb = 0.34 + 0.22 * max(N.y, 0.0);' +
-    ' vec3 col = uColor * (amb + 0.78 * d1 + 0.22 * d2);' +
-    ' float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 28.0) * 0.45;' +
-    ' col += vec3(spec); col += uColor * uEmissive * 1.6;' +
+    ' float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0); vec3 amb = mix(vec3(0.14,0.15,0.14), vec3(0.40,0.43,0.44), hemi);' +
+    ' vec3 col = alb * (1.0 - metal) * amb;' +
+    ' col += pbrLight(N, V, L1, ndv, alb, f0, metal, a2, k, 1.0);' +
+    ' col += pbrLight(N, V, L2, ndv, alb, f0, metal, a2, k, 0.38);' +
+    ' vec3 R = reflect(-V, N); col += fresnelF(f0, ndv) * envCol(R, rough) * (1.0 - rough * 0.25) * 0.85;' +
+    ' col += alb * uEmissive * 1.6;' +
     ' col = pow(col, vec3(0.4545)); gl_FragColor = vec4(col, uAlpha); }'
   );
   const gridProg = program(
@@ -6330,7 +6336,7 @@ const MODEL = __DATA__;
     proj: gl.getUniformLocation(modelProg, 'uProj'), view: gl.getUniformLocation(modelProg, 'uView'),
     model: gl.getUniformLocation(modelProg, 'uModel'), normal: gl.getUniformLocation(modelProg, 'uNormal'),
     color: gl.getUniformLocation(modelProg, 'uColor'), cam: gl.getUniformLocation(modelProg, 'uCam'),
-    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive')
+    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive'), metallic: gl.getUniformLocation(modelProg, 'uMetallic'), roughness: gl.getUniformLocation(modelProg, 'uRoughness')
   };
   const G = { proj: gl.getUniformLocation(gridProg, 'uProj'), view: gl.getUniformLocation(gridProg, 'uView'), color: gl.getUniformLocation(gridProg, 'uColor') };
   const S = { proj: gl.getUniformLocation(shadowProg, 'uProj'), view: gl.getUniformLocation(shadowProg, 'uView') };
@@ -6343,7 +6349,7 @@ const MODEL = __DATA__;
     const pos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
     const nrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
     const idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.indices), gl.STATIC_DRAW);
-    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0 };
+    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0, metallic: g.metallic == null ? 0 : g.metallic, roughness: g.roughness == null ? 0.5 : g.roughness };
   }
   const groups = MODEL.groups.map(buildGroup).sort(function (a, b) { return a.alpha - b.alpha; });
 
@@ -6603,6 +6609,8 @@ const MODEL = __DATA__;
       gl.uniform3fv(U.color, new Float32Array(hex(g.color)));
       gl.uniform1f(U.alpha, g.alpha);
       gl.uniform1f(U.emissive, g.emissive);
+      gl.uniform1f(U.metallic, g.metallic == null ? 0 : g.metallic);
+      gl.uniform1f(U.roughness, g.roughness == null ? 0.5 : g.roughness);
       gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
     }
     requestAnimationFrame(draw);
@@ -7063,13 +7071,16 @@ function rDrawModel(target, model, cam, spin, background) {
       let mr = 0, mg = 0, mb = 0;
       const base = hexToRgb(g.color);
       mr = Math.pow(base[0], 2.2); mg = Math.pow(base[1], 2.2); mb = Math.pow(base[2], 2.2);
-      const metallic = g.metallic == null ? 0 : g.metallic;
-      const roughness = g.roughness == null ? 0.5 : g.roughness;
+      const metallic = clamp(g.metallic == null ? 0 : g.metallic, 0, 1);
+      const roughness = clamp(g.roughness == null ? 0.5 : g.roughness, 0.05, 1);
       const emissive = g.emissive || 0;
-      const specStrength = (0.10 + metallic * 0.48) * (1 - roughness * 0.52);
-      const specR = 0.28 + 0.72 * Math.sqrt(mr);
-      const specG = 0.28 + 0.72 * Math.sqrt(mg);
-      const specB = 0.28 + 0.72 * Math.sqrt(mb);
+      const ggxAlpha = roughness * roughness;
+      const ggxAlpha2 = ggxAlpha * ggxAlpha;
+      const geomK = Math.pow(roughness + 1, 2) / 8;
+      const f0r = 0.04 * (1 - metallic) + mr * metallic;
+      const f0g = 0.04 * (1 - metallic) + mg * metallic;
+      const f0b = 0.04 * (1 - metallic) + mb * metallic;
+      const directLights = [[l1x, l1y, l1z, 1.0], [l2x, l2y, l2z, 0.38]];
       const opaque = alpha >= 0.999;
 
       for (let t = 0; t < idx.length; t += 3) {
@@ -7118,27 +7129,54 @@ function rDrawModel(target, model, cam, spin, background) {
             let ndv = nx * vx + ny * vy + nz * vz;
             if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
 
-            let d1 = nx * l1x + ny * l1y + nz * l1z;
-            if (d1 < 0) d1 = 0;
-            let d2 = nx * l2x + ny * l2y + nz * l2z;
-            if (d2 < 0) d2 = 0;
-            const amb = 0.28 + 0.20 * (ny > 0 ? ny : 0) + lightBoost;
-            const shade = amb + 0.82 * d1 + 0.24 * d2;
-
-            let spec = 0;
-            if (specStrength > 0.02) {
-              const ldv = l1x * vx + l1y * vy + l1z * vz;
-              let s = 2 * d1 * ndv - ldv;
-              if (s > 0) {
-                const s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
-                spec = s16 * s8 * s4 * specStrength;
-              }
+            // PBR: hemisphere ambient + GGX direct lights + Fresnel environment reflections.
+            const hemiMix = clamp(ny * 0.5 + 0.5, 0, 1);
+            const ambR = 0.14 + 0.26 * hemiMix + lightBoost;
+            const ambG = 0.15 + 0.28 * hemiMix + lightBoost;
+            const ambB = 0.14 + 0.30 * hemiMix + lightBoost;
+            const diffScale = 1 - metallic;
+            let cr = mr * diffScale * ambR;
+            let cg = mg * diffScale * ambG;
+            let cb = mb * diffScale * ambB;
+            for (let li = 0; li < directLights.length; li++) {
+              const lx = directLights[li][0], ly = directLights[li][1], lz = directLights[li][2], gain = directLights[li][3];
+              const ndl = Math.max(0, nx * lx + ny * ly + nz * lz);
+              if (ndl <= 0) continue;
+              let hx = lx + vx, hy = ly + vy, hz = lz + vz;
+              const hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+              hx /= hl; hy /= hl; hz /= hl;
+              const ndh = Math.max(0, nx * hx + ny * hy + nz * hz);
+              const vdh = Math.max(0, vx * hx + vy * hy + vz * hz);
+              const denom = ndh * ndh * (ggxAlpha2 - 1) + 1;
+              const dist = ggxAlpha2 / (Math.PI * denom * denom);
+              const g1l = ndl / (ndl * (1 - geomK) + geomK);
+              const g1v = ndv / (ndv * (1 - geomK) + geomK);
+              const geom = g1l * g1v;
+              const omv = 1 - vdh, omv2 = omv * omv, f5 = omv2 * omv2 * omv;
+              const fr = f0r + (1 - f0r) * f5, fg = f0g + (1 - f0g) * f5, fb = f0b + (1 - f0b) * f5;
+              const specTerm = dist * geom / (4 * Math.max(ndv, 0.001) * ndl + 0.0001);
+              const rad = gain * ndl;
+              cr += (mr * diffScale * (1 - fr) + specTerm * fr) * rad;
+              cg += (mg * diffScale * (1 - fg) + specTerm * fg) * rad;
+              cb += (mb * diffScale * (1 - fb) + specTerm * fb) * rad;
             }
-            const rim = (1 - ndv) * (1 - ndv) * 0.10;
-
-            let cr = mr * shade + spec * specR + rim * 0.55 + mr * emissive * 1.6;
-            let cg = mg * shade + spec * specG + rim * 0.75 + mg * emissive * 1.6;
-            let cb = mb * shade + spec * specB + rim * 1.05 + mb * emissive * 1.6;
+            {
+              const rx = 2 * ndv * nx - vx, ry = 2 * ndv * ny - vy;
+              const t = clamp(ry * 0.5 + 0.5, 0, 1);
+              let er, eg, eb;
+              if (t < 0.5) { const k = t * 2; er = 0.16 + 0.39 * k; eg = 0.14 + 0.48 * k; eb = 0.12 + 0.60 * k; }
+              else { const k = (t - 0.5) * 2; er = 0.55 - 0.33 * k; eg = 0.62 - 0.24 * k; eb = 0.72 - 0.04 * k; }
+              const blur = roughness * 0.65;
+              er += (0.32 - er) * blur; eg += (0.36 - eg) * blur; eb += (0.42 - eb) * blur;
+              const omv = 1 - ndv, omv2 = omv * omv, f5 = omv2 * omv2 * omv;
+              const envGain = (1 - roughness * 0.25) * 0.85;
+              cr += (f0r + (1 - f0r) * f5) * er * envGain;
+              cg += (f0g + (1 - f0g) * f5) * eg * envGain;
+              cb += (f0b + (1 - f0b) * f5) * eb * envGain;
+            }
+            cr += mr * emissive * 1.6;
+            cg += mg * emissive * 1.6;
+            cb += mb * emissive * 1.6;
 
             let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
             let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
@@ -9906,6 +9944,7 @@ function toolCatalog() {
     cameras: CAMERA_PRESETS,
     formats: ['glb', 'obj', 'stl', 'all'],
     render: {
+      shading: 'PBR (GGX direct lights, Schlick Fresnel, procedural environment reflections) in CPU renders and WebGL preview',
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
@@ -10094,6 +10133,11 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const pbrBall = (metal, rough) => { const m = buildModel({ prompt: 'a sphere', kind: 'sphere', color: '#E2E8F0' }); m.groups.forEach((g) => { g.metallic = metal; g.roughness = rough; }); return m; };
+  const pbrSat = (model) => { const st = rRenderStills(model, { width: 64, height: 48, background: 'studio', shadow: true, views: ['hero'], ss: 1 }); const px = st.views[0].pixels; let sat = 0, sum = 0; for (let i = 0; i < px.length; i += 4) { const mx = Math.max(px[i], px[i + 1], px[i + 2]); if (mx >= 250) sat++; sum += mx; } return { sat, avg: sum / (px.length / 4) }; };
+  const pbrShiny = pbrSat(pbrBall(1, 0.05));
+  const pbrRough = pbrSat(pbrBall(1, 0.9));
+  const pbrDiff = pbrSat(pbrBall(0, 0.95));
   const smoothCube = buildModel({ prompt: 'a red cube', kind: 'cube', smooth: true });
   const smoothCar = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', smooth: true });
   const cutCheck = buildCutModel(buildModel({ prompt: 'a red cube', kind: 'cube' }), { axis: 'x', at: 0.5 });
@@ -10156,6 +10200,8 @@ async function toolSelftest(args, io) {
     array_copies: arrayCheck.model.triangles === arrayCheck.model.triangles && arrayCheck.stats.copies === 2,
     composer_parse: composerCheck.length === 3 && composerCheck[1].kind === 'robot',
     brand_overlay: brandCheck.bar_height > 0 && brandPixels[(119 * 200 + 5) * 4 + 3] === 255,
+    pbr_metal: pbrShiny.sat > pbrRough.sat && pbrShiny.avg < pbrDiff.avg,
+    pbr_preview: html.includes('fresnelF') && html.includes('uMetallic'),
     smooth_cube: smoothCube.smooth === true && smoothCube.vertices === 8 && smoothCube.triangles === 12,
     smooth_car: smoothCar.smooth === true && smoothCar.triangles <= model.triangles && smoothCar.triangles > 0 && smoothCar.vertices < model.vertices,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',

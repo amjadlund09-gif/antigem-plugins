@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.0 — 2026-12-05
+
+PBR Renderer Upgrade.
+
+- CPU renderer (`blender_render`, share cards, batch thumbs, hero shots) now uses
+  Cook-Torrance GGX direct lighting with Schlick-GGX geometry and Schlick Fresnel,
+  hemisphere ambient and procedural gradient-sky environment reflections.
+- WebGL preview shader upgraded to the same PBR model (new `uMetallic`/`uRoughness`
+  uniforms per material group).
+- Chrome, glass and polished metal now show tight highlights and sky reflections
+  instead of flat grey; roughness visibly spreads or tightens highlights.
+- GLB/OBJ output unchanged — files always carried metallic/roughness factors;
+  the renderers now honour them properly.
+- 31 MCP tools (unchanged), version bumped across all metadata.
+
 ## 2.2.0 — 2026-12-05
 
 Smooth Mode for low-poly models.
