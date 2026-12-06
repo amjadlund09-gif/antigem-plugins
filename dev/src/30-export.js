@@ -96,6 +96,13 @@ function exportGLB(model, opts) {
       if (tex.normal != null) mat.normalTexture = { index: tex.normal };
     }
     if (group.alpha != null && group.alpha < 1) mat.alphaMode = 'BLEND';
+    if (group.clearcoat > 0) {
+      mat.extensions = mat.extensions || {};
+      mat.extensions.KHR_materials_clearcoat = {
+        clearcoatFactor: clamp(group.clearcoat, 0, 1),
+        clearcoatRoughnessFactor: 0.12
+      };
+    }
     if (group.emissive) {
       const rgb = hexToRgb(group.color);
       if (tex) {
@@ -134,8 +141,11 @@ function exportGLB(model, opts) {
     json.meshes[0].primitives.push({ attributes, indices: idxAcc, material: matIndex, mode: 4 });
   }
 
-  if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_emissive_strength)) {
-    json.extensionsUsed = ['KHR_materials_emissive_strength'];
+  {
+    const usedExts = [];
+    if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_emissive_strength)) usedExts.push('KHR_materials_emissive_strength');
+    if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_clearcoat)) usedExts.push('KHR_materials_clearcoat');
+    if (usedExts.length) json.extensionsUsed = usedExts;
   }
 
   if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');

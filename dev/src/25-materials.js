@@ -208,6 +208,9 @@ function applyMaterialLab(model, spec) {
     }
     if (mainColor && body) g.color = mainColor;
     if (accentColor && g.name === 'accent') g.color = accentColor;
+    if (s.clearcoat != null && body) {
+      g.clearcoat = s.clearcoat === true ? 1 : clamp(Number(s.clearcoat) || 0, 0, 1);
+    }
   }
 
   for (const override of overrides) {

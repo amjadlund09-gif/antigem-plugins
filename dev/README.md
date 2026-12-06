@@ -40,6 +40,7 @@ test/v19.js          Ten-Pack (v2.0) tests for all ten updates
 test/v20.js          Pack 2.1 tests
 test/v21.js          smooth shading tests
 test/v22.js          PBR renderer tests
+test/v23.js          Graphics Pack tests
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -61,6 +62,7 @@ node test/v19.js
 node test/v20.js
 node test/v21.js
 node test/v22.js
+node test/v23.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

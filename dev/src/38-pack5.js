@@ -6,13 +6,14 @@ function mergeGroupList(groups) {
   const order = [];
   for (const g of groups) {
     if (!g.indices || !g.indices.length) continue;
-    const key = [g.name, g.color, g.metallic, g.roughness, g.alpha == null ? 1 : g.alpha, g.emissive || 0].join('|');
+    const key = [g.name, g.color, g.metallic, g.roughness, g.alpha == null ? 1 : g.alpha, g.emissive || 0, g.clearcoat || 0].join('|');
     let out = byKey.get(key);
     if (!out) {
       out = {
         name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
         emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha,
         procedural: g.procedural || null,
+        clearcoat: g.clearcoat || 0,
         positions: [], normals: [], indices: [], uvs: null
       };
       byKey.set(key, out);
@@ -48,6 +49,7 @@ function expandGroupToSoup(g) {
   const out = {
     name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
     emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha, procedural: g.procedural || null,
+    clearcoat: g.clearcoat || 0,
     positions, normals, indices
   };
   if (hasUvs) out.uvs = uvs;
@@ -391,7 +393,9 @@ async function toolBrand(args, io) {
   const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
   const still = rRenderStills(model, {
     width, height, background: a.background || 'studio', shadow: a.shadow !== false,
-    views: ['hero'], ss: a.ss || 1
+    views: ['hero'], ss: a.ss || 1,
+    grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+    fog: a.fog, fog_density: a.fog_density
   });
   const pixels = still.views[0].pixels;
   const brand = {

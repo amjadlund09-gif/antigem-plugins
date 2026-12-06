@@ -136,9 +136,10 @@ function bakeTangentFrame(p0, p1, p2, uv0, uv1, uv2) {
 
 function bakeAtlas(model, opts) {
   const o = opts || {};
-  const size = clamp(Math.round(Number(o.size) || 512), 256, 2048);
+  const size = clamp(Math.round(Number(o.size) || 512), 256, 4096);
   const padFrac = clamp(Number(o.padding == null ? 0.12 : o.padding), 0, 0.30);
   const normalStrength = clamp(Number(o.normal_strength == null ? 0.9 : o.normal_strength), 0, 3);
+  const wearStrength = o.wear === true ? 1 : clamp(Number(o.wear == null ? 0.55 : o.wear) || 0, 0, 1);
   const triangles = [];
   for (let gi = 0; gi < model.groups.length; gi++) {
     const g = model.groups[gi];
@@ -195,17 +196,36 @@ function bakeAtlas(model, opts) {
     const rough = clamp(g.roughness == null ? 0.5 : g.roughness, 0, 1);
     const metal = clamp(g.metallic || 0, 0, 1);
     const alpha = Math.round(clamp(g.alpha == null ? 1 : g.alpha, 0, 1) * 255);
+    tri.uv = [uv0, uv1, uv2];
+    const area2 = (uv1[0] - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (uv1[1] - uv0[1]);
+    tri.area2 = area2;
 
-    // Fill the whole cell with the material colour first. The triangle then
-    // paints the procedural detail inside, leaving a bleed-safe border.
+    // Fill the whole cell by sampling the pattern at clamped barycentric
+    // coordinates: the padding border becomes a true pattern bleed (edge
+    // stretch) instead of a flat-colour seam.
     const cx0 = col * cell, cx1 = Math.min(texSize, (col + 1) * cell);
     const cy0 = row * cell, cy1 = Math.min(texSize, (row + 1) * cell);
     for (let y = cy0; y < cy1; y++) {
       for (let x = cx0; x < cx1; x++) {
         const i = (y * texSize + x) * 4;
-        base[i] = Math.round(baseRgb[0] * 255);
-        base[i + 1] = Math.round(baseRgb[1] * 255);
-        base[i + 2] = Math.round(baseRgb[2] * 255);
+        let rgb = baseRgb;
+        if (Math.abs(area2) > 1e-9) {
+          const px = x + 0.5, py = y + 0.5;
+          let bw1 = ((px - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (py - uv0[1])) / area2;
+          let bw2 = ((uv1[0] - uv0[0]) * (py - uv0[1]) - (px - uv0[0]) * (uv1[1] - uv0[1])) / area2;
+          let bw0 = 1 - bw1 - bw2;
+          bw0 = Math.max(0, bw0); bw1 = Math.max(0, bw1); bw2 = Math.max(0, bw2);
+          const bsum = bw0 + bw1 + bw2 || 1;
+          const bpos = [
+            (tri.p0[0] * bw0 + tri.p1[0] * bw1 + tri.p2[0] * bw2) / bsum,
+            (tri.p0[1] * bw0 + tri.p1[1] * bw1 + tri.p2[1] * bw2) / bsum,
+            (tri.p0[2] * bw0 + tri.p1[2] * bw1 + tri.p2[2] * bw2) / bsum
+          ];
+          rgb = bakePattern(g.procedural, bpos, baseRgb).rgb;
+        }
+        base[i] = Math.round(clamp(rgb[0], 0, 1) * 255);
+        base[i + 1] = Math.round(clamp(rgb[1], 0, 1) * 255);
+        base[i + 2] = Math.round(clamp(rgb[2], 0, 1) * 255);
         base[i + 3] = alpha;
         orm[i] = 255;
         orm[i + 1] = Math.round(rough * 255);
@@ -214,7 +234,6 @@ function bakeAtlas(model, opts) {
       }
     }
 
-    const area2 = (uv1[0] - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (uv1[1] - uv0[1]);
     if (Math.abs(area2) < 1e-9) continue;
     const minX = Math.max(0, Math.floor(Math.min(uv0[0], uv1[0], uv2[0])));
     const maxX = Math.min(texSize - 1, Math.ceil(Math.max(uv0[0], uv1[0], uv2[0])));
@@ -274,6 +293,60 @@ function bakeAtlas(model, opts) {
     }
   }
 
+  if (wearStrength > 0) {
+    const bminY = model.bounds.min[1];
+    const sizeY = Math.max(model.bounds.size[1], 1e-6);
+    for (let y = 0; y < texSize; y++) {
+      for (let x = 0; x < texSize; x++) {
+        const ti = triId[y * texSize + x];
+        if (ti < 0) continue;
+        const tri = triangles[ti];
+        if (!tri.uv || Math.abs(tri.area2) < 1e-9) continue;
+        const uv0 = tri.uv[0], uv1 = tri.uv[1], uv2 = tri.uv[2];
+        const px = x + 0.5, py = y + 0.5;
+        const bw1 = ((px - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (py - uv0[1])) / tri.area2;
+        const bw2 = ((uv1[0] - uv0[0]) * (py - uv0[1]) - (px - uv0[0]) * (uv1[1] - uv0[1])) / tri.area2;
+        const bw0 = 1 - bw1 - bw2;
+        const wmin = Math.min(bw0, bw1, bw2);
+        const pos = [
+          tri.p0[0] * bw0 + tri.p1[0] * bw1 + tri.p2[0] * bw2,
+          tri.p0[1] * bw0 + tri.p1[1] * bw1 + tri.p2[1] * bw2,
+          tri.p0[2] * bw0 + tri.p1[2] * bw1 + tri.p2[2] * bw2
+        ];
+        const idx = (y * texSize + x) * 4;
+        const edgeWear = clamp(1 - wmin * 3.0, 0, 1) * wearStrength;
+        if (edgeWear > 0.01) {
+          const k = edgeWear * 0.38;
+          base[idx] = Math.round(base[idx] + (235 - base[idx]) * k);
+          base[idx + 1] = Math.round(base[idx + 1] + (230 - base[idx + 1]) * k);
+          base[idx + 2] = Math.round(base[idx + 2] + (219 - base[idx + 2]) * k);
+        }
+        const lowY = clamp(1 - (pos[1] - bminY) / sizeY, 0, 1);
+        const dirtN = bakeNoise3(pos[0] * 2.1 + 7.3, pos[1] * 2.1, pos[2] * 2.1);
+        const dirt = clamp(lowY * 1.25 - 0.3, 0, 1) * dirtN * 0.42 * wearStrength;
+        if (dirt > 0.01) {
+          base[idx] = Math.round(base[idx] + (41 - base[idx]) * dirt);
+          base[idx + 1] = Math.round(base[idx + 1] + (28 - base[idx + 1]) * dirt);
+          base[idx + 2] = Math.round(base[idx + 2] + (18 - base[idx + 2]) * dirt);
+        }
+        const scratchN = bakeNoise3(pos[0] * 26 + 3.1, pos[1] * 26, pos[2] * 26);
+        const scratch = clamp((scratchN - 0.92) / 0.08, 0, 1) * wearStrength;
+        if (scratch > 0.01) {
+          const k = scratch * 0.3;
+          base[idx] = Math.round(base[idx] + (240 - base[idx]) * k);
+          base[idx + 1] = Math.round(base[idx + 1] + (238 - base[idx + 1]) * k);
+          base[idx + 2] = Math.round(base[idx + 2] + (230 - base[idx + 2]) * k);
+        }
+        if (edgeWear > 0.01 || dirt > 0.01) {
+          const g = model.groups[tri.group];
+          const rough0 = clamp(g.roughness == null ? 0.5 : g.roughness, 0, 1);
+          const nr = clamp(rough0 - edgeWear * 0.22 + dirt * 0.3, 0, 1);
+          orm[idx + 1] = Math.round(nr * 255);
+        }
+      }
+    }
+  }
+
   return {
     size: texSize,
     requestedSize: size,
@@ -288,6 +361,7 @@ function bakeAtlas(model, opts) {
     stats: {
       triangles: triangles.length,
       cells: triangles.length,
+      wear: wearStrength,
       grid: cols + 'x' + rows,
       cell_px: cell,
       texture: texSize + 'x' + texSize,
@@ -323,6 +397,7 @@ function bakeModelWithUVs(model, atlas) {
       emissive: g.emissive || 0,
       alpha: g.alpha == null ? 1 : g.alpha,
       procedural: g.procedural || null,
+      clearcoat: g.clearcoat || 0,
       positions,
       normals,
       indices,

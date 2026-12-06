@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.3.0';
+const PLUGIN_VERSION = '2.4.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -1195,6 +1195,9 @@ function applyMaterialLab(model, spec) {
     }
     if (mainColor && body) g.color = mainColor;
     if (accentColor && g.name === 'accent') g.color = accentColor;
+    if (s.clearcoat != null && body) {
+      g.clearcoat = s.clearcoat === true ? 1 : clamp(Number(s.clearcoat) || 0, 0, 1);
+    }
   }
 
   for (const override of overrides) {
@@ -1255,6 +1258,7 @@ function cloneModelDeep(model) {
       emissive: g.emissive || 0,
       alpha: g.alpha == null ? 1 : g.alpha,
       procedural: g.procedural || null,
+      clearcoat: g.clearcoat || 0,
       positions: g.positions.slice(),
       normals: g.normals.slice(),
       indices: g.indices.slice(),
@@ -1309,6 +1313,7 @@ function cloneGroup(group) {
     emissive: group.emissive || 0,
     alpha: group.alpha == null ? 1 : group.alpha,
     procedural: group.procedural || null,
+    clearcoat: group.clearcoat || 0,
     positions: group.positions.slice(),
     normals: group.normals.slice(),
     indices: group.indices.slice(),
@@ -2313,6 +2318,13 @@ function exportGLB(model, opts) {
       if (tex.normal != null) mat.normalTexture = { index: tex.normal };
     }
     if (group.alpha != null && group.alpha < 1) mat.alphaMode = 'BLEND';
+    if (group.clearcoat > 0) {
+      mat.extensions = mat.extensions || {};
+      mat.extensions.KHR_materials_clearcoat = {
+        clearcoatFactor: clamp(group.clearcoat, 0, 1),
+        clearcoatRoughnessFactor: 0.12
+      };
+    }
     if (group.emissive) {
       const rgb = hexToRgb(group.color);
       if (tex) {
@@ -2351,8 +2363,11 @@ function exportGLB(model, opts) {
     json.meshes[0].primitives.push({ attributes, indices: idxAcc, material: matIndex, mode: 4 });
   }
 
-  if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_emissive_strength)) {
-    json.extensionsUsed = ['KHR_materials_emissive_strength'];
+  {
+    const usedExts = [];
+    if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_emissive_strength)) usedExts.push('KHR_materials_emissive_strength');
+    if (json.materials.some((m) => m.extensions && m.extensions.KHR_materials_clearcoat)) usedExts.push('KHR_materials_clearcoat');
+    if (usedExts.length) json.extensionsUsed = usedExts;
   }
 
   if (json.meshes[0].primitives.length === 0) throw new Error('Model has no geometry');
@@ -2622,9 +2637,10 @@ function bakeTangentFrame(p0, p1, p2, uv0, uv1, uv2) {
 
 function bakeAtlas(model, opts) {
   const o = opts || {};
-  const size = clamp(Math.round(Number(o.size) || 512), 256, 2048);
+  const size = clamp(Math.round(Number(o.size) || 512), 256, 4096);
   const padFrac = clamp(Number(o.padding == null ? 0.12 : o.padding), 0, 0.30);
   const normalStrength = clamp(Number(o.normal_strength == null ? 0.9 : o.normal_strength), 0, 3);
+  const wearStrength = o.wear === true ? 1 : clamp(Number(o.wear == null ? 0.55 : o.wear) || 0, 0, 1);
   const triangles = [];
   for (let gi = 0; gi < model.groups.length; gi++) {
     const g = model.groups[gi];
@@ -2681,17 +2697,36 @@ function bakeAtlas(model, opts) {
     const rough = clamp(g.roughness == null ? 0.5 : g.roughness, 0, 1);
     const metal = clamp(g.metallic || 0, 0, 1);
     const alpha = Math.round(clamp(g.alpha == null ? 1 : g.alpha, 0, 1) * 255);
+    tri.uv = [uv0, uv1, uv2];
+    const area2 = (uv1[0] - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (uv1[1] - uv0[1]);
+    tri.area2 = area2;
 
-    // Fill the whole cell with the material colour first. The triangle then
-    // paints the procedural detail inside, leaving a bleed-safe border.
+    // Fill the whole cell by sampling the pattern at clamped barycentric
+    // coordinates: the padding border becomes a true pattern bleed (edge
+    // stretch) instead of a flat-colour seam.
     const cx0 = col * cell, cx1 = Math.min(texSize, (col + 1) * cell);
     const cy0 = row * cell, cy1 = Math.min(texSize, (row + 1) * cell);
     for (let y = cy0; y < cy1; y++) {
       for (let x = cx0; x < cx1; x++) {
         const i = (y * texSize + x) * 4;
-        base[i] = Math.round(baseRgb[0] * 255);
-        base[i + 1] = Math.round(baseRgb[1] * 255);
-        base[i + 2] = Math.round(baseRgb[2] * 255);
+        let rgb = baseRgb;
+        if (Math.abs(area2) > 1e-9) {
+          const px = x + 0.5, py = y + 0.5;
+          let bw1 = ((px - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (py - uv0[1])) / area2;
+          let bw2 = ((uv1[0] - uv0[0]) * (py - uv0[1]) - (px - uv0[0]) * (uv1[1] - uv0[1])) / area2;
+          let bw0 = 1 - bw1 - bw2;
+          bw0 = Math.max(0, bw0); bw1 = Math.max(0, bw1); bw2 = Math.max(0, bw2);
+          const bsum = bw0 + bw1 + bw2 || 1;
+          const bpos = [
+            (tri.p0[0] * bw0 + tri.p1[0] * bw1 + tri.p2[0] * bw2) / bsum,
+            (tri.p0[1] * bw0 + tri.p1[1] * bw1 + tri.p2[1] * bw2) / bsum,
+            (tri.p0[2] * bw0 + tri.p1[2] * bw1 + tri.p2[2] * bw2) / bsum
+          ];
+          rgb = bakePattern(g.procedural, bpos, baseRgb).rgb;
+        }
+        base[i] = Math.round(clamp(rgb[0], 0, 1) * 255);
+        base[i + 1] = Math.round(clamp(rgb[1], 0, 1) * 255);
+        base[i + 2] = Math.round(clamp(rgb[2], 0, 1) * 255);
         base[i + 3] = alpha;
         orm[i] = 255;
         orm[i + 1] = Math.round(rough * 255);
@@ -2700,7 +2735,6 @@ function bakeAtlas(model, opts) {
       }
     }
 
-    const area2 = (uv1[0] - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (uv1[1] - uv0[1]);
     if (Math.abs(area2) < 1e-9) continue;
     const minX = Math.max(0, Math.floor(Math.min(uv0[0], uv1[0], uv2[0])));
     const maxX = Math.min(texSize - 1, Math.ceil(Math.max(uv0[0], uv1[0], uv2[0])));
@@ -2760,6 +2794,60 @@ function bakeAtlas(model, opts) {
     }
   }
 
+  if (wearStrength > 0) {
+    const bminY = model.bounds.min[1];
+    const sizeY = Math.max(model.bounds.size[1], 1e-6);
+    for (let y = 0; y < texSize; y++) {
+      for (let x = 0; x < texSize; x++) {
+        const ti = triId[y * texSize + x];
+        if (ti < 0) continue;
+        const tri = triangles[ti];
+        if (!tri.uv || Math.abs(tri.area2) < 1e-9) continue;
+        const uv0 = tri.uv[0], uv1 = tri.uv[1], uv2 = tri.uv[2];
+        const px = x + 0.5, py = y + 0.5;
+        const bw1 = ((px - uv0[0]) * (uv2[1] - uv0[1]) - (uv2[0] - uv0[0]) * (py - uv0[1])) / tri.area2;
+        const bw2 = ((uv1[0] - uv0[0]) * (py - uv0[1]) - (px - uv0[0]) * (uv1[1] - uv0[1])) / tri.area2;
+        const bw0 = 1 - bw1 - bw2;
+        const wmin = Math.min(bw0, bw1, bw2);
+        const pos = [
+          tri.p0[0] * bw0 + tri.p1[0] * bw1 + tri.p2[0] * bw2,
+          tri.p0[1] * bw0 + tri.p1[1] * bw1 + tri.p2[1] * bw2,
+          tri.p0[2] * bw0 + tri.p1[2] * bw1 + tri.p2[2] * bw2
+        ];
+        const idx = (y * texSize + x) * 4;
+        const edgeWear = clamp(1 - wmin * 3.0, 0, 1) * wearStrength;
+        if (edgeWear > 0.01) {
+          const k = edgeWear * 0.38;
+          base[idx] = Math.round(base[idx] + (235 - base[idx]) * k);
+          base[idx + 1] = Math.round(base[idx + 1] + (230 - base[idx + 1]) * k);
+          base[idx + 2] = Math.round(base[idx + 2] + (219 - base[idx + 2]) * k);
+        }
+        const lowY = clamp(1 - (pos[1] - bminY) / sizeY, 0, 1);
+        const dirtN = bakeNoise3(pos[0] * 2.1 + 7.3, pos[1] * 2.1, pos[2] * 2.1);
+        const dirt = clamp(lowY * 1.25 - 0.3, 0, 1) * dirtN * 0.42 * wearStrength;
+        if (dirt > 0.01) {
+          base[idx] = Math.round(base[idx] + (41 - base[idx]) * dirt);
+          base[idx + 1] = Math.round(base[idx + 1] + (28 - base[idx + 1]) * dirt);
+          base[idx + 2] = Math.round(base[idx + 2] + (18 - base[idx + 2]) * dirt);
+        }
+        const scratchN = bakeNoise3(pos[0] * 26 + 3.1, pos[1] * 26, pos[2] * 26);
+        const scratch = clamp((scratchN - 0.92) / 0.08, 0, 1) * wearStrength;
+        if (scratch > 0.01) {
+          const k = scratch * 0.3;
+          base[idx] = Math.round(base[idx] + (240 - base[idx]) * k);
+          base[idx + 1] = Math.round(base[idx + 1] + (238 - base[idx + 1]) * k);
+          base[idx + 2] = Math.round(base[idx + 2] + (230 - base[idx + 2]) * k);
+        }
+        if (edgeWear > 0.01 || dirt > 0.01) {
+          const g = model.groups[tri.group];
+          const rough0 = clamp(g.roughness == null ? 0.5 : g.roughness, 0, 1);
+          const nr = clamp(rough0 - edgeWear * 0.22 + dirt * 0.3, 0, 1);
+          orm[idx + 1] = Math.round(nr * 255);
+        }
+      }
+    }
+  }
+
   return {
     size: texSize,
     requestedSize: size,
@@ -2774,6 +2862,7 @@ function bakeAtlas(model, opts) {
     stats: {
       triangles: triangles.length,
       cells: triangles.length,
+      wear: wearStrength,
       grid: cols + 'x' + rows,
       cell_px: cell,
       texture: texSize + 'x' + texSize,
@@ -2809,6 +2898,7 @@ function bakeModelWithUVs(model, atlas) {
       emissive: g.emissive || 0,
       alpha: g.alpha == null ? 1 : g.alpha,
       procedural: g.procedural || null,
+      clearcoat: g.clearcoat || 0,
       positions,
       normals,
       indices,
@@ -4168,6 +4258,7 @@ function exportBlenderPython(model, opts) {
       name: g.name,
       color: hexToRgb(g.color).map((v) => round(v, 4)),
       metallic: round(g.metallic || 0, 3),
+      clearcoat: round(g.clearcoat || 0, 3),
       roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
       emissive: round(g.emissive || 0, 3),
       alpha: round(g.alpha == null ? 1 : g.alpha, 3),
@@ -4430,6 +4521,9 @@ def make_material(key, m):
         set_input(bsdf, "Base Color", (r, g, b, 1.0))
         set_input(bsdf, "Metallic", m["metallic"])
         set_input(bsdf, "Roughness", m["roughness"])
+        if m.get("clearcoat"):
+            set_input_any(bsdf, ["Clearcoat", "Coat Weight"], m["clearcoat"])
+            set_input_any(bsdf, ["Clearcoat Roughness", "Coat Roughness"], 0.12)
         if m["alpha"] < 1.0:
             set_input(bsdf, "Alpha", m["alpha"])
             try:
@@ -4485,6 +4579,31 @@ bg = world.node_tree.nodes.get("Background") if world.node_tree else None
 if bg:
     bg.inputs[0].default_value = (0.012, 0.018, 0.032, 1.0)
     bg.inputs[1].default_value = 0.45
+# Gradient sky world (BF_SkyRamp): ground -> horizon -> zenith so chrome/glass reflect a sky.
+try:
+    wn = world.node_tree.nodes
+    wl = world.node_tree.links
+    tc = wn.new("ShaderNodeTexCoord"); tc.name = "BF_SkyCoord"; tc.location = (-820, 0)
+    sep = wn.new("ShaderNodeSeparateXYZ"); sep.name = "BF_SkySep"; sep.location = (-640, 0)
+    mr = wn.new("ShaderNodeMapRange"); mr.name = "BF_SkyRange"; mr.location = (-460, 0)
+    mr.inputs["From Min"].default_value = -1.0
+    mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 0.0
+    mr.inputs["To Max"].default_value = 1.0
+    ramp = wn.new("ShaderNodeValToRGB"); ramp.name = "BF_SkyRamp"; ramp.location = (-260, 0)
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (0.030, 0.026, 0.022, 1.0)
+    ramp.color_ramp.elements[1].position = 1.0
+    ramp.color_ramp.elements[1].color = (0.045, 0.085, 0.180, 1.0)
+    mid = ramp.color_ramp.elements.new(0.5)
+    mid.color = (0.110, 0.150, 0.210, 1.0)
+    wl.new(tc.outputs["Normal"], sep.inputs["Vector"])
+    wl.new(sep.outputs["Z"], mr.inputs["Value"])
+    wl.new(mr.outputs["Result"], ramp.inputs["Fac"])
+    wl.new(ramp.outputs["Color"], bg.inputs["Color"])
+    bg.inputs[1].default_value = 0.85
+except Exception:
+    pass
 
 center = b["center"]
 S = max(b["size"]) if max(b["size"]) > 0.01 else 1.0
@@ -5217,7 +5336,7 @@ async function toolTransfer(args, io) {
   const matchMode = String(a.match || 'name').toLowerCase();
   const fields = Array.isArray(a.fields) && a.fields.length
     ? a.fields.map((f) => String(f).toLowerCase())
-    : ['color', 'metallic', 'roughness', 'emissive', 'alpha', 'procedural'];
+    : ['color', 'metallic', 'roughness', 'emissive', 'alpha', 'procedural', 'clearcoat'];
   const matched = [], unmatched = [];
   const usedSource = new Set();
   for (const tg of target.groups) {
@@ -5234,6 +5353,7 @@ async function toolTransfer(args, io) {
       else if (f === 'emissive') tg.emissive = sg.emissive || 0;
       else if (f === 'alpha') tg.alpha = sg.alpha == null ? 1 : sg.alpha;
       else if (f === 'procedural') tg.procedural = sg.procedural || null;
+      else if (f === 'clearcoat') tg.clearcoat = sg.clearcoat || 0;
     }
     matched.push({ group: tg.name, from: sg.name, color: tg.color });
   }
@@ -5483,7 +5603,8 @@ async function toolTexture(args, io) {
   const baked = bakeTextures(model, {
     size: a.size || a.texture_size || 512,
     padding: a.padding == null ? 0 : a.padding,
-    normal_strength: a.normal_strength
+    normal_strength: a.normal_strength,
+    wear: a.wear
   });
   const dir = resolveOutDir(a.out_dir, FORGE_ROOT + '/' + slugify(model.name) + '-texture-' + sceneStamp());
   const texDir = dir + '/textures';
@@ -5549,7 +5670,9 @@ async function toolHero(args, io) {
   const views = (Array.isArray(a.views) && a.views.length ? a.views : RENDER_VIEWS.map((v) => v.id))
     .map((v) => normalizeRenderView(v));
   const stills = rRenderStills(model, {
-    width, height, background: a.background || 'studio', shadow: a.shadow !== false, views, ss: a.ss || 1
+    width, height, background: a.background || 'studio', shadow: a.shadow !== false, views, ss: a.ss || 1,
+    grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+    fog: a.fog, fog_density: a.fog_density
   });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const files = {};
@@ -5671,13 +5794,14 @@ function mergeGroupList(groups) {
   const order = [];
   for (const g of groups) {
     if (!g.indices || !g.indices.length) continue;
-    const key = [g.name, g.color, g.metallic, g.roughness, g.alpha == null ? 1 : g.alpha, g.emissive || 0].join('|');
+    const key = [g.name, g.color, g.metallic, g.roughness, g.alpha == null ? 1 : g.alpha, g.emissive || 0, g.clearcoat || 0].join('|');
     let out = byKey.get(key);
     if (!out) {
       out = {
         name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
         emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha,
         procedural: g.procedural || null,
+        clearcoat: g.clearcoat || 0,
         positions: [], normals: [], indices: [], uvs: null
       };
       byKey.set(key, out);
@@ -5713,6 +5837,7 @@ function expandGroupToSoup(g) {
   const out = {
     name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
     emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha, procedural: g.procedural || null,
+    clearcoat: g.clearcoat || 0,
     positions, normals, indices
   };
   if (hasUvs) out.uvs = uvs;
@@ -6056,7 +6181,9 @@ async function toolBrand(args, io) {
   const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
   const still = rRenderStills(model, {
     width, height, background: a.background || 'studio', shadow: a.shadow !== false,
-    views: ['hero'], ss: a.ss || 1
+    views: ['hero'], ss: a.ss || 1,
+    grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+    fog: a.fog, fog_density: a.fog_density
   });
   const pixels = still.views[0].pixels;
   const brand = {
@@ -6970,16 +7097,22 @@ function rDrawShadow(target, model, cam) {
   const segs = 44;
   const center = rProject(cam, cx, y, cz, target.width, target.height);
   if (!center) return;
-  const ring = [];
-  for (let i = 0; i < segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    const p = rProject(cam, cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz, target.width, target.height);
-    if (!p) return;
-    ring.push(p);
-  }
-  for (let i = 0; i < segs; i++) {
-    const p = ring[i], q = ring[(i + 1) % segs];
-    rShadowTriangle(target, center, p, q, 0.38, 0.0, 0.0);
+  // Soft shadow: three concentric falloff layers (dark core, wide faint halo).
+  const layers = [[0.60, 0.40], [0.90, 0.20], [1.25, 0.08]];
+  for (const [ls, la] of layers) {
+    const ring = [];
+    let ok = true;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const pp = rProject(cam, cx + Math.cos(a) * rx * ls, y, cz + Math.sin(a) * rz * ls, target.width, target.height);
+      if (!pp) { ok = false; break; }
+      ring.push(pp);
+    }
+    if (!ok) continue;
+    for (let i = 0; i < segs; i++) {
+      const pp = ring[i], qq = ring[(i + 1) % segs];
+      rShadowTriangle(target, center, pp, qq, la, 0.0, 0.0);
+    }
   }
 }
 
@@ -7015,7 +7148,11 @@ function rShadowTriangle(target, a, b, c, aa, ab, ac) {
   }
 }
 
-function rDrawModel(target, model, cam, spin, background) {
+function rDrawModel(target, model, cam, spin, background, fogDensity) {
+  const fogD = clamp(Number(fogDensity) || 0, 0, 0.6);
+  const fogRgb = background === 'light' ? [0.82, 0.83, 0.84]
+    : (background === 'dark' || background === 'transparent') ? [0.015, 0.025, 0.045]
+    : [0.10, 0.13, 0.20];
   const width = target.width, height = target.height;
   const center = model.bounds.center;
   const cosS = Math.cos(spin || 0), sinS = Math.sin(spin || 0);
@@ -7177,6 +7314,13 @@ function rDrawModel(target, model, cam, spin, background) {
             cr += mr * emissive * 1.6;
             cg += mg * emissive * 1.6;
             cb += mb * emissive * 1.6;
+            if (fogD > 0) {
+              const fd0 = vl * fogD;
+              const ff = 1 - Math.exp(-fd0 * fd0);
+              cr += (fogRgb[0] - cr) * ff;
+              cg += (fogRgb[1] - cg) * ff;
+              cb += (fogRgb[2] - cb) * ff;
+            }
 
             let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
             let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
@@ -7564,6 +7708,151 @@ function rEncodeGIF(frames, width, height, fps, palette) {
   return w.bytes().slice();
 }
 
+/* ------------------------------------------------------------ post effects */
+
+const RENDER_GRADES = ['normal', 'filmic', 'vivid', 'cinematic', 'pastel', 'noir'];
+
+function normalizeRenderGrade(value) {
+  const v = String(value == null ? 'filmic' : value).trim().toLowerCase().replace(/_/g, '-');
+  const aliases = {
+    '': 'filmic', filmic: 'filmic', film: 'filmic', aces: 'filmic', neutral: 'filmic',
+    normal: 'normal', none: 'normal', standard: 'normal',
+    vivid: 'vivid', saturated: 'vivid', photo: 'vivid',
+    cinematic: 'cinematic', cinema: 'cinematic', warm: 'cinematic',
+    pastel: 'pastel', soft: 'pastel',
+    noir: 'noir', bw: 'noir', mono: 'noir', monochrome: 'noir'
+  };
+  return aliases[v] || 'filmic';
+}
+
+function rBoxBlur(pixels, w, h, radius) {
+  const r = clamp(Math.round(Number(radius) || 2), 1, 20);
+  const tmp = new Uint8Array(pixels);
+  const out = new Uint8Array(pixels.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sr = 0, sg = 0, sb = 0, sa = 0;
+      for (let k = -r; k <= r; k++) {
+        const xx = clamp(x + k, 0, w - 1);
+        const o = (y * w + xx) * 4;
+        sr += tmp[o]; sg += tmp[o + 1]; sb += tmp[o + 2]; sa += tmp[o + 3];
+      }
+      const n = 2 * r + 1;
+      const o = (y * w + x) * 4;
+      out[o] = Math.round(sr / n); out[o + 1] = Math.round(sg / n); out[o + 2] = Math.round(sb / n); out[o + 3] = Math.round(sa / n);
+    }
+  }
+  tmp.set(out);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sr = 0, sg = 0, sb = 0, sa = 0;
+      for (let k = -r; k <= r; k++) {
+        const yy = clamp(y + k, 0, h - 1);
+        const o = (yy * w + x) * 4;
+        sr += tmp[o]; sg += tmp[o + 1]; sb += tmp[o + 2]; sa += tmp[o + 3];
+      }
+      const n = 2 * r + 1;
+      const o = (y * w + x) * 4;
+      out[o] = Math.round(sr / n); out[o + 1] = Math.round(sg / n); out[o + 2] = Math.round(sb / n); out[o + 3] = Math.round(sa / n);
+    }
+  }
+  return out;
+}
+
+function rApplyBloom(pixels, w, h, opts) {
+  const o = opts || {};
+  const threshold = clamp(Number(o.threshold == null ? 0.78 : o.threshold), 0, 1);
+  const strength = clamp(Number(o.strength == null ? 0.5 : o.strength), 0, 2);
+  if (strength <= 0) return pixels;
+  const radius = clamp(Math.round(Number(o.radius) || Math.max(2, Math.round(Math.min(w, h) / 70))), 1, 20);
+  const bright = new Uint8Array(pixels.length);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const lum = (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
+    if (lum <= threshold) continue;
+    const k = (lum - threshold) / Math.max(0.001, 1 - threshold);
+    bright[i] = Math.round(pixels[i] * k);
+    bright[i + 1] = Math.round(pixels[i + 1] * k);
+    bright[i + 2] = Math.round(pixels[i + 2] * k);
+    bright[i + 3] = 255;
+  }
+  const glow = rBoxBlur(bright, w, h, radius);
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = clamp(Math.round(pixels[i] + glow[i] * strength), 0, 255);
+    pixels[i + 1] = clamp(Math.round(pixels[i + 1] + glow[i + 1] * strength), 0, 255);
+    pixels[i + 2] = clamp(Math.round(pixels[i + 2] + glow[i + 2] * strength), 0, 255);
+  }
+  return pixels;
+}
+
+function rApplyGrade(pixels, w, h, grade) {
+  const gname = normalizeRenderGrade(grade);
+  if (gname === 'normal') return pixels;
+  const presets = {
+    vivid: { sat: 1.35, con: 1.08, lift: 0, tint: [1, 1, 1] },
+    cinematic: { sat: 0.82, con: 1.18, lift: 0, tint: [1.06, 1.0, 0.9] },
+    pastel: { sat: 0.72, con: 0.86, lift: 0.05, tint: [1, 1, 1] },
+    noir: { sat: 0.0, con: 1.28, lift: 0, tint: [1, 1, 1] },
+    filmic: { sat: 1.05, con: 1.02, lift: 0, tint: [1, 1, 1], aces: true }
+  };
+  const pr = presets[gname] || presets.filmic;
+  for (let i = 0; i < pixels.length; i += 4) {
+    let r = pixels[i] / 255, gg = pixels[i + 1] / 255, b = pixels[i + 2] / 255;
+    if (pr.aces) {
+      const aces = (x) => clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0, 1);
+      r = r * 0.4 + aces(r * 1.08) * 0.6;
+      gg = gg * 0.4 + aces(gg * 1.08) * 0.6;
+      b = b * 0.4 + aces(b * 1.08) * 0.6;
+    }
+    r = 0.5 + (r - 0.5) * pr.con + pr.lift;
+    gg = 0.5 + (gg - 0.5) * pr.con + pr.lift;
+    b = 0.5 + (b - 0.5) * pr.con + pr.lift;
+    const lum = 0.299 * r + 0.587 * gg + 0.114 * b;
+    r = lum + (r - lum) * pr.sat;
+    gg = lum + (gg - lum) * pr.sat;
+    b = lum + (b - lum) * pr.sat;
+    pixels[i] = clamp(Math.round(r * pr.tint[0] * 255), 0, 255);
+    pixels[i + 1] = clamp(Math.round(gg * pr.tint[1] * 255), 0, 255);
+    pixels[i + 2] = clamp(Math.round(b * pr.tint[2] * 255), 0, 255);
+  }
+  return pixels;
+}
+
+function rDownsampleDepth(src, sw, sh, dw, dh) {
+  const out = new Float32Array(dw * dh);
+  const sx = sw / dw, sy = sh / dh;
+  for (let y = 0; y < dh; y++) {
+    const y0 = Math.floor(y * sy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * sy));
+    for (let x = 0; x < dw; x++) {
+      const x0 = Math.floor(x * sx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * sx));
+      let sum = 0, n = 0;
+      for (let yy = y0; yy < y1 && yy < sh; yy++) {
+        for (let xx = x0; xx < x1 && xx < sw; xx++) { sum += src[yy * sw + xx]; n++; }
+      }
+      out[y * dw + x] = n ? sum / n : 2;
+    }
+  }
+  return out;
+}
+
+function rApplyDOF(pixels, depth, w, h, strength) {
+  const s = clamp(Number(strength == null ? 1 : strength) || 1, 0.1, 3);
+  const samples = [];
+  for (let i = 0; i < depth.length; i += 97) samples.push(depth[i]);
+  samples.sort((a, b) => a - b);
+  const focus = samples.length ? samples[Math.floor(samples.length / 2)] : 0.5;
+  const radius = clamp(Math.round(Math.min(w, h) / 26), 1, 16);
+  const blurred = rBoxBlur(pixels, w, h, radius);
+  for (let i = 0; i < w * h; i++) {
+    const coc = clamp(Math.abs(depth[i] - focus) / Math.max(0.25, focus) * 1.4 * s, 0, 1);
+    if (coc <= 0.001) continue;
+    const o = i * 4;
+    pixels[o] = Math.round(pixels[o] * (1 - coc) + blurred[o] * coc);
+    pixels[o + 1] = Math.round(pixels[o + 1] * (1 - coc) + blurred[o + 1] * coc);
+    pixels[o + 2] = Math.round(pixels[o + 2] * (1 - coc) + blurred[o + 2] * coc);
+  }
+  return pixels;
+}
+
 /* --------------------------------------------------------------- pipeline */
 
 function rRenderStills(model, opts) {
@@ -7573,6 +7862,8 @@ function rRenderStills(model, opts) {
   const ss = clamp(Math.round(Number(o.ss) || 2), 1, 3);
   const bg = normalizeRenderBackground(o.background);
   const views = Array.isArray(o.views) ? o.views : [normalizeRenderView(o.view)];
+  const grade = normalizeRenderGrade(o.grade);
+  const fogDensity = o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6);
   const iw = width * ss, ih = height * ss;
   const bgBig = rBackgroundImage(iw, ih, bg);
   const target = rNewTarget(iw, ih);
@@ -7584,10 +7875,17 @@ function rRenderStills(model, opts) {
     target.color.set(bgBig);
     target.depth.fill(2);
     if (o.shadow !== false) rDrawShadow(target, model, cam);
-    rDrawModel(target, model, cam, 0, bg);
-    out.push({ view: id, pixels: rDownsample(target.color, iw, ih, width, height) });
+    rDrawModel(target, model, cam, 0, bg, fogDensity);
+    let pixels = rDownsample(target.color, iw, ih, width, height);
+    if (o.dof) {
+      const depth = rDownsampleDepth(target.depth, iw, ih, width, height);
+      pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
+    }
+    if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
+    if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
+    out.push({ view: id, pixels });
   }
-  return { width, height, background: bg, views: out };
+  return { width, height, background: bg, grade, fog: fogDensity, views: out };
 }
 
 function rRenderTurntable(model, opts) {
@@ -7613,8 +7911,9 @@ function rRenderTurntable(model, opts) {
     target.color.set(bgBig);
     target.depth.fill(2);
     if (o.shadow !== false) rDrawShadow(target, model, cam);
-    rDrawModel(target, model, cam, spin, bg);
-    frames.push(rDownsample(target.color, iw, ih, width, height));
+    rDrawModel(target, model, cam, spin, bg, o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6));
+    const framePixels = rDownsample(target.color, iw, ih, width, height);
+    frames.push(normalizeRenderGrade(o.grade) === 'normal' ? framePixels : rApplyGrade(framePixels, width, height, o.grade));
   }
   const palette = rBuildPalette(frames, bgSmall, width, height);
   const hist = rHistogram(frames, bgSmall);
@@ -7644,7 +7943,9 @@ async function writeRenderOutputs(io, model, opts) {
 
   if (wantPNG) {
     const stills = rRenderStills(model, {
-      width, height, background, shadow, views: viewIds, ss: o.ss
+      width, height, background, shadow, views: viewIds, ss: o.ss,
+      grade: o.grade, bloom: o.bloom, dof: o.dof, dof_strength: o.dof_strength,
+      fog: o.fog, fog_density: o.fog_density
     });
     for (const still of stills.views) {
       const png = rEncodePNG(width, height, still.pixels);
@@ -7660,7 +7961,8 @@ async function writeRenderOutputs(io, model, opts) {
     const frames = clamp(Math.round(Number(o.gif_frames) || 24), 6, 48);
     const fps = clamp(Math.round(Number(o.gif_fps) || 12), 4, 30);
     const gif = rRenderTurntable(model, {
-      width: gifWidth, height: gifHeight, frames, fps, background, shadow, ss: o.ss
+      width: gifWidth, height: gifHeight, frames, fps, background, shadow, ss: o.ss,
+      grade: o.grade, fog: o.fog, fog_density: o.fog_density
     });
     files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
     gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -7676,6 +7978,10 @@ async function writeRenderOutputs(io, model, opts) {
       height,
       background,
       shadow,
+      grade: normalizeRenderGrade(o.grade),
+      bloom: o.bloom !== false,
+      dof: !!o.dof,
+      fog: o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6),
       gif: gifInfo
     }
   };
@@ -7685,7 +7991,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     RENDER_VIEWS, normalizeRenderView, normalizeRenderBackground,
     rBackgroundImage, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF,
-    writeRenderOutputs
+    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade,
+    rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth
   };
 }
 
@@ -8155,7 +8462,9 @@ async function toolRender(args, io) {
     if (fmt === 'png' || fmt === 'both' || fmt === 'all') {
       const stills = rRenderStills(styledModel, {
         width: wWidth, height: wHeight, background: wBackground,
-        shadow: args && args.shadow, views: wViewIds, ss: args && args.ss
+        shadow: args && args.shadow, views: wViewIds, ss: args && args.ss,
+        grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
+        dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density
       });
       for (const still of stills.views) {
         drawWireframeOnPixels(still.pixels, wWidth, wHeight, model, still.view);
@@ -8172,7 +8481,8 @@ async function toolRender(args, io) {
       const gif = rRenderTurntable(styledModel, {
         width: gifW, height: gifH,
         frames: args && args.gif_frames, fps: args && args.gif_fps,
-        background: wBackground, shadow: args && args.shadow, ss: args && args.ss
+        background: wBackground, shadow: args && args.shadow, ss: args && args.ss,
+        grade: args && args.grade, fog: args && args.fog, fog_density: args && args.fog_density
       });
       wFiles.render_gif = await writeBinary(io, targetDir + '/turntable.gif', gif.gif);
       gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -8190,6 +8500,8 @@ async function toolRender(args, io) {
     gif_size: args && args.gif_size,
     gif_frames: args && args.gif_frames,
     gif_fps: args && args.gif_fps,
+    grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
+    dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
     ss: args && args.ss
   });
   out.render.style = renderStyle;
@@ -8600,7 +8912,8 @@ async function toolPaint(args, io) {
     preset,
     color: args && args.color,
     accent_color: args && args.accent_color,
-    parts
+    parts,
+    clearcoat: args && args.clearcoat
   });
   const animation = scene ? animationFromScene(model, scene) : ((args && args.animation) ? buildAnimation(model, {
     animation: args.animation,
@@ -9094,12 +9407,13 @@ async function toolBake(args, io) {
   }
   if (!scene && !(a.prompt || a.kind)) throw new Error('Provide model_path or a prompt/kind.');
   const model = scene ? modelFromScene(scene) : buildModel(a);
-  if (a.material || a.preset || a.parts || a.color || a.accent_color) {
+  if (a.material || a.preset || a.parts || a.color || a.accent_color || a.clearcoat != null) {
     applyMaterialLab(model, {
       preset: a.material || a.preset || 'original',
       color: a.color,
       accent_color: a.accent_color,
-      parts: a.parts || a.groups
+      parts: a.parts || a.groups,
+      clearcoat: a.clearcoat
     });
   }
   const animation = scene ? animationFromScene(model, scene) : (a.animation ? buildAnimation(model, {
@@ -9108,7 +9422,8 @@ async function toolBake(args, io) {
   const baked = bakeTextures(model, {
     size: a.size || a.texture_size || 512,
     padding: a.padding,
-    normal_strength: a.normal_strength
+    normal_strength: a.normal_strength,
+    wear: a.wear
   });
   const targetDir = resolveOutDir(a.out_dir, dir || defaultExportDir(model));
   const texDir = targetDir + '/textures';
@@ -9256,7 +9571,9 @@ async function toolShare(args, io) {
     const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
     const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
     const still = rRenderStills(model, {
-      width, height, background: 'studio', shadow: true, views: ['hero'], ss: 2
+      width, height, background: 'studio', shadow: true, views: ['hero'], ss: 2,
+      grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+      fog: a.fog, fog_density: a.fog_density
     });
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
@@ -9430,12 +9747,13 @@ async function toolImport(args, io) {
   }));
 
   let materials = null;
-  if (a.material || a.preset || a.parts || a.finish) {
+  if (a.material || a.preset || a.parts || a.finish || a.clearcoat != null) {
     materials = applyMaterialLab(model, {
       preset: a.material || a.preset || a.finish || 'original',
       color: a.color,
       accent_color: a.accent_color,
-      parts: a.parts || a.groups
+      parts: a.parts || a.groups,
+      clearcoat: a.clearcoat
     });
   }
 
@@ -9598,7 +9916,7 @@ async function toolGameReady(args, io) {
     const r = await step('paint', () => toolPaint({
       model_path: scenePath,
       material: a.material || a.preset || a.finish, preset: a.preset, finish: a.finish,
-      color: a.color, accent_color: a.accent_color, parts: a.parts || a.groups,
+      color: a.color, accent_color: a.accent_color, parts: a.parts || a.groups, clearcoat: a.clearcoat,
       camera: a.camera, duration: a.duration, fps: a.fps, resolution: a.resolution,
       format: a.format || 'all', out_dir: rootDir || undefined, export_downloads: false
     }, io));
@@ -9623,7 +9941,7 @@ async function toolGameReady(args, io) {
     const r = await step('bake', () => toolBake({
       model_path: scenePath,
       size: a.size || a.texture_size || 1024, texture_size: a.texture_size,
-      padding: a.padding, normal_strength: a.normal_strength,
+      padding: a.padding, normal_strength: a.normal_strength, wear: a.wear, clearcoat: a.clearcoat,
       out_dir: rootDir || undefined, export_downloads: false
     }, io));
     bakeInfo = r.bake; bakeFiles = r.files;
@@ -9660,6 +9978,8 @@ async function toolGameReady(args, io) {
       render: a.render, gif: a.gif, qr: a.qr, qr_text: a.qr_text,
       width: a.width, height: a.height,
       gif_size: a.gif_size, gif_frames: a.gif_frames, gif_fps: a.gif_fps,
+      grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+      fog: a.fog, fog_density: a.fog_density,
       camera: a.camera, duration: a.duration, fps: a.fps, resolution: a.resolution,
       format: a.format || 'all',
       out_dir: rootDir ? rootDir + '/share' : undefined,
@@ -9945,6 +10265,8 @@ function toolCatalog() {
     formats: ['glb', 'obj', 'stl', 'all'],
     render: {
       shading: 'PBR (GGX direct lights, Schlick Fresnel, procedural environment reflections) in CPU renders and WebGL preview',
+      grades: RENDER_GRADES,
+      post_fx: 'Soft layered shadows by default; bloom on bright emissives by default (bloom:false to skip); optional dof and fog pass-through grade/bloom/dof/fog to blender_render, blender_share and blender_hero.',
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
@@ -9977,7 +10299,8 @@ function toolCatalog() {
       note: 'blender_lod writes model-lod0..3.glb, collision.glb, lod.json and a README for game engines.'
     },
     bake: {
-      sizes: [256, 512, 1024, 2048],
+      sizes: [256, 512, 1024, 2048, 4096],
+      wear: 'Edge wear + low-area dirt + scratches baked into basecolor/ORM (wear 0-1, default 0.55); padding now bleeds pattern to cell edges.',
       maps: ['basecolor', 'normal', 'orm'],
       note: 'blender_bake builds a per-triangle UV atlas and embeds basecolor/normal/ORM PNGs in model-baked.glb.'
     },
@@ -10076,6 +10399,8 @@ function toolCatalog() {
       'Texture: blender_texture {material:"marble", size:512}',
       'Hero: blender_hero {prompt:"a red sports car"}',
       'Festive pack: blender_batch {festival:"diwali"}',
+      'Grade/bloom: blender_render {model_path:".../scene.json", grade:"cinematic"}',
+      'DOF/fog: blender_render {model_path:".../scene.json", dof:true, fog:0.06}',
       'Cutaway: blender_cutaway {model_path:".../scene.json", axis:"x", at:0.5}',
       'Mirror: blender_array {model_path:".../scene.json", mode:"mirror", axis:"x"}',
       'Array: blender_array {prompt:"a red cube", mode:"array", cols:3, rows:2}',
@@ -10133,6 +10458,21 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const bloomPx = new Uint8Array(16 * 16 * 4);
+  for (let i = 0; i < bloomPx.length; i += 4) bloomPx[i + 3] = 255;
+  bloomPx[(8 * 16 + 8) * 4] = 255; bloomPx[(8 * 16 + 8) * 4 + 1] = 255; bloomPx[(8 * 16 + 8) * 4 + 2] = 255;
+  const bloomBefore = bloomPx[(8 * 16 + 9) * 4];
+  rApplyBloom(bloomPx, 16, 16, {});
+  const bloomNeighbour = bloomPx[(8 * 16 + 9) * 4];
+  const gradePx = new Uint8Array([200, 60, 60, 255]);
+  rApplyGrade(gradePx, 1, 1, 'vivid');
+  const ccModel = buildModel({ prompt: 'a red cube', kind: 'cube' });
+  ccModel.groups[0].clearcoat = 0.8;
+  const ccGlb = exportGLB(ccModel);
+  const wearA = bakeTextures(buildModel({ prompt: 'a red cube', kind: 'cube' }), { size: 256, wear: 0 });
+  const wearB = bakeTextures(buildModel({ prompt: 'a red cube', kind: 'cube' }), { size: 256, wear: 1 });
+  let wearDiff = 0;
+  for (let i = 0; i < wearA.baseColorPng.length && wearDiff < 5000; i++) if (wearA.baseColorPng[i] !== wearB.baseColorPng[i]) wearDiff++;
   const pbrBall = (metal, rough) => { const m = buildModel({ prompt: 'a sphere', kind: 'sphere', color: '#E2E8F0' }); m.groups.forEach((g) => { g.metallic = metal; g.roughness = rough; }); return m; };
   const pbrSat = (model) => { const st = rRenderStills(model, { width: 64, height: 48, background: 'studio', shadow: true, views: ['hero'], ss: 1 }); const px = st.views[0].pixels; let sat = 0, sum = 0; for (let i = 0; i < px.length; i += 4) { const mx = Math.max(px[i], px[i + 1], px[i + 2]); if (mx >= 250) sat++; sum += mx; } return { sat, avg: sum / (px.length / 4) }; };
   const pbrShiny = pbrSat(pbrBall(1, 0.05));
@@ -10204,6 +10544,11 @@ async function toolSelftest(args, io) {
     pbr_preview: html.includes('fresnelF') && html.includes('uMetallic'),
     smooth_cube: smoothCube.smooth === true && smoothCube.vertices === 8 && smoothCube.triangles === 12,
     smooth_car: smoothCar.smooth === true && smoothCar.triangles <= model.triangles && smoothCar.triangles > 0 && smoothCar.vertices < model.vertices,
+    bloom_glow: bloomNeighbour > bloomBefore,
+    grade_vivid: gradePx[0] > 200 && gradePx[0] - gradePx[2] > 140,
+    clearcoat_glb: bytesIncludeAscii(ccGlb, 'KHR_materials_clearcoat'),
+    bake_wear: wearDiff > 100,
+    env_world: py.includes('BF_SkyRamp'),
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
@@ -10309,6 +10654,7 @@ if (typeof module !== 'undefined' && module.exports) {
     PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
     exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
     RENDER_VIEWS, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF, writeRenderOutputs,
+    RENDER_GRADES, normalizeRenderGrade, rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth,
     ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
     MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
     parseBatchItems, composeContactSheet, buildPackHtml,

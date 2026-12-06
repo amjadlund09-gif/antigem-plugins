@@ -177,3 +177,25 @@ Renders a hero still and burns a dark bottom bar with accent stripe plus name/ta
 Places the model (grounded) next to a grey 1.87 m human silhouette and a yellow ruler
 with 0.5 m ticks. Writes `model-reference.glb`, `render.png`, `scale.json`
 (model size in metres and in humans) and `README-SCALE.txt`.
+
+## Graphics Pack v2.4 (remaining graphics updates)
+
+The other nine graphics updates from the v2.3 wishlist, on top of the PBR renderer:
+
+- **Soft shadows** (default): three-layer falloff contact shadow under every CPU render.
+- **Bloom** (default on stills): bright/emissive areas glow. Disable with `bloom:false`.
+- **Colour grades**: `grade` on `blender_render`/`blender_share`/`blender_hero`/`blender_brand`
+  and inside `blender_game_ready` — `filmic` (default, ACES-style curve), `vivid`,
+  `cinematic`, `pastel`, `noir`, `normal` (off).
+- **Environment in Blender scenes**: `scene.py` world is now a gradient sky
+  (`BF_SkyRamp` nodes: ground → horizon → zenith) so chrome/glass reflect a sky.
+- **Edge wear & grunge in bakes**: `wear` (0–1, default 0.55) lightens triangle edges,
+  darkens dirt in low areas and adds scratch highlights into basecolor + ORM roughness.
+  Padding now bleeds the pattern to cell edges instead of flat colour seams.
+- **Clearcoat**: `clearcoat` (0–1 or true) on paint/bake/import/game-ready sets a glossy
+  coat on body materials — GLB `KHR_materials_clearcoat` + Blender Principled coat.
+- **Depth of field**: `dof:true` (+ `dof_strength`) blurs by depth in CPU stills.
+- **Fog**: `fog:true` or `fog_density:0.05` mixes pixels toward the background haze colour.
+- **4K bakes**: `size:4096` (and `texture_size`) now allowed everywhere sizes are accepted.
+
+PBR shading itself landed in v2.3.0 (GGX + Fresnel + env reflections, CPU + preview).

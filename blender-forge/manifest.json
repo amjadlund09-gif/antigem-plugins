@@ -445,7 +445,7 @@
       "name": "blender_preview"
     },
     {
-      "description": "RENDER STUDIO - PNG stills + 360-degree GIF. Renders a Blender Forge model on the CPU into lossless PNG views (hero 3/4, front, side, rear, top, isometric or all six) and a looping turntable GIF. No Blender install, GPU, WebGL or internet needed. Pass model_path to render an existing model, or prompt/kind to build and render a new one in one call. Supports studio/dark/light/transparent backgrounds, a contact shadow, custom sizes and transparent PNGs. Use this whenever the user asks for a render, image, thumbnail, product shot, preview or animated turntable of a 3D model. Physically-based shading: GGX direct lights, Schlick Fresnel and procedural environment reflections (chrome and glass actually shine).",
+      "description": "RENDER STUDIO - PNG stills + 360-degree GIF. Renders a Blender Forge model on the CPU into lossless PNG views (hero 3/4, front, side, rear, top, isometric or all six) and a looping turntable GIF. No Blender install, GPU, WebGL or internet needed. Pass model_path to render an existing model, or prompt/kind to build and render a new one in one call. Supports studio/dark/light/transparent backgrounds, a contact shadow, custom sizes and transparent PNGs. Use this whenever the user asks for a render, image, thumbnail, product shot, preview or animated turntable of a 3D model. Physically-based shading: GGX direct lights, Schlick Fresnel and procedural environment reflections (chrome and glass actually shine). Post FX: soft layered shadows, bloom on emissives (default), colour grades (grade), optional depth of field (dof) and distance fog (fog/fog_density).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -610,6 +610,43 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "filmic",
+              "vivid",
+              "cinematic",
+              "pastel",
+              "noir"
+            ],
+            "description": "Colour grade applied to CPU renders (default filmic)."
+          },
+          "bloom": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bloom glow post-effect on bright/emissive areas (default on for stills)."
+          },
+          "dof": {
+            "type": "boolean",
+            "description": "Depth-of-field blur (opt-in)."
+          },
+          "dof_strength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "DOF strength multiplier."
+          },
+          "fog": {
+            "type": "boolean",
+            "description": "Enable distance fog (density via fog_density)."
+          },
+          "fog_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.6,
+            "description": "Fog density. 0.05 is a light haze."
           }
         },
         "type": "object"
@@ -1284,6 +1321,12 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "clearcoat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
           }
         },
         "type": "object"
@@ -1664,7 +1707,7 @@
     },
     {
       "name": "blender_bake",
-      "description": "TEXTURE BAKE STUDIO - Bake procedural Material Lab materials into real texture maps and a game-ready GLB. Builds a per-triangle UV atlas, rasterises the procedural pattern (wood, marble, rust, carbon, holo, ice, lava, concrete), and writes textures/basecolor.png, textures/normal.png, textures/orm.png plus model-baked.glb with TEXCOORD_0 and embedded PNG textures. Works with an existing model_path or a new prompt/kind. Use this whenever the user asks to bake textures, make a texture atlas, export PBR maps or prepare a model for Unity/Godot/Unreal.",
+      "description": "TEXTURE BAKE STUDIO - Bake procedural Material Lab materials into real texture maps and a game-ready GLB. Builds a per-triangle UV atlas, rasterises the procedural pattern (wood, marble, rust, carbon, holo, ice, lava, concrete), and writes textures/basecolor.png, textures/normal.png, textures/orm.png plus model-baked.glb with TEXCOORD_0 and embedded PNG textures. Works with an existing model_path or a new prompt/kind. Use this whenever the user asks to bake textures, make a texture atlas, export PBR maps or prepare a model for Unity/Godot/Unreal. Baked textures include edge wear, low-area dirt and scratches (wear 0-1), pattern-bleed padding, and live sizes include 4096.",
       "inputSchema": {
         "additionalProperties": false,
         "type": "object",
@@ -1758,7 +1801,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "default": 512,
             "description": "Requested atlas size in pixels; the final square atlas grows to fit every triangle cell."
@@ -1769,7 +1813,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "description": "Alias for size."
           },
@@ -1831,6 +1876,18 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "wear": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Edge wear + dirt + scratch intensity in baked textures (default 0.55, 0 = clean)."
+          },
+          "clearcoat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
           }
         }
       }
@@ -2043,6 +2100,43 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "filmic",
+              "vivid",
+              "cinematic",
+              "pastel",
+              "noir"
+            ],
+            "description": "Colour grade applied to CPU renders (default filmic)."
+          },
+          "bloom": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bloom glow post-effect on bright/emissive areas (default on for stills)."
+          },
+          "dof": {
+            "type": "boolean",
+            "description": "Depth-of-field blur (opt-in)."
+          },
+          "dof_strength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "DOF strength multiplier."
+          },
+          "fog": {
+            "type": "boolean",
+            "description": "Enable distance fog (density via fog_density)."
+          },
+          "fog_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.6,
+            "description": "Fog density. 0.05 is a light haze."
           }
         }
       }
@@ -2242,6 +2336,12 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "clearcoat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
           }
         }
       }
@@ -2425,7 +2525,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "default": 1024,
             "description": "Bake texture size in pixels."
@@ -2436,7 +2537,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "description": "Alias for size."
           },
@@ -2627,6 +2729,55 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "filmic",
+              "vivid",
+              "cinematic",
+              "pastel",
+              "noir"
+            ],
+            "description": "Colour grade applied to CPU renders (default filmic)."
+          },
+          "bloom": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bloom glow post-effect on bright/emissive areas (default on for stills)."
+          },
+          "dof": {
+            "type": "boolean",
+            "description": "Depth-of-field blur (opt-in)."
+          },
+          "dof_strength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "DOF strength multiplier."
+          },
+          "fog": {
+            "type": "boolean",
+            "description": "Enable distance fog (density via fog_density)."
+          },
+          "fog_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.6,
+            "description": "Fog density. 0.05 is a light haze."
+          },
+          "wear": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Edge wear + dirt + scratch intensity in baked textures (default 0.55, 0 = clean)."
+          },
+          "clearcoat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
           }
         }
       }
@@ -2810,7 +2961,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "default": 1024,
             "description": "Bake texture size in pixels."
@@ -2821,7 +2973,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "description": "Alias for size."
           },
@@ -3012,6 +3165,55 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "filmic",
+              "vivid",
+              "cinematic",
+              "pastel",
+              "noir"
+            ],
+            "description": "Colour grade applied to CPU renders (default filmic)."
+          },
+          "bloom": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bloom glow post-effect on bright/emissive areas (default on for stills)."
+          },
+          "dof": {
+            "type": "boolean",
+            "description": "Depth-of-field blur (opt-in)."
+          },
+          "dof_strength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "DOF strength multiplier."
+          },
+          "fog": {
+            "type": "boolean",
+            "description": "Enable distance fog (density via fog_density)."
+          },
+          "fog_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.6,
+            "description": "Fog density. 0.05 is a light haze."
+          },
+          "wear": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Edge wear + dirt + scratch intensity in baked textures (default 0.55, 0 = clean)."
+          },
+          "clearcoat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
           }
         }
       }
@@ -4049,7 +4251,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ],
             "default": 512
           },
@@ -4059,7 +4262,8 @@
               256,
               512,
               1024,
-              2048
+              2048,
+              4096
             ]
           },
           "padding": {
@@ -4127,6 +4331,12 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "wear": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Edge wear + dirt + scratch intensity in baked textures (default 0.55, 0 = clean)."
           }
         }
       }
@@ -4279,6 +4489,43 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "filmic",
+              "vivid",
+              "cinematic",
+              "pastel",
+              "noir"
+            ],
+            "description": "Colour grade applied to CPU renders (default filmic)."
+          },
+          "bloom": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bloom glow post-effect on bright/emissive areas (default on for stills)."
+          },
+          "dof": {
+            "type": "boolean",
+            "description": "Depth-of-field blur (opt-in)."
+          },
+          "dof_strength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "DOF strength multiplier."
+          },
+          "fog": {
+            "type": "boolean",
+            "description": "Enable distance fog (density via fog_density)."
+          },
+          "fog_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.6,
+            "description": "Fog density. 0.05 is a light haze."
           }
         }
       }
@@ -4889,6 +5136,43 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "filmic",
+              "vivid",
+              "cinematic",
+              "pastel",
+              "noir"
+            ],
+            "description": "Colour grade applied to CPU renders (default filmic)."
+          },
+          "bloom": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bloom glow post-effect on bright/emissive areas (default on for stills)."
+          },
+          "dof": {
+            "type": "boolean",
+            "description": "Depth-of-field blur (opt-in)."
+          },
+          "dof_strength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3,
+            "description": "DOF strength multiplier."
+          },
+          "fog": {
+            "type": "boolean",
+            "description": "Enable distance fog (density via fog_density)."
+          },
+          "fog_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.6,
+            "description": "Fog density. 0.05 is a light haze."
           }
         }
       }
@@ -5123,6 +5407,6 @@
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
   "tool_count": 31,
-  "version": "2.3.0",
+  "version": "2.4.0",
   "worker": "worker.js"
 }

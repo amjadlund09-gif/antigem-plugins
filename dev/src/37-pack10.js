@@ -477,7 +477,7 @@ async function toolTransfer(args, io) {
   const matchMode = String(a.match || 'name').toLowerCase();
   const fields = Array.isArray(a.fields) && a.fields.length
     ? a.fields.map((f) => String(f).toLowerCase())
-    : ['color', 'metallic', 'roughness', 'emissive', 'alpha', 'procedural'];
+    : ['color', 'metallic', 'roughness', 'emissive', 'alpha', 'procedural', 'clearcoat'];
   const matched = [], unmatched = [];
   const usedSource = new Set();
   for (const tg of target.groups) {
@@ -494,6 +494,7 @@ async function toolTransfer(args, io) {
       else if (f === 'emissive') tg.emissive = sg.emissive || 0;
       else if (f === 'alpha') tg.alpha = sg.alpha == null ? 1 : sg.alpha;
       else if (f === 'procedural') tg.procedural = sg.procedural || null;
+      else if (f === 'clearcoat') tg.clearcoat = sg.clearcoat || 0;
     }
     matched.push({ group: tg.name, from: sg.name, color: tg.color });
   }
@@ -743,7 +744,8 @@ async function toolTexture(args, io) {
   const baked = bakeTextures(model, {
     size: a.size || a.texture_size || 512,
     padding: a.padding == null ? 0 : a.padding,
-    normal_strength: a.normal_strength
+    normal_strength: a.normal_strength,
+    wear: a.wear
   });
   const dir = resolveOutDir(a.out_dir, FORGE_ROOT + '/' + slugify(model.name) + '-texture-' + sceneStamp());
   const texDir = dir + '/textures';
@@ -809,7 +811,9 @@ async function toolHero(args, io) {
   const views = (Array.isArray(a.views) && a.views.length ? a.views : RENDER_VIEWS.map((v) => v.id))
     .map((v) => normalizeRenderView(v));
   const stills = rRenderStills(model, {
-    width, height, background: a.background || 'studio', shadow: a.shadow !== false, views, ss: a.ss || 1
+    width, height, background: a.background || 'studio', shadow: a.shadow !== false, views, ss: a.ss || 1,
+    grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+    fog: a.fog, fog_density: a.fog_density
   });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const files = {};

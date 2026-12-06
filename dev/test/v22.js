@@ -104,7 +104,7 @@ function stillStats(model, w, h) {
   assert(catalog.render && catalog.render.shading && catalog.render.shading.includes('GGX'));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 31);
-  assert.equal(manifest.version, '2.3.0');
+  assert.equal(manifest.version, '2.4.0');
   const renderTool = manifest.mcp_tools.find((t) => t.name === 'blender_render');
   assert(renderTool.description.includes('GGX'));
   console.log('OK catalog + manifest -> v2.3.0');

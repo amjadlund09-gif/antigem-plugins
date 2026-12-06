@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.4.0 — 2026-12-05
+
+Graphics Pack: the remaining nine graphics updates (with PBR from 2.3.0, the full list of ten is complete).
+
+- **Soft shadows**: layered three-step falloff contact shadow in CPU renders.
+- **Bloom**: bright/emissive threshold glow on stills (default on, `bloom:false` disables).
+- **Colour grades + tone mapping**: `grade` (filmic default ACES-style curve, vivid, cinematic, pastel, noir) on render/share/hero/brand/game-ready.
+- **Environment sky in Blender scenes**: gradient world nodes (`BF_SkyRamp`) for reflections.
+- **Edge wear & grunge bakes**: `wear` (default 0.55) lightens triangle edges, dirties low areas, adds scratches; padding now bleeds pattern to cell edges.
+- **Clearcoat**: `clearcoat` on paint/bake/import/game-ready — GLB `KHR_materials_clearcoat` + Blender Principled coat.
+- **Depth of field**: opt-in `dof`/`dof_strength` depth-based blur in stills.
+- **Fog**: opt-in `fog`/`fog_density` distance haze in stills and turntable GIFs.
+- **4K bakes**: size 4096 accepted everywhere texture sizes are (with the seam-bleed fix).
+- 31 MCP tools (unchanged), version bumped across all metadata.
+
 ## 2.3.0 — 2026-12-05
 
 PBR Renderer Upgrade.

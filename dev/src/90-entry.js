@@ -34,6 +34,7 @@ if (typeof module !== 'undefined' && module.exports) {
     PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
     exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
     RENDER_VIEWS, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF, writeRenderOutputs,
+    RENDER_GRADES, normalizeRenderGrade, rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth,
     ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
     MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
     parseBatchItems, composeContactSheet, buildPackHtml,

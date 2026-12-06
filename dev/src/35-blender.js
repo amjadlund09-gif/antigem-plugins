@@ -42,6 +42,7 @@ function exportBlenderPython(model, opts) {
       name: g.name,
       color: hexToRgb(g.color).map((v) => round(v, 4)),
       metallic: round(g.metallic || 0, 3),
+      clearcoat: round(g.clearcoat || 0, 3),
       roughness: round(g.roughness == null ? 0.5 : g.roughness, 3),
       emissive: round(g.emissive || 0, 3),
       alpha: round(g.alpha == null ? 1 : g.alpha, 3),
@@ -304,6 +305,9 @@ def make_material(key, m):
         set_input(bsdf, "Base Color", (r, g, b, 1.0))
         set_input(bsdf, "Metallic", m["metallic"])
         set_input(bsdf, "Roughness", m["roughness"])
+        if m.get("clearcoat"):
+            set_input_any(bsdf, ["Clearcoat", "Coat Weight"], m["clearcoat"])
+            set_input_any(bsdf, ["Clearcoat Roughness", "Coat Roughness"], 0.12)
         if m["alpha"] < 1.0:
             set_input(bsdf, "Alpha", m["alpha"])
             try:
@@ -359,6 +363,31 @@ bg = world.node_tree.nodes.get("Background") if world.node_tree else None
 if bg:
     bg.inputs[0].default_value = (0.012, 0.018, 0.032, 1.0)
     bg.inputs[1].default_value = 0.45
+# Gradient sky world (BF_SkyRamp): ground -> horizon -> zenith so chrome/glass reflect a sky.
+try:
+    wn = world.node_tree.nodes
+    wl = world.node_tree.links
+    tc = wn.new("ShaderNodeTexCoord"); tc.name = "BF_SkyCoord"; tc.location = (-820, 0)
+    sep = wn.new("ShaderNodeSeparateXYZ"); sep.name = "BF_SkySep"; sep.location = (-640, 0)
+    mr = wn.new("ShaderNodeMapRange"); mr.name = "BF_SkyRange"; mr.location = (-460, 0)
+    mr.inputs["From Min"].default_value = -1.0
+    mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 0.0
+    mr.inputs["To Max"].default_value = 1.0
+    ramp = wn.new("ShaderNodeValToRGB"); ramp.name = "BF_SkyRamp"; ramp.location = (-260, 0)
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (0.030, 0.026, 0.022, 1.0)
+    ramp.color_ramp.elements[1].position = 1.0
+    ramp.color_ramp.elements[1].color = (0.045, 0.085, 0.180, 1.0)
+    mid = ramp.color_ramp.elements.new(0.5)
+    mid.color = (0.110, 0.150, 0.210, 1.0)
+    wl.new(tc.outputs["Normal"], sep.inputs["Vector"])
+    wl.new(sep.outputs["Z"], mr.inputs["Value"])
+    wl.new(mr.outputs["Result"], ramp.inputs["Fac"])
+    wl.new(ramp.outputs["Color"], bg.inputs["Color"])
+    bg.inputs[1].default_value = 0.85
+except Exception:
+    pass
 
 center = b["center"]
 S = max(b["size"]) if max(b["size"]) > 0.01 else 1.0

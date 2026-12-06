@@ -462,7 +462,9 @@ async function toolRender(args, io) {
     if (fmt === 'png' || fmt === 'both' || fmt === 'all') {
       const stills = rRenderStills(styledModel, {
         width: wWidth, height: wHeight, background: wBackground,
-        shadow: args && args.shadow, views: wViewIds, ss: args && args.ss
+        shadow: args && args.shadow, views: wViewIds, ss: args && args.ss,
+        grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
+        dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density
       });
       for (const still of stills.views) {
         drawWireframeOnPixels(still.pixels, wWidth, wHeight, model, still.view);
@@ -479,7 +481,8 @@ async function toolRender(args, io) {
       const gif = rRenderTurntable(styledModel, {
         width: gifW, height: gifH,
         frames: args && args.gif_frames, fps: args && args.gif_fps,
-        background: wBackground, shadow: args && args.shadow, ss: args && args.ss
+        background: wBackground, shadow: args && args.shadow, ss: args && args.ss,
+        grade: args && args.grade, fog: args && args.fog, fog_density: args && args.fog_density
       });
       wFiles.render_gif = await writeBinary(io, targetDir + '/turntable.gif', gif.gif);
       gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -497,6 +500,8 @@ async function toolRender(args, io) {
     gif_size: args && args.gif_size,
     gif_frames: args && args.gif_frames,
     gif_fps: args && args.gif_fps,
+    grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
+    dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
     ss: args && args.ss
   });
   out.render.style = renderStyle;
@@ -907,7 +912,8 @@ async function toolPaint(args, io) {
     preset,
     color: args && args.color,
     accent_color: args && args.accent_color,
-    parts
+    parts,
+    clearcoat: args && args.clearcoat
   });
   const animation = scene ? animationFromScene(model, scene) : ((args && args.animation) ? buildAnimation(model, {
     animation: args.animation,
@@ -1401,12 +1407,13 @@ async function toolBake(args, io) {
   }
   if (!scene && !(a.prompt || a.kind)) throw new Error('Provide model_path or a prompt/kind.');
   const model = scene ? modelFromScene(scene) : buildModel(a);
-  if (a.material || a.preset || a.parts || a.color || a.accent_color) {
+  if (a.material || a.preset || a.parts || a.color || a.accent_color || a.clearcoat != null) {
     applyMaterialLab(model, {
       preset: a.material || a.preset || 'original',
       color: a.color,
       accent_color: a.accent_color,
-      parts: a.parts || a.groups
+      parts: a.parts || a.groups,
+      clearcoat: a.clearcoat
     });
   }
   const animation = scene ? animationFromScene(model, scene) : (a.animation ? buildAnimation(model, {
@@ -1415,7 +1422,8 @@ async function toolBake(args, io) {
   const baked = bakeTextures(model, {
     size: a.size || a.texture_size || 512,
     padding: a.padding,
-    normal_strength: a.normal_strength
+    normal_strength: a.normal_strength,
+    wear: a.wear
   });
   const targetDir = resolveOutDir(a.out_dir, dir || defaultExportDir(model));
   const texDir = targetDir + '/textures';
@@ -1563,7 +1571,9 @@ async function toolShare(args, io) {
     const width = clamp(Math.round(Number(a.width) || 960), 320, 1600);
     const height = clamp(Math.round(Number(a.height) || 720), 240, 1600);
     const still = rRenderStills(model, {
-      width, height, background: 'studio', shadow: true, views: ['hero'], ss: 2
+      width, height, background: 'studio', shadow: true, views: ['hero'], ss: 2,
+      grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+      fog: a.fog, fog_density: a.fog_density
     });
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
@@ -1737,12 +1747,13 @@ async function toolImport(args, io) {
   }));
 
   let materials = null;
-  if (a.material || a.preset || a.parts || a.finish) {
+  if (a.material || a.preset || a.parts || a.finish || a.clearcoat != null) {
     materials = applyMaterialLab(model, {
       preset: a.material || a.preset || a.finish || 'original',
       color: a.color,
       accent_color: a.accent_color,
-      parts: a.parts || a.groups
+      parts: a.parts || a.groups,
+      clearcoat: a.clearcoat
     });
   }
 
@@ -1905,7 +1916,7 @@ async function toolGameReady(args, io) {
     const r = await step('paint', () => toolPaint({
       model_path: scenePath,
       material: a.material || a.preset || a.finish, preset: a.preset, finish: a.finish,
-      color: a.color, accent_color: a.accent_color, parts: a.parts || a.groups,
+      color: a.color, accent_color: a.accent_color, parts: a.parts || a.groups, clearcoat: a.clearcoat,
       camera: a.camera, duration: a.duration, fps: a.fps, resolution: a.resolution,
       format: a.format || 'all', out_dir: rootDir || undefined, export_downloads: false
     }, io));
@@ -1930,7 +1941,7 @@ async function toolGameReady(args, io) {
     const r = await step('bake', () => toolBake({
       model_path: scenePath,
       size: a.size || a.texture_size || 1024, texture_size: a.texture_size,
-      padding: a.padding, normal_strength: a.normal_strength,
+      padding: a.padding, normal_strength: a.normal_strength, wear: a.wear, clearcoat: a.clearcoat,
       out_dir: rootDir || undefined, export_downloads: false
     }, io));
     bakeInfo = r.bake; bakeFiles = r.files;
@@ -1967,6 +1978,8 @@ async function toolGameReady(args, io) {
       render: a.render, gif: a.gif, qr: a.qr, qr_text: a.qr_text,
       width: a.width, height: a.height,
       gif_size: a.gif_size, gif_frames: a.gif_frames, gif_fps: a.gif_fps,
+      grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
+      fog: a.fog, fog_density: a.fog_density,
       camera: a.camera, duration: a.duration, fps: a.fps, resolution: a.resolution,
       format: a.format || 'all',
       out_dir: rootDir ? rootDir + '/share' : undefined,
@@ -2252,6 +2265,8 @@ function toolCatalog() {
     formats: ['glb', 'obj', 'stl', 'all'],
     render: {
       shading: 'PBR (GGX direct lights, Schlick Fresnel, procedural environment reflections) in CPU renders and WebGL preview',
+      grades: RENDER_GRADES,
+      post_fx: 'Soft layered shadows by default; bloom on bright emissives by default (bloom:false to skip); optional dof and fog pass-through grade/bloom/dof/fog to blender_render, blender_share and blender_hero.',
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
@@ -2284,7 +2299,8 @@ function toolCatalog() {
       note: 'blender_lod writes model-lod0..3.glb, collision.glb, lod.json and a README for game engines.'
     },
     bake: {
-      sizes: [256, 512, 1024, 2048],
+      sizes: [256, 512, 1024, 2048, 4096],
+      wear: 'Edge wear + low-area dirt + scratches baked into basecolor/ORM (wear 0-1, default 0.55); padding now bleeds pattern to cell edges.',
       maps: ['basecolor', 'normal', 'orm'],
       note: 'blender_bake builds a per-triangle UV atlas and embeds basecolor/normal/ORM PNGs in model-baked.glb.'
     },
@@ -2383,6 +2399,8 @@ function toolCatalog() {
       'Texture: blender_texture {material:"marble", size:512}',
       'Hero: blender_hero {prompt:"a red sports car"}',
       'Festive pack: blender_batch {festival:"diwali"}',
+      'Grade/bloom: blender_render {model_path:".../scene.json", grade:"cinematic"}',
+      'DOF/fog: blender_render {model_path:".../scene.json", dof:true, fog:0.06}',
       'Cutaway: blender_cutaway {model_path:".../scene.json", axis:"x", at:0.5}',
       'Mirror: blender_array {model_path:".../scene.json", mode:"mirror", axis:"x"}',
       'Array: blender_array {prompt:"a red cube", mode:"array", cols:3, rows:2}',
@@ -2440,6 +2458,21 @@ async function toolSelftest(args, io) {
   const heroCheck = scoreStillPixels(new Uint8Array(10 * 10 * 4), 10, 10);
   const clayModel = applyRenderStyle(buildModel({ prompt: 'a red cube', kind: 'cube' }), 'clay');
   const textureCheckModel = makeTextureModel('wood');
+  const bloomPx = new Uint8Array(16 * 16 * 4);
+  for (let i = 0; i < bloomPx.length; i += 4) bloomPx[i + 3] = 255;
+  bloomPx[(8 * 16 + 8) * 4] = 255; bloomPx[(8 * 16 + 8) * 4 + 1] = 255; bloomPx[(8 * 16 + 8) * 4 + 2] = 255;
+  const bloomBefore = bloomPx[(8 * 16 + 9) * 4];
+  rApplyBloom(bloomPx, 16, 16, {});
+  const bloomNeighbour = bloomPx[(8 * 16 + 9) * 4];
+  const gradePx = new Uint8Array([200, 60, 60, 255]);
+  rApplyGrade(gradePx, 1, 1, 'vivid');
+  const ccModel = buildModel({ prompt: 'a red cube', kind: 'cube' });
+  ccModel.groups[0].clearcoat = 0.8;
+  const ccGlb = exportGLB(ccModel);
+  const wearA = bakeTextures(buildModel({ prompt: 'a red cube', kind: 'cube' }), { size: 256, wear: 0 });
+  const wearB = bakeTextures(buildModel({ prompt: 'a red cube', kind: 'cube' }), { size: 256, wear: 1 });
+  let wearDiff = 0;
+  for (let i = 0; i < wearA.baseColorPng.length && wearDiff < 5000; i++) if (wearA.baseColorPng[i] !== wearB.baseColorPng[i]) wearDiff++;
   const pbrBall = (metal, rough) => { const m = buildModel({ prompt: 'a sphere', kind: 'sphere', color: '#E2E8F0' }); m.groups.forEach((g) => { g.metallic = metal; g.roughness = rough; }); return m; };
   const pbrSat = (model) => { const st = rRenderStills(model, { width: 64, height: 48, background: 'studio', shadow: true, views: ['hero'], ss: 1 }); const px = st.views[0].pixels; let sat = 0, sum = 0; for (let i = 0; i < px.length; i += 4) { const mx = Math.max(px[i], px[i + 1], px[i + 2]); if (mx >= 250) sat++; sum += mx; } return { sat, avg: sum / (px.length / 4) }; };
   const pbrShiny = pbrSat(pbrBall(1, 0.05));
@@ -2511,6 +2544,11 @@ async function toolSelftest(args, io) {
     pbr_preview: html.includes('fresnelF') && html.includes('uMetallic'),
     smooth_cube: smoothCube.smooth === true && smoothCube.vertices === 8 && smoothCube.triangles === 12,
     smooth_car: smoothCar.smooth === true && smoothCar.triangles <= model.triangles && smoothCar.triangles > 0 && smoothCar.vertices < model.vertices,
+    bloom_glow: bloomNeighbour > bloomBefore,
+    grade_vivid: gradePx[0] > 200 && gradePx[0] - gradePx[2] > 140,
+    clearcoat_glb: bytesIncludeAscii(ccGlb, 'KHR_materials_clearcoat'),
+    bake_wear: wearDiff > 100,
+    env_world: py.includes('BF_SkyRamp'),
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
       platThree.id === 'threejs' && platThree.pivot === 'center' &&
