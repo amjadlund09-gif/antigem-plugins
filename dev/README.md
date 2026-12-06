@@ -45,6 +45,7 @@ test/v22.js          PBR renderer tests
 test/v23.js          Graphics Pack tests
 test/v24.js          Deca Pack tests
 test/v25.js          Deca Pack 2 tests
+test/v26.js          smart smooth tests
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -69,6 +70,7 @@ node test/v22.js
 node test/v23.js
 node test/v24.js
 node test/v25.js
+node test/v26.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

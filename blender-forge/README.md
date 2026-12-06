@@ -4,7 +4,7 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 2.6.0
+- **Version:** 2.7.0
 - **Tools:** 47
 - **Skills:** 11 guides (1 main + 10 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-2.6.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-2.7.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -41,7 +41,7 @@ any time.
 
 | Tool | Purpose |
 | --- | --- |
-| `blender_model` | Generate the model and all files. **Start here.** `smooth:true` = smooth shading. |
+| `blender_model` | Generate the model and all files. **Start here.** `smooth:true` = smooth shading, `smart_smooth:true` = angle-based smart smooth. |
 | `blender_camera` | Change the camera move on an existing scene, or build a new model with a move. |
 | `blender_script` | Write only the Blender Python scene. |
 | `blender_preview` | Write only the offline WebGL viewer. |
@@ -94,6 +94,7 @@ any time.
 ```json
 {"tool":"blender_model","args":{"prompt":"a red sports car","camera":"turntable"}}
 {"tool":"blender_model","args":{"prompt":"a red sports car","smooth":true}}
+{"tool":"blender_model","args":{"prompt":"a red sports car","smart_smooth":true,"smooth_angle":40}}
 {"tool":"blender_model","args":{"prompt":"a low-poly pine tree","camera":"crane","resolution":1440}}
 {"tool":"blender_model","args":{"prompt":"a friendly blue robot","camera":"orbit","duration":8}}
 {"tool":"blender_render","args":{"prompt":"a red sports car","view":"all","format":"both"}}
@@ -213,6 +214,7 @@ test/v22.js          PBR renderer tests
 test/v23.js          Graphics Pack tests
 test/v24.js          Deca Pack tests
 test/v25.js          Deca Pack 2 tests
+test/v26.js          smart smooth tests
 test/render.js       CPU rasterizer for visual checks
 ```
 

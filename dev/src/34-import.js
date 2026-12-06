@@ -768,3 +768,112 @@ function optimizeImportedModel(model, opts) {
   };
   return { model: current, stats };
 }
+
+function smartSmoothModel(model, opts) {
+  const o = opts || {};
+  const angleDeg = clamp(Number(o.angle == null ? 35 : o.angle) || 35, 1, 90);
+  const cosThresh = Math.cos(angleDeg * Math.PI / 180);
+  const precision = clamp(Math.round(o.precision == null ? 4 : Number(o.precision)), 0, 6);
+  const groups = [];
+  for (const g of model.groups) {
+    const vcount = g.positions.length / 3;
+    const hasUvs = g.uvs && g.uvs.length === vcount * 2;
+    // Weld soup vertices by position (and UV where present).
+    const weldMap = new Map();
+    const wpos = [], wuvs = [];
+    const remap = new Int32Array(vcount);
+    for (let i = 0; i < vcount; i++) {
+      const x = g.positions[i * 3], y = g.positions[i * 3 + 1], z = g.positions[i * 3 + 2];
+      let key = round(x, precision) + ',' + round(y, precision) + ',' + round(z, precision);
+      if (hasUvs) key += ',' + round(g.uvs[i * 2], precision) + ',' + round(g.uvs[i * 2 + 1], precision);
+      let id = weldMap.get(key);
+      if (id == null) {
+        id = wpos.length / 3;
+        weldMap.set(key, id);
+        wpos.push(x, y, z);
+        if (hasUvs) wuvs.push(g.uvs[i * 2], g.uvs[i * 2 + 1]);
+      }
+      remap[i] = id;
+    }
+    // Triangles on welded vertices + face normals/cross vectors.
+    const tris = [], faceNormals = [], faceCross = [];
+    for (let t = 0; t + 2 < g.indices.length; t += 3) {
+      const a = remap[g.indices[t]], b = remap[g.indices[t + 1]], c = remap[g.indices[t + 2]];
+      if (a === b || b === c || a === c) continue;
+      const pa = [wpos[a * 3], wpos[a * 3 + 1], wpos[a * 3 + 2]];
+      const pb = [wpos[b * 3], wpos[b * 3 + 1], wpos[b * 3 + 2]];
+      const pc = [wpos[c * 3], wpos[c * 3 + 1], wpos[c * 3 + 2]];
+      const cross = vCross(vSub(pb, pa), vSub(pc, pa));
+      if (vLen(cross) < 1e-12) continue;
+      tris.push([a, b, c]);
+      faceCross.push(cross);
+      faceNormals.push(vNorm(cross));
+    }
+    if (!tris.length) { groups.push(cloneGroup(g)); continue; }
+    // Union faces across edges whose dihedral angle is within the threshold.
+    const parent = new Int32Array(tris.length);
+    for (let i = 0; i < tris.length; i++) parent[i] = i;
+    const find = (x) => { let r = x; while (parent[r] !== r) { parent[r] = parent[parent[r]]; r = parent[r]; } return r; };
+    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+    const edgeFaces = new Map();
+    tris.forEach((tri, fi) => {
+      for (const [p, q] of [[0, 1], [1, 2], [2, 0]]) {
+        const key = Math.min(tri[p], tri[q]) + '_' + Math.max(tri[p], tri[q]);
+        let list = edgeFaces.get(key);
+        if (!list) { list = []; edgeFaces.set(key, list); }
+        list.push(fi);
+      }
+    });
+    for (const list of edgeFaces.values()) {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const na = faceNormals[list[i]], nb = faceNormals[list[j]];
+          if (na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2] >= cosThresh) union(list[i], list[j]);
+        }
+      }
+    }
+    // Emit split vertices per (welded vertex, smoothing group) with averaged normals.
+    const outPos = [], outUvs = [], outIdx = [], nAcc = [];
+    const vertMap = new Map();
+    tris.forEach((tri, fi) => {
+      const root = find(fi);
+      for (let k = 0; k < 3; k++) {
+        const wid = tri[k];
+        const key = wid + ':' + root;
+        let oid = vertMap.get(key);
+        if (oid == null) {
+          oid = outPos.length / 3;
+          vertMap.set(key, oid);
+          outPos.push(wpos[wid * 3], wpos[wid * 3 + 1], wpos[wid * 3 + 2]);
+          if (hasUvs) outUvs.push(wuvs[wid * 2], wuvs[wid * 2 + 1]);
+          nAcc.push(0, 0, 0);
+        }
+        outIdx.push(oid);
+        const cr = faceCross[fi];
+        nAcc[oid * 3] += cr[0]; nAcc[oid * 3 + 1] += cr[1]; nAcc[oid * 3 + 2] += cr[2];
+      }
+    });
+    const outNrm = new Array(outPos.length);
+    for (let i = 0; i < outPos.length / 3; i++) {
+      let x = nAcc[i * 3], y = nAcc[i * 3 + 1], z = nAcc[i * 3 + 2];
+      const l = Math.sqrt(x * x + y * y + z * z);
+      if (!l || !Number.isFinite(l)) { x = 0; y = 1; z = 0; }
+      else { x /= l; y /= l; z /= l; }
+      outNrm[i * 3] = round(x, 5); outNrm[i * 3 + 1] = round(y, 5); outNrm[i * 3 + 2] = round(z, 5);
+    }
+    const ng = {
+      name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
+      emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha,
+      procedural: g.procedural || null, clearcoat: g.clearcoat || 0,
+      positions: outPos.map((v) => round(v, 5)), normals: outNrm, indices: outIdx
+    };
+    if (hasUvs) ng.uvs = outUvs.map((v) => round(v, 5));
+    groups.push(ng);
+  }
+  if (!groups.length) return model;
+  const out = modelStatsFromGroups(model, groups);
+  out.smooth = true;
+  out.smartSmooth = angleDeg;
+  if (model.spec) out.spec = model.spec;
+  return out;
+}

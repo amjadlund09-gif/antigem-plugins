@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.7.0 — 2026-12-06
+
+Smart Smooth (angle-based smoothing).
+
+- New `smart_smooth` (true or degrees) + `smooth_angle` options on generating tools:
+  vertices weld, faces union only across edges shallower than the angle threshold
+  (default 35°), and sharp-edge vertices split so creases stay flat. Curves shade
+  smooth while panel edges and cube corners stay crisp.
+- Stored as `smart_smooth:<degrees>` in `scene.json` and preserved by paint, render,
+  bake, LOD, share, transfer and the scene composer. Takes precedence over `smooth:true`.
+- Cube: 24 verts with axis-aligned normals (vs 8 blobby global-smooth corners);
+  car: 2840 verts at 35° (vs 1214 fully smooth, 5708 faceted).
+- 47 MCP tools (unchanged), version bumped across all metadata.
+
 ## 2.6.0 — 2026-12-06
 
 Deca Pack 2: ten more updates.

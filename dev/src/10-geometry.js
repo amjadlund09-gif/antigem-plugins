@@ -384,5 +384,10 @@ function normalizeSpec(args) {
     name = titleCase((c !== 'custom' ? c + ' ' : '') + styleWord + kind);
   }
   const smooth = args.smooth === true || args.smooth === 'true' || args.smooth_normals === true || args.smooth_normals === 'true';
-  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name, smooth };
+  let smartSmooth = 0;
+  if (args.smart_smooth === true || args.smart_smooth === 'true') smartSmooth = 35;
+  else if (typeof args.smart_smooth === 'number') smartSmooth = args.smart_smooth;
+  if (args.smooth_angle != null) smartSmooth = Number(args.smooth_angle) || smartSmooth;
+  smartSmooth = smartSmooth ? clamp(smartSmooth, 5, 90) : 0;
+  return { prompt, kind, style, color: String(color).toUpperCase(), accent: String(accent).toUpperCase(), scale, name, smooth, smartSmooth };
 }

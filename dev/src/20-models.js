@@ -284,6 +284,8 @@ function buildModel(args) {
   const built = scene.finish();
   built.spec = spec;
   built.smooth = !!spec.smooth;
+  built.smartSmooth = spec.smartSmooth || 0;
+  if (spec.smartSmooth > 0) return smartSmoothModel(built, { angle: spec.smartSmooth });
   if (spec.smooth) return smoothModel(built);
   return built;
 }

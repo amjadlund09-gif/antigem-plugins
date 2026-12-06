@@ -37,6 +37,9 @@ async function packLoadModel(a, io) {
       kind: args.kind, color: args.color, sourceName: filename
     });
     model = optimizeImportedModel(model, { weld: args.weld, normals: args.normals, pivot: 'none' }).model;
+    if (args.smart_smooth || args.smooth_angle != null) {
+      model = smartSmoothModel(model, { angle: args.smooth_angle || (args.smart_smooth === true ? 35 : args.smart_smooth) });
+    }
     return { model, dir: '', scenePath: '', source: { type: 'import', file: filePath, format: raw.format } };
   }
   if (args.model_path) {
@@ -422,7 +425,8 @@ async function toolRandom(args, io) {
   }
   const model = buildModel({
     prompt: roll.prompt, kind: roll.kind, style: roll.style, color: roll.color,
-    accent_color: a.accent_color, scale: a.scale, name: a.name, camera: roll.camera, smooth: a.smooth
+    accent_color: a.accent_color, scale: a.scale, name: a.name, camera: roll.camera, smooth: a.smooth,
+    smart_smooth: a.smart_smooth, smooth_angle: a.smooth_angle
   });
   const animation = roll.animation && roll.animation !== 'none' ? buildAnimation(model, {
     animation: roll.animation, duration: a.duration, fps: a.fps, amplitude: a.amplitude, loop: a.loop

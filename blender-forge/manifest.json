@@ -228,6 +228,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -309,6 +319,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -385,6 +405,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -448,6 +478,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -701,6 +741,16 @@
             "minimum": 8,
             "maximum": 320,
             "description": "Pixel-art mode: render downsampled to this many pixels across, then chunky-upscaled."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -1020,6 +1070,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -1188,6 +1248,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -1396,6 +1466,16 @@
           "style_recipe": {
             "type": "string",
             "description": "Alias for recipe."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -1597,6 +1677,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         },
         "type": "object"
@@ -1770,6 +1860,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -1957,6 +2057,16 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -2235,6 +2345,16 @@
             "minimum": 8,
             "maximum": 320,
             "description": "Pixel-art mode: render downsampled to this many pixels across, then chunky-upscaled."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -2440,6 +2560,16 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Clearcoat layer strength on body materials (1 = full glossy coat, GLB + Blender). Also accepts true."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -2920,6 +3050,16 @@
             "minimum": 8,
             "maximum": 320,
             "description": "Pixel-art mode: render downsampled to this many pixels across, then chunky-upscaled."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -3400,6 +3540,16 @@
             "minimum": 8,
             "maximum": 320,
             "description": "Pixel-art mode: render downsampled to this many pixels across, then chunky-upscaled."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -3520,6 +3670,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -3710,6 +3870,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -3924,6 +4094,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -4027,6 +4207,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -4230,6 +4420,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -4408,6 +4608,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -4542,6 +4752,16 @@
             "minimum": 0.1,
             "maximum": 2.5,
             "description": "Weather density multiplier."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -4760,6 +4980,16 @@
             "minimum": 8,
             "maximum": 320,
             "description": "Pixel-art mode: render downsampled to this many pixels across, then chunky-upscaled."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -4970,6 +5200,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -5198,6 +5438,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -5436,6 +5686,16 @@
             "minimum": 8,
             "maximum": 320,
             "description": "Pixel-art mode: render downsampled to this many pixels across, then chunky-upscaled."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -5574,6 +5834,16 @@
           "smooth": {
             "type": "boolean",
             "description": "Weld vertices and apply smooth shading to the generated/imported model (same silhouette, no facets). Stored in scene.json and preserved by paint/render/bake/LOD."
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -5920,6 +6190,16 @@
             "type": "number",
             "minimum": 0,
             "maximum": 0.6
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -6117,6 +6397,16 @@
           "outline_color": {
             "type": "string",
             "default": "#FFFFFF"
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -6609,6 +6899,16 @@
               "pastel",
               "noir"
             ]
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -6810,6 +7110,16 @@
           },
           "bloom": {
             "type": "boolean"
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -7027,6 +7337,16 @@
               "pastel",
               "noir"
             ]
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -7224,6 +7544,16 @@
               "pastel",
               "noir"
             ]
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -7411,6 +7741,16 @@
               "pastel",
               "noir"
             ]
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -7750,6 +8090,16 @@
           },
           "bloom": {
             "type": "boolean"
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -8028,6 +8378,16 @@
           "currency": {
             "type": "string",
             "default": "$"
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -8210,6 +8570,16 @@
               "pastel",
               "noir"
             ]
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -8393,6 +8763,16 @@
           },
           "bloom": {
             "type": "boolean"
+          },
+          "smart_smooth": {
+            "type": "boolean",
+            "description": "Angle-based smart smoothing: smooth across shallow edges only, keep sharp edges flat (default angle 35°). Takes precedence over smooth."
+          },
+          "smooth_angle": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 90,
+            "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
           }
         }
       }
@@ -8489,6 +8869,6 @@
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
   "tool_count": 47,
-  "version": "2.6.0",
+  "version": "2.7.0",
   "worker": "worker.js"
 }

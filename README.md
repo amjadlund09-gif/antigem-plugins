@@ -3,10 +3,10 @@
 **A skills + tools plugin for AntiGem that turns a sentence into real 3D assets on disk** — a
 low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camera move already set up,
 keyframe animation, procedural materials, batch asset packs, game-ready LODs, baked PBR textures and
-share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look. Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases.
+share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look — or `smart_smooth:true` (angle-based, sharp edges stay crisp). Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-2.6.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-2.7.0-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
 [![Tools](https://img.shields.io/badge/MCP%20tools-47-purple)](./blender-forge/manifest.json)
 [![Skills](https://img.shields.io/badge/skills-11-teal)](./blender-forge/skills)
@@ -32,7 +32,7 @@ share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-
 
 ### From the release ZIP
 
-1. Download [`blender-forge-2.6.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v2.6.0/blender-forge-2.6.0.zip).
+1. Download [`blender-forge-2.7.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v2.7.0/blender-forge-2.7.0.zip).
 2. AntiGem → **Settings → Custom AntiGem Plugins → Install ZIP**.
 3. Choose a folder name, enable the plugin, and add its MCP connection if it is not added automatically.
 
@@ -277,6 +277,7 @@ call.
 ```json
 {"tool":"blender_model","args":{"prompt":"a red sports car","camera":"turntable"}}
 {"tool":"blender_model","args":{"prompt":"a red sports car","smooth":true}}
+{"tool":"blender_model","args":{"prompt":"a red sports car","smart_smooth":true,"smooth_angle":40}}
 {"tool":"blender_model","args":{"prompt":"a low-poly pine tree","camera":"crane","resolution":1440}}
 {"tool":"blender_model","args":{"prompt":"a friendly blue robot","camera":"orbit","duration":8}}
 {"tool":"blender_render","args":{"prompt":"a red sports car","view":"all","format":"both"}}
@@ -400,6 +401,7 @@ dev/test/v22.js          PBR renderer tests
 dev/test/v23.js          Graphics Pack tests (soft shadow, bloom, grades, DOF, fog, wear, clearcoat, 4K)
 dev/test/v24.js          Deca Pack tests (recipes, weather, QR3D, terrain, relief, GIFs)
 dev/test/v25.js          Deca Pack 2 tests (composite, panorama, wave, globe, compare, estimate, marker, diorama)
+dev/test/v26.js          smart smooth tests
 dev/test/render.js       CPU rasterizer for visual checks
 dev/package.py           validates the plugin and builds the release ZIP
 ```
@@ -423,6 +425,7 @@ node test/v22.js
 node test/v23.js
 node test/v24.js
 node test/v25.js
+node test/v26.js
 python3 package.py
 ```
 

@@ -114,7 +114,9 @@ function readmeText(model, files, camera) {
     }
     lines.push('  Blender scene.py adds procedural wood/marble/rust/carbon/holo/ice/lava/concrete nodes where supported.');
   }
-  if (model && model.smooth) {
+  if (model && model.smartSmooth) {
+    lines.push('', 'SMART SMOOTHING', '  Angle-based smooth shading applied (smooth across edges up to ' + model.smartSmooth + ' degrees, sharp edges kept flat).');
+  } else if (model && model.smooth) {
     lines.push('', 'SMOOTH SHADING', '  Smooth normals applied (vertices welded, smooth shading). Silhouette unchanged; regenerate with smooth:false for the faceted look.');
   }
   lines.push(
@@ -215,6 +217,7 @@ async function writeModelOutputs(io, model, opts) {
     accent: model.accent,
     scale: model.scale,
     smooth: !!model.smooth,
+    smart_smooth: model.smartSmooth || 0,
     camera,
     duration,
     fps,
@@ -313,7 +316,7 @@ function modelFromScene(scene) {
   if (scene && Array.isArray(scene.imported_groups) && scene.imported_groups.length) {
     const imported = modelFromImportedGroups(scene);
     if (imported) {
-      const smoothed = scene.smooth ? smoothModel(imported) : imported;
+      const smoothed = scene.smart_smooth ? smartSmoothModel(imported, { angle: scene.smart_smooth }) : (scene.smooth ? smoothModel(imported) : imported);
       if (scene.materials) applyMaterialLab(smoothed, scene.materials);
       return smoothed;
     }
@@ -326,7 +329,8 @@ function modelFromScene(scene) {
     accent_color: scene.accent,
     scale: scene.scale,
     name: scene.name,
-    smooth: !!scene.smooth
+    smooth: !!scene.smooth,
+    smart_smooth: scene.smart_smooth || 0
   });
   if (scene && scene.materials) applyMaterialLab(model, scene.materials);
   return model;
@@ -1030,7 +1034,7 @@ async function toolBatch(args, io) {
     const item = items[i];
     try {
       if (!item.prompt && !item.kind) throw new Error('prompt is required');
-      const model = buildModel(Object.assign({}, item, { smooth: item.smooth != null ? item.smooth : a.smooth }));
+      const model = buildModel(Object.assign({}, item, { smooth: item.smooth != null ? item.smooth : a.smooth, smart_smooth: item.smart_smooth != null ? item.smart_smooth : a.smart_smooth, smooth_angle: item.smooth_angle != null ? item.smooth_angle : a.smooth_angle }));
       const itemMaterial = item.material || item.preset || globalMaterial;
       if (itemMaterial) {
         applyMaterialLab(model, {
@@ -1749,6 +1753,9 @@ async function toolImport(args, io) {
     color: a.color
   });
   model = optimized.model;
+  if (a.smart_smooth || a.smooth_angle != null) {
+    model = smartSmoothModel(model, { angle: a.smooth_angle || (a.smart_smooth === true ? 35 : a.smart_smooth) });
+  }
   const stats = optimized.stats;
   stats.source = model.imported_source || raw;
   stats.groups = model.groups.map((g) => ({
@@ -1888,6 +1895,7 @@ async function toolGameReady(args, io) {
     const r = await step('import', () => toolImport({
       file_path: filePath, name: a.name, kind: a.kind, color: a.color,
       weld: a.weld, normals: a.normals || (a.smooth ? 'smooth' : undefined), precision: a.precision,
+      smart_smooth: a.smart_smooth, smooth_angle: a.smooth_angle,
       scale: a.scale, target_size: a.target_size, up_axis: a.up_axis, z_up: a.z_up,
       pivot, format: a.format || 'all', camera: a.camera,
       duration: a.duration, fps: a.fps, resolution: a.resolution,
@@ -1915,6 +1923,7 @@ async function toolGameReady(args, io) {
     const r = await step('model', () => toolModel({
       prompt: a.prompt, kind: a.kind, style: a.style, color: a.color,
       accent_color: a.accent_color, scale: a.scale, name: a.name, smooth: a.smooth,
+      smart_smooth: a.smart_smooth, smooth_angle: a.smooth_angle,
       camera: a.camera, duration: a.duration, fps: a.fps, resolution: a.resolution,
       format: a.format || 'all', out_dir: rootDir || undefined, export_downloads: false
     }, io));
@@ -2388,7 +2397,7 @@ function toolCatalog() {
       note: 'blender_sceneComposer 2.0 auto-layouts up to 8 objects (prompt, objects array, scenes or files) with gap spacing and writes layout.json + render.png.'
     },
     smooth: {
-      note: 'Pass smooth:true to blender_model (and most other tools) to weld vertices and apply smooth shading — same silhouette, no facets. Stored in scene.json as smooth:true so paint/render/bake preserve it.'
+      note: 'Pass smooth:true to blender_model (and most other tools) to weld vertices and apply smooth shading — same silhouette, no facets. Stored in scene.json as smooth:true so paint/render/bake preserve it. smart_smooth:true (or smooth_angle degrees) smooths only across shallow edges and keeps sharp edges flat.'
     },
     recipes: {
       presets: recipeCatalog(),
@@ -2413,6 +2422,7 @@ function toolCatalog() {
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
+      'Smart smooth: blender_model {prompt:"a red sports car", smart_smooth:true, smooth_angle:40}',
       'Style: blender_style {model_path:"~/blender-forge/...", style:"chrome"}',
       'Render: blender_render {prompt:"red sports car", view:"all", format:"both"}',
       'Camera: blender_camera {model_path:"~/blender-forge/red-sports-car-...", camera:"orbit"}',
@@ -2525,6 +2535,9 @@ async function toolSelftest(args, io) {
   const pbrDiff = pbrSat(pbrBall(0, 0.95));
   const smoothCube = buildModel({ prompt: 'a red cube', kind: 'cube', smooth: true });
   const smoothCar = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', smooth: true });
+  const smartCube = buildModel({ prompt: 'a red cube', kind: 'cube', smart_smooth: true });
+  const smartCar = buildModel({ prompt: 'a red sports car', kind: 'car', style: 'sports', smart_smooth: true });
+  const smartAxisAligned = (() => { for (const g of smartCube.groups) for (let i = 0; i < g.normals.length; i += 3) { if (Math.max(Math.abs(g.normals[i]), Math.abs(g.normals[i + 1]), Math.abs(g.normals[i + 2])) < 0.99) return false; } return true; })();
   const recipeCheck = applyStyleRecipe({ recipe: 'rusty' });
   const qr3dCheck = buildQr3dModel('Blender Forge');
   const heightCheck = buildHeightfieldModel(proceduralHeights(10, 42), 10, {});
@@ -2609,6 +2622,8 @@ async function toolSelftest(args, io) {
     pbr_metal: pbrShiny.sat > pbrRough.sat && pbrShiny.avg < pbrDiff.avg,
     pbr_preview: html.includes('fresnelF') && html.includes('uMetallic'),
     smooth_cube: smoothCube.smooth === true && smoothCube.vertices === 8 && smoothCube.triangles === 12,
+    smart_cube: smartCube.smartSmooth === 35 && smartCube.vertices === 24 && smartAxisAligned,
+    smart_car: smartCar.smartSmooth === 35 && smartCar.vertices > smoothCar.vertices && smartCar.vertices < model.vertices,
     smooth_car: smoothCar.smooth === true && smoothCar.triangles <= model.triangles && smoothCar.triangles > 0 && smoothCar.vertices < model.vertices,
     bloom_glow: bloomNeighbour > bloomBefore,
     grade_vivid: gradePx[0] > 200 && gradePx[0] - gradePx[2] > 140,

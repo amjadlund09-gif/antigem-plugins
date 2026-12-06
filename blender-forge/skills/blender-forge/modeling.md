@@ -153,3 +153,16 @@ Metallic/roughness come from each material group (Material Lab presets, paints,
 imports). Roughness near 0 gives tight highlights; near 1 spreads them out.
 The GLB/OBJ files are unchanged — they always carried metallic/roughness factors;
 only the renderers now honour them properly.
+
+### Smart smooth (`smart_smooth:true`, v2.7.0)
+
+```json
+{"tool":"blender_model","args":{"prompt":"a red sports car","smart_smooth":true,"smooth_angle":40}}
+```
+
+Angle-based smoothing: faces are unioned across shared edges only when the
+dihedral angle is at most `smooth_angle` degrees (default 35), and vertices on
+sharp edges are split so those edges stay flat. Curves (sphere, car body bends,
+cylinders) shade smooth; panel edges and cube corners stay crisp. Stored as
+`smart_smooth:<degrees>` in `scene.json` and preserved by paint/render/bake/LOD/share.
+Precedence: `smart_smooth`/`smooth_angle` beats plain `smooth:true` when both are set.
