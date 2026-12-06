@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '2.7.0';
+const PLUGIN_VERSION = '2.8.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -5040,7 +5040,7 @@ function packModelSummary(model) {
 
 /* ------------------------------------------------------------ render styles */
 
-const RENDER_STYLE_IDS = ['normal', 'clay', 'wireframe', 'xray', 'hologram'];
+const RENDER_STYLE_IDS = ['normal', 'clay', 'wireframe', 'xray', 'hologram', 'holofoil'];
 
 function normalizeRenderStyle(value) {
   const v = String(value == null ? 'normal' : value).trim().toLowerCase().replace(/_/g, '-');
@@ -5049,7 +5049,8 @@ function normalizeRenderStyle(value) {
     clay: 'clay', matte: 'clay',
     wireframe: 'wireframe', wire: 'wireframe', edges: 'wireframe',
     xray: 'xray', 'x-ray': 'xray', ghost: 'xray',
-    hologram: 'hologram', holo: 'hologram', neon: 'hologram'
+    hologram: 'hologram', holo: 'hologram', neon: 'hologram',
+    holofoil: 'holofoil', foil: 'holofoil', rainbow: 'holofoil', iridescent: 'holofoil'
   };
   return aliases[v] || 'normal';
 }
@@ -5066,6 +5067,8 @@ function applyRenderStyle(model, style) {
       g.color = '#22D3EE'; g.metallic = 0; g.roughness = 0.25; g.emissive = 1.4; g.alpha = 0.85;
     } else if (s === 'xray') {
       g.alpha = 0.32; g.metallic = 0; g.roughness = 0.4; g.emissive = Math.max(g.emissive || 0, 0.25);
+    } else if (s === 'holofoil') {
+      g.color = '#DCE9F5'; g.metallic = 0.85; g.roughness = 0.22; g.emissive = 0.12; g.alpha = 1; g.holofoil = 1;
     } else if (s === 'wireframe') {
       g.color = '#0B2530'; g.metallic = 0; g.roughness = 0.6; g.emissive = 0.5; g.alpha = 0.92;
     }
@@ -5094,9 +5097,11 @@ function drawLinePixels(pixels, w, h, x0, y0, x1, y1, rgb) {
   }
 }
 
-function drawWireframeOnPixels(pixels, w, h, model, viewId) {
+function drawWireframeOnPixels(pixels, w, h, model, viewId, spin, camOverride) {
   const preset = RENDER_VIEWS.find((v) => v.id === viewId) || RENDER_VIEWS[0];
-  const cam = rCameraFor(model, preset, w / h, 0, rModelFitPoints(model, [0]));
+  const cam = camOverride || rCameraFor(model, preset, w / h, 0, rModelFitPoints(model, [0]));
+  const spinCos = Math.cos(spin || 0), spinSin = Math.sin(spin || 0);
+  const spinCenter = model.bounds.center;
   const seen = new Set();
   for (const g of model.groups) {
     const base = hexToRgb(g.color || '#38BDF8');
@@ -5108,8 +5113,13 @@ function drawWireframeOnPixels(pixels, w, h, model, viewId) {
         const key = g.name + ':' + Math.min(ia, ib) + '-' + Math.max(ia, ib);
         if (seen.has(key)) continue;
         seen.add(key);
-        const pa = rProject(cam, g.positions[ia * 3], g.positions[ia * 3 + 1], g.positions[ia * 3 + 2], w, h);
-        const pb = rProject(cam, g.positions[ib * 3], g.positions[ib * 3 + 1], g.positions[ib * 3 + 2], w, h);
+        const spinPt = (vi) => {
+          const dx = g.positions[vi * 3] - spinCenter[0], dz = g.positions[vi * 3 + 2] - spinCenter[2];
+          return [spinCenter[0] + dx * spinCos + dz * spinSin, g.positions[vi * 3 + 1], spinCenter[2] - dx * spinSin + dz * spinCos];
+        };
+        const pa3 = spinPt(ia), pb3 = spinPt(ib);
+        const pa = rProject(cam, pa3[0], pa3[1], pa3[2], w, h);
+        const pb = rProject(cam, pb3[0], pb3[1], pb3[2], w, h);
         if (!pa || !pb) continue;
         drawLinePixels(pixels, w, h, pa.x, pa.y, pb.x, pb.y, rgb);
       }
@@ -5794,6 +5804,8 @@ async function toolHero(args, io) {
     grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
     fog: a.fog, fog_density: a.fog_density,
     ink: a.ink, pixelate: a.pixelate,
+    glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
+    passMode: a.pass_mode, depthMap: a.depth_map,
     weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
   });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
@@ -6307,6 +6319,7 @@ async function toolBrand(args, io) {
     grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
     fog: a.fog, fog_density: a.fog_density,
     ink: a.ink, pixelate: a.pixelate,
+    glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
     weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
   });
   const pixels = still.views[0].pixels;
@@ -6454,6 +6467,7 @@ async function toolMeasure(args, io) {
 
 function normalizeRecipe(value) {
   const v = String(value == null ? '' : value).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (v === 'auto' || v === 'seasonal' || v === 'season') return seasonalRecipeId();
   const aliases = {
     showroom: 'showroom', glossy: 'showroom',
     rusty: 'rusty', junkyard: 'rusty', rust: 'rusty',
@@ -7330,8 +7344,30 @@ async function toolLodDemo(args, io) {
 /* ===== 40-deca2.js ===== */
 
 /* Deca Pack 2 (v2.6.0): photo composite, panorama, waveform sculpture,
-   snow globe, compare card, filament estimator, AR marker and diorama base.
-   (Ink outline + pixelate live in 45-render.js post effects.) */
+   snow globe, compare card, filament estimator, AR marker, diorama base. */
+
+function seasonalRecipeId(date) {
+  const d = date || new Date();
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  if (md >= 1018 && md <= 1115) return 'showroom';
+  if (md >= 301 && md <= 331) return 'toy';
+  if (md >= 1201 && md <= 1231) return 'matte';
+  if (md >= 401 && md <= 430) return 'showroom';
+  if (md >= 701 && md <= 930) return 'matte';
+  return 'cyberpunk';
+}
+
+function seasonalInfo(date) {
+  const d = date || new Date();
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  let season = 'Default';
+  if (md >= 1018 && md <= 1115) season = 'Diwali window';
+  else if (md >= 301 && md <= 331) season = 'Holi window';
+  else if (md >= 1201) season = 'Christmas window';
+  else if (md >= 401 && md <= 430) season = 'Eid window (approx)';
+  else if (md >= 701 && md <= 930) season = 'Monsoon';
+  return { season, recipe: seasonalRecipeId(d), date: d.toISOString().slice(0, 10) };
+}
 
 function fillRectPx(pixels, w, h, x, y, rw, rh, rgb, alpha) {
   const a = alpha == null ? 255 : clamp(Math.round(alpha), 0, 255);
@@ -7351,7 +7387,7 @@ function fillRectPx(pixels, w, h, x, y, rw, rh, rgb, alpha) {
   }
 }
 
-function decodePngPixels(bytes) {
+function decodePngRgba(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];
   for (let i = 0; i < 8; i++) if (b[i] !== sig[i]) throw new Error('Not a PNG file');
@@ -7403,25 +7439,19 @@ function decodePngPixels(bytes) {
       recon[y * stride + x] = (filt + pred) & 255;
     }
   }
-  return { width, height, channels, colorType, palette, data: recon };
-}
-
-function decodePngRgba(bytes) {
-  const img = decodePngPixels(bytes);
-  const { width, height, channels, colorType, palette, data } = img;
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let p = 0; p < width * height; p++) {
     const o = p * channels, t = p * 4;
-    if (colorType === 0) { rgba[t] = rgba[t + 1] = rgba[t + 2] = data[o]; rgba[t + 3] = 255; }
+    if (colorType === 0) { rgba[t] = rgba[t + 1] = rgba[t + 2] = recon[o]; rgba[t + 3] = 255; }
     else if (colorType === 3) {
-      const idx = data[o] * 3;
-      rgba[t] = palette ? (palette[idx] || 0) : data[o];
-      rgba[t + 1] = palette ? (palette[idx + 1] || 0) : data[o];
-      rgba[t + 2] = palette ? (palette[idx + 2] || 0) : data[o];
+      const idx = recon[o] * 3;
+      rgba[t] = palette ? (palette[idx] || 0) : recon[o];
+      rgba[t + 1] = palette ? (palette[idx + 1] || 0) : recon[o];
+      rgba[t + 2] = palette ? (palette[idx + 2] || 0) : recon[o];
       rgba[t + 3] = 255;
-    } else if (colorType === 4) { rgba[t] = rgba[t + 1] = rgba[t + 2] = data[o]; rgba[t + 3] = data[o + 1]; }
-    else if (colorType === 2) { rgba[t] = data[o]; rgba[t + 1] = data[o + 1]; rgba[t + 2] = data[o + 2]; rgba[t + 3] = 255; }
-    else { rgba[t] = data[o]; rgba[t + 1] = data[o + 1]; rgba[t + 2] = data[o + 2]; rgba[t + 3] = data[o + 3]; }
+    } else if (colorType === 4) { rgba[t] = rgba[t + 1] = rgba[t + 2] = recon[o]; rgba[t + 3] = recon[o + 1]; }
+    else if (colorType === 2) { rgba[t] = recon[o]; rgba[t + 1] = recon[o + 1]; rgba[t + 2] = recon[o + 2]; rgba[t + 3] = 255; }
+    else { rgba[t] = recon[o]; rgba[t + 1] = recon[o + 1]; rgba[t + 2] = recon[o + 2]; rgba[t + 3] = recon[o + 3]; }
   }
   return { width, height, rgba };
 }
@@ -7503,7 +7533,7 @@ function estimateFilament(model, opts) {
   const volumeM3 = Math.abs(vol6) / 6;
   const matKey = String(o.material || 'pla').toLowerCase();
   const densities = { pla: 1.24, abs: 1.04, petg: 1.27, tpu: 1.21, resin: 1.1 };
-  const density = densities[matKey] || clamp(Number(o.density) || 1.24, 0.5, 3);
+  const density = o.density != null ? clamp(Number(o.density) || 1.24, 0.5, 3) : (densities[matKey] || 1.24);
   const infill = o.infill == null ? 0.2 : clamp(Number(o.infill) || 0, 0, 1);
   const volumeCm3 = volumeM3 * 1e6 * (1 - infill);
   const grams = volumeCm3 * density;
@@ -7528,7 +7558,7 @@ function estimateFilament(model, opts) {
   };
 }
 
-function meshToGroup(mesh, name, color, extra) {
+function meshToGroup40(mesh, name, color, extra) {
   const e = extra || {};
   return {
     name, color,
@@ -7540,15 +7570,15 @@ function meshToGroup(mesh, name, color, extra) {
   };
 }
 
-/* ------------------------------------------------------------------ tools */
+/* ------------------------------------------------------------------- tools */
 
 async function toolComposite(args, io) {
   const a = args || {};
   const photoPath = String(a.photo_path || a.file_path || a.image_path || a.photo || '').trim();
   if (!photoPath) throw new Error('Provide photo_path (PNG photo to composite onto).');
+  if (!/\.png$/i.test(photoPath)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + photoPath);
   const bytes = await readBytesForZip(io, photoPath);
   if (!bytes.length) throw new Error('Could not read photo file: ' + photoPath);
-  if (!/\.png$/i.test(photoPath)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + photoPath);
   const photo = decodePngRgba(bytes);
   const loaded = await packLoadModel(a, io);
   const model = loaded.model;
@@ -7669,9 +7699,9 @@ function buildWaveModel(envelope, opts) {
     if (!meshes[b].idx.length) continue;
     const t = bands === 1 ? 0 : b / (bands - 1);
     const col = rgbToHex([low[0] + (high[0] - low[0]) * t, low[1] + (high[1] - low[1]) * t, low[2] + (high[2] - low[2]) * t]);
-    groups.push(meshToGroup(meshes[b], 'wave_' + b, col, { roughness: 0.55, metallic: 0.1 }));
+    groups.push(meshToGroup40(meshes[b], 'wave_' + b, col, { roughness: 0.55, metallic: 0.1 }));
   }
-  groups.push(meshToGroup(baseMesh, 'wave_base', '#15171C', { roughness: 0.7, metallic: 0.2 }));
+  groups.push(meshToGroup40(baseMesh, 'wave_base', '#15171C', { roughness: 0.7, metallic: 0.2 }));
   const proto = {
     name: o.name || 'Waveform Sculpture', kind: 'abstract', style: 'default',
     color: o.color_high || '#22D3EE', accent: o.color_low || '#3B82F6',
@@ -7754,7 +7784,7 @@ function buildSnowGlobeModel(model, opts) {
   }
   const glassMesh = new Mesh('globe_glass');
   addSphere(glassMesh, [0, cy, 0], R, 28, 18);
-  groups.push(meshToGroup(glassMesh, 'globe_glass', '#BFE3FF', { roughness: 0.08, metallic: 0, emissive: 0.05, alpha: 0.16 }));
+  groups.push(meshToGroup40(glassMesh, 'globe_glass', '#BFE3FF', { roughness: 0.08, metallic: 0, emissive: 0.05, alpha: 0.16 }));
   const snowMesh = new Mesh('globe_snow');
   const rnd = mulberry32(packHashSeed(o.seed == null ? 7 : o.seed));
   const flakes = clamp(Math.round(Number(o.flakes) || 220), 20, 1200);
@@ -7767,12 +7797,12 @@ function buildSnowGlobeModel(model, opts) {
     addBox(snowMesh, [x, y, z], [fs, fs, fs]);
     placed++;
   }
-  groups.push(meshToGroup(snowMesh, 'globe_snow', '#FFFFFF', { roughness: 0.9, metallic: 0 }));
+  groups.push(meshToGroup40(snowMesh, 'globe_snow', '#FFFFFF', { roughness: 0.9, metallic: 0 }));
   const baseMesh = new Mesh('globe_base');
   addCylinder(baseMesh, [0, baseH / 2, 0], R * 1.08, baseH, 'y', 28);
   addTorus(baseMesh, [0, baseH, 0], R * 0.98, R * 0.07, 28, 10, 'y');
-  groups.push(meshToGroup(baseMesh, 'globe_base', '#8B5A2B', { roughness: 0.7, metallic: 0.05 }));
-  const proto = Object.assign({}, model, { name: (o.name || model.name + ' Snow Globe') });
+  groups.push(meshToGroup40(baseMesh, 'globe_base', '#8B5A2B', { roughness: 0.7, metallic: 0.05 }));
+  const proto = Object.assign({}, model, { name: o.name || model.name + ' Snow Globe' });
   const combined = modelStatsFromGroups(proto, mergeGroupList(groups));
   combined.imported = true;
   combined.imported_source = {
@@ -7868,7 +7898,26 @@ async function toolCompare(args, io) {
 async function toolEstimate(args, io) {
   const a = args || {};
   const loaded = await packLoadModel(a, io);
-  const est = estimateFilament(loaded.model, {
+  let model = loaded.model;
+  let scaleInfo = null;
+  const targetH = a.target_height_mm != null ? Number(a.target_height_mm) : null;
+  const targetW = a.target_width_mm != null ? Number(a.target_width_mm) : null;
+  const targetD = a.target_depth_mm != null ? Number(a.target_depth_mm) : null;
+  if (targetH || targetW || targetD) {
+    const b = model.bounds.size;
+    let factor = Infinity;
+    if (targetH) factor = Math.min(factor, (targetH / 1000) / Math.max(b[1], 1e-9));
+    if (targetW) factor = Math.min(factor, (targetW / 1000) / Math.max(b[0], 1e-9));
+    if (targetD) factor = Math.min(factor, (targetD / 1000) / Math.max(b[2], 1e-9));
+    if (!Number.isFinite(factor) || factor <= 0) throw new Error('Invalid target size for print fit');
+    model = impScaleModel(model, factor);
+    scaleInfo = {
+      factor: round(factor, 6),
+      target_height_mm: targetH, target_width_mm: targetW, target_depth_mm: targetD,
+      size_mm: model.bounds.size.map((v) => round(v * 1000, 2))
+    };
+  }
+  const est = estimateFilament(model, {
     material: a.material, density: a.density, infill: a.infill,
     filament_mm: a.filament_mm, print_rate_mm3_s: a.print_rate_mm3_s,
     price_per_kg: a.price_per_kg, currency: a.currency
@@ -7878,24 +7927,31 @@ async function toolEstimate(args, io) {
   files.estimate_json = await writeText(io, dir + '/estimate.json', JSON.stringify({
     format: 'blender-forge-filament-estimate', version: 1, plugin_version: PLUGIN_VERSION,
     name: loaded.model.name, created_at: timestamp(), estimate: est,
-    model: packModelSummary(loaded.model)
+    print_fit: scaleInfo,
+    model: packModelSummary(model)
   }, null, 2));
+  if (scaleInfo) {
+    const mmModel = impScaleModel(model, 1000);
+    files.print_stl = await writeBinary(io, dir + '/model-print.stl', exportSTL(mmModel));
+  }
   files.readme = await writeText(io, dir + '/README-ESTIMATE.txt', [
     'BLENDER FORGE — FILAMENT ESTIMATE',
     '='.repeat(48), '',
-    'Model   : ' + loaded.model.name + ' (' + loaded.model.triangles + ' tris)',
+    'Model   : ' + loaded.model.name + ' (' + model.triangles + ' tris)',
     'Material: ' + est.material + ' (' + est.density_g_cm3 + ' g/cm3), infill ' + Math.round(est.infill * 100) + '%',
+    scaleInfo ? 'Print fit : scaled x' + scaleInfo.factor + ' to ' + scaleInfo.size_mm.join(' x ') + ' mm (model-print.stl is in millimetres)' : '',
     'Solid volume : ' + est.volume_cm3_solid + ' cm3 (surface ' + est.surface_area_m2 + ' m2)',
     'Filament used: ' + est.grams + ' g  (' + est.filament_m + ' m of filament)',
     'Print time   : ~' + est.time_h + ' h at ' + (a.print_rate_mm3_s || 8) + ' mm3/s',
     'Cost         : ' + est.currency + est.cost,
     '', est.note,
     '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
-  ].join('\n'));
+  ].filter((l) => l !== '').join('\n'));
   return {
     success: true,
-    model: packModelSummary(loaded.model),
+    model: packModelSummary(model),
     estimate: est,
+    print_fit: scaleInfo,
     files, folder: dir, downloads: null,
     next_steps: ['Check estimate.json before printing — adjust infill/material for a better guess.']
   };
@@ -7909,10 +7965,6 @@ async function toolMarker(args, io) {
   let qr;
   try { qr = qrEncode(payload); }
   catch (e) { throw new Error('Marker payload rejected: ' + (e && e.message ? e.message : e)); }
-  let enc;
-  try { enc = qrEncodePng(payload, { scale: 2 }); }
-  catch (e) { throw new Error('Marker payload rejected: ' + (e && e.message ? e.message : e)); }
-  void enc;
   const W = clamp(Math.round(Number(a.width) || 1240), 600, 2400);
   const H = Math.round(W * 1.414);
   const pixels = new Uint8Array(W * H * 4);
@@ -7923,7 +7975,6 @@ async function toolMarker(args, io) {
   fillRectPx(pixels, W, H, 12, H - 22, W - 24, 10, black);
   fillRectPx(pixels, W, H, 12, 12, 10, H - 24, black);
   fillRectPx(pixels, W, H, W - 22, 12, 10, H - 24, black);
-  // finder squares (3 corners)
   const finder = (fx, fy) => {
     fillRectPx(pixels, W, H, fx, fy, 92, 92, black);
     fillRectPx(pixels, W, H, fx + 14, fy + 14, 64, 64, [1, 1, 1]);
@@ -7931,9 +7982,8 @@ async function toolMarker(args, io) {
   };
   finder(36, 36); finder(W - 128, 36); finder(36, H - 128);
   const title = String(a.title || a.name || model.name).toUpperCase();
-  const titleScale = clamp(Math.floor((W - 260) / Math.max(1, pixelTextWidth(title, 1))), 1, 8);
+  const titleScale = clamp(Math.floor((W - 280) / Math.max(1, pixelTextWidth(title, 1))), 1, 8);
   drawPixelText(pixels, W, H, title, Math.round((W - pixelTextWidth(title, titleScale)) / 2), 52, titleScale, black);
-  // model render inset
   const imgW = Math.round(W * 0.72), imgH = Math.round(imgW * 0.62);
   const imgX = Math.round((W - imgW) / 2), imgY = 150;
   try {
@@ -7945,14 +7995,12 @@ async function toolMarker(args, io) {
   } catch (e) { /* render optional */ }
   fillRectPx(pixels, W, H, imgX - 6, imgY - 6, imgW + 12, 6, accent);
   fillRectPx(pixels, W, H, imgX - 6, imgY + imgH, imgW + 12, 6, accent);
-  // QR code
   const qrScale = clamp(Math.floor(340 / Math.max(1, qr.size + 4)), 2, 14);
   const qrTotal = (qr.size + 4) * qrScale;
   const qrX = Math.round((W - qrTotal) / 2), qrY = imgY + imgH + 36;
-  qrDrawOnImage(pixels, W, H, qr.modules, qrX, qrY, qrScale, 2);
+  qrDrawOnImage(pixels, W, H, qr.modules, qrX - 2 * qrScale, qrY - 2 * qrScale, qrScale, 2);
   const instr = 'SCAN TO OPEN';
-  const instrScale = 3;
-  drawPixelText(pixels, W, H, instr, Math.round((W - pixelTextWidth(instr, instrScale)) / 2), qrY + qrTotal + 24, instrScale, black);
+  drawPixelText(pixels, W, H, instr, Math.round((W - pixelTextWidth(instr, 3)) / 2), qrY + qrTotal + 24, 3, black);
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const files = {};
   files.marker_png = await writeBinary(io, dir + '/marker.png', rEncodePNG(W, H, pixels));
@@ -7984,10 +8032,10 @@ function buildDioramaModel(model, opts) {
   }
   const soilMesh = new Mesh('dio_soil');
   addCylinder(soilMesh, [0, baseH / 2, 0], R, baseH, 'y', 36);
-  groups.push(meshToGroup(soilMesh, 'dio_soil', '#6B4A2F', { roughness: 0.95 }));
+  groups.push(meshToGroup40(soilMesh, 'dio_soil', '#6B4A2F', { roughness: 0.95 }));
   const grassMesh = new Mesh('dio_grass');
   addCylinder(grassMesh, [0, baseH + grassH / 2, 0], R * 0.99, grassH, 'y', 36);
-  groups.push(meshToGroup(grassMesh, 'dio_grass', '#3E9B4F', { roughness: 0.95 }));
+  groups.push(meshToGroup40(grassMesh, 'dio_grass', '#3E9B4F', { roughness: 0.95 }));
   const rnd = mulberry32(packHashSeed(o.seed == null ? 99 : o.seed));
   const rockMesh = new Mesh('dio_rocks');
   for (let i = 0; i < 7; i++) {
@@ -7996,8 +8044,7 @@ function buildDioramaModel(model, opts) {
     const s = 0.05 + rnd() * 0.09;
     addBox(rockMesh, [Math.cos(ang) * rr, baseH + grassH + s * 0.25, Math.sin(ang) * rr], [s * 1.6, s, s * 1.2], [0, rnd() * 3, 0]);
   }
-  if (rockMesh.idx.length) groups.push(meshToGroup(rockMesh, 'dio_rocks', '#7A828E', { roughness: 0.9 }));
-  // mini trees around the edge
+  if (rockMesh.idx.length) groups.push(meshToGroup40(rockMesh, 'dio_rocks', '#7A828E', { roughness: 0.9 }));
   const tree = buildModel({ prompt: 'a pine tree', kind: 'tree', color: '#2F9E44' });
   const treeScale = (R * 0.55) / Math.max(tree.bounds.size[1], 1e-6);
   for (let i = 0; i < 3; i++) {
@@ -8172,7 +8219,7 @@ const MODEL = __DATA__;
   const modelProg = program(
     'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uProj, uView, uModel; uniform mat3 uNormal; varying vec3 vNormal; varying vec3 vWorld;' +
     'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; vNormal = normalize(uNormal * aNormal); gl_Position = uProj * uView * wp; }',
-    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive; uniform float uMetallic; uniform float uRoughness;' +
+    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive; uniform float uMetallic; uniform float uRoughness; uniform float uHolofoil;' +
     'float geomG(float ndx, float k){ return ndx / (ndx * (1.0 - k) + k); }' +
     'vec3 fresnelF(vec3 f0, float vdh){ float f5 = pow(1.0 - vdh, 5.0); return f0 + (1.0 - f0) * f5; }' +
     'vec3 envCol(vec3 r, float rough){ float t = clamp(r.y * 0.5 + 0.5, 0.0, 1.0); vec3 c = t < 0.5 ? mix(vec3(0.16,0.14,0.12), vec3(0.55,0.62,0.72), t * 2.0) : mix(vec3(0.55,0.62,0.72), vec3(0.22,0.38,0.68), (t - 0.5) * 2.0); return mix(c, vec3(0.32,0.36,0.42), rough * 0.65); }' +
@@ -8184,7 +8231,7 @@ const MODEL = __DATA__;
     ' vec3 col = alb * (1.0 - metal) * amb;' +
     ' col += pbrLight(N, V, L1, ndv, alb, f0, metal, a2, k, 1.0);' +
     ' col += pbrLight(N, V, L2, ndv, alb, f0, metal, a2, k, 0.38);' +
-    ' vec3 R = reflect(-V, N); col += fresnelF(f0, ndv) * envCol(R, rough) * (1.0 - rough * 0.25) * 0.85;' +
+    ' vec3 R = reflect(-V, N); vec3 envC = envCol(R, rough); if (uHolofoil > 0.5) { float hue = fract(R.y * 0.35 + (1.0 - ndv) * 0.55 + (vWorld.x + vWorld.z) * 0.04); envC = mix(envC, 0.5 + 0.5 * cos(6.2831 * (hue + vec3(0.0, 0.33, 0.67))), 0.9); } col += fresnelF(f0, ndv) * envC * (1.0 - rough * 0.25) * 0.85;' +
     ' col += alb * uEmissive * 1.6;' +
     ' col = pow(col, vec3(0.4545)); gl_FragColor = vec4(col, uAlpha); }'
   );
@@ -8201,7 +8248,7 @@ const MODEL = __DATA__;
     proj: gl.getUniformLocation(modelProg, 'uProj'), view: gl.getUniformLocation(modelProg, 'uView'),
     model: gl.getUniformLocation(modelProg, 'uModel'), normal: gl.getUniformLocation(modelProg, 'uNormal'),
     color: gl.getUniformLocation(modelProg, 'uColor'), cam: gl.getUniformLocation(modelProg, 'uCam'),
-    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive'), metallic: gl.getUniformLocation(modelProg, 'uMetallic'), roughness: gl.getUniformLocation(modelProg, 'uRoughness')
+    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive'), metallic: gl.getUniformLocation(modelProg, 'uMetallic'), roughness: gl.getUniformLocation(modelProg, 'uRoughness'), holofoil: gl.getUniformLocation(modelProg, 'uHolofoil')
   };
   const G = { proj: gl.getUniformLocation(gridProg, 'uProj'), view: gl.getUniformLocation(gridProg, 'uView'), color: gl.getUniformLocation(gridProg, 'uColor') };
   const S = { proj: gl.getUniformLocation(shadowProg, 'uProj'), view: gl.getUniformLocation(shadowProg, 'uView') };
@@ -8214,7 +8261,7 @@ const MODEL = __DATA__;
     const pos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
     const nrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
     const idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.indices), gl.STATIC_DRAW);
-    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0, metallic: g.metallic == null ? 0 : g.metallic, roughness: g.roughness == null ? 0.5 : g.roughness };
+    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0, metallic: g.metallic == null ? 0 : g.metallic, roughness: g.roughness == null ? 0.5 : g.roughness, holofoil: g.holofoil ? 1 : 0 };
   }
   const groups = MODEL.groups.map(buildGroup).sort(function (a, b) { return a.alpha - b.alpha; });
 
@@ -8476,6 +8523,7 @@ const MODEL = __DATA__;
       gl.uniform1f(U.emissive, g.emissive);
       gl.uniform1f(U.metallic, g.metallic == null ? 0 : g.metallic);
       gl.uniform1f(U.roughness, g.roughness == null ? 0.5 : g.roughness);
+      gl.uniform1f(U.holofoil, g.holofoil ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
     }
     requestAnimationFrame(draw);
@@ -8886,7 +8934,7 @@ function rShadowTriangle(target, a, b, c, aa, ab, ac) {
   }
 }
 
-function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle) {
+function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle, flatPass) {
   const fogD = clamp(Number(fogDensity) || 0, 0, 0.6);
   const fogRgb = background === 'light' ? [0.82, 0.83, 0.84]
     : (background === 'dark' || background === 'transparent') ? [0.015, 0.025, 0.045]
@@ -8906,7 +8954,8 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
   const eye = cam.eye;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (const g of model.groups) {
+    for (let gi = 0; gi < model.groups.length; gi++) {
+      const g = model.groups[gi];
       const alpha = g.alpha == null ? 1 : g.alpha;
       const transparent = alpha < 0.999;
       if (pass === 0 ? transparent : !transparent) continue;
@@ -9010,6 +9059,13 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
             let ndv = nx * vx + ny * vy + nz * vz;
             if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
 
+            let directOut = null;
+            if (flatPass === 'id') {
+              const pal = RENDER_ID_PALETTE[gi % RENDER_ID_PALETTE.length];
+              directOut = [Math.round(pal[0] * 255), Math.round(pal[1] * 255), Math.round(pal[2] * 255)];
+            } else if (flatPass === 'normal') {
+              directOut = [Math.round((nx * 0.5 + 0.5) * 255), Math.round((ny * 0.5 + 0.5) * 255), Math.round((nz * 0.5 + 0.5) * 255)];
+            }
             // PBR: hemisphere ambient + GGX direct lights + Fresnel environment reflections.
             const hemiMix = clamp(ny * 0.5 + 0.5, 0, 1);
             const ambR = 0.14 + 0.26 * hemiMix + lightBoost;
@@ -9045,7 +9101,19 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
               const rx = 2 * ndv * nx - vx, ry = 2 * ndv * ny - vy;
               const t = clamp(ry * 0.5 + 0.5, 0, 1);
               let er, eg, eb;
-              if (t < 0.5) { const k = t * 2; er = 0.16 + 0.39 * k; eg = 0.14 + 0.48 * k; eb = 0.12 + 0.60 * k; }
+              if (g.holofoil) {
+                const hue = ((ry * 0.5 + 0.5) * 0.65 + (1 - ndv) * 0.55 + (wx + wz) * 0.04) % 1;
+                const hh = ((hue % 1) + 1) % 1;
+                const seg = hh * 6;
+                const si = Math.floor(seg) % 6, ff = seg - Math.floor(seg);
+                const one = 0.92, zero = 0.12;
+                if (si === 0) { er = one; eg = zero + (one - zero) * ff; eb = zero; }
+                else if (si === 1) { er = one - (one - zero) * ff; eg = one; eb = zero; }
+                else if (si === 2) { er = zero; eg = one; eb = zero + (one - zero) * ff; }
+                else if (si === 3) { er = zero; eg = one - (one - zero) * ff; eb = one; }
+                else if (si === 4) { er = zero + (one - zero) * ff; eg = zero; eb = one; }
+                else { er = one; eg = zero; eb = one - (one - zero) * ff; }
+              } else if (t < 0.5) { const k = t * 2; er = 0.16 + 0.39 * k; eg = 0.14 + 0.48 * k; eb = 0.12 + 0.60 * k; }
               else { const k = (t - 0.5) * 2; er = 0.55 - 0.33 * k; eg = 0.62 - 0.24 * k; eb = 0.72 - 0.04 * k; }
               const blur = roughness * 0.65;
               er += (0.32 - er) * blur; eg += (0.36 - eg) * blur; eb += (0.42 - eb) * blur;
@@ -9066,10 +9134,15 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
               cb += (fogRgb[2] - cb) * ff;
             }
 
-            let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
-            let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
-            let ixb = (cb * 2048) | 0; if (ixb < 0) ixb = 0; else if (ixb > 4095) ixb = 4095;
-            const sr = RENDER_GAMMA[ixr], sg = RENDER_GAMMA[ixg], sb = RENDER_GAMMA[ixb];
+            let sr, sg, sb;
+            if (directOut) {
+              sr = directOut[0]; sg = directOut[1]; sb = directOut[2];
+            } else {
+              let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
+              let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
+              let ixb = (cb * 2048) | 0; if (ixb < 0) ixb = 0; else if (ixb > 4095) ixb = 4095;
+              sr = RENDER_GAMMA[ixr]; sg = RENDER_GAMMA[ixg]; sb = RENDER_GAMMA[ixb];
+            }
             const o = di * 4;
             if (opaque) {
               target.color[o] = sr; target.color[o + 1] = sg; target.color[o + 2] = sb; target.color[o + 3] = 255;
@@ -9455,6 +9528,10 @@ function rEncodeGIF(frames, width, height, fps, palette) {
 /* ------------------------------------------------------------ post effects */
 
 const RENDER_GRADES = ['normal', 'filmic', 'vivid', 'cinematic', 'pastel', 'noir'];
+const RENDER_ID_PALETTE = [
+  [1, 0, 0], [0, 1, 0], [0, 0.45, 1], [1, 0.84, 0],
+  [0.67, 0, 1], [0, 0.72, 0.83], [1, 0.43, 0], [0.55, 0.43, 0.39]
+];
 const RENDER_WEATHERS = ['rain', 'snow', 'dust'];
 
 function normalizeWeather(value) {
@@ -9660,6 +9737,62 @@ function rApplyPixelate(pixels, w, h, cells) {
   return out;
 }
 
+function rApplyGlitch(pixels, w, h, opts) {
+  const o = opts || {};
+  const amount = clamp(typeof o === 'number' ? o : (o.amount == null ? 0.6 : Number(o.amount) || 0), 0, 2);
+  if (amount <= 0) return pixels;
+  const rnd = rWeatherRng(o.seed == null ? 777 : o.seed);
+  const src = new Uint8Array(pixels);
+  const shift = Math.max(1, Math.round(2 * amount));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const ir = (y * w + clamp(x - shift, 0, w - 1)) * 4;
+      const ib = (y * w + clamp(x + shift, 0, w - 1)) * 4;
+      pixels[i] = src[ir];
+      pixels[i + 2] = src[ib + 2];
+    }
+  }
+  const slices = 2 + Math.round(amount * 6);
+  for (let sIdx = 0; sIdx < slices; sIdx++) {
+    const y0 = Math.floor(rnd() * Math.max(1, h - 4));
+    const hh = 1 + Math.floor(rnd() * Math.max(2, h / 14));
+    const dx = Math.round((rnd() - 0.5) * w * 0.09 * amount);
+    if (!dx) continue;
+    for (let y = y0; y < Math.min(h, y0 + hh); y++) {
+      const row = new Uint8Array(pixels.subarray((y * w) * 4, (y * w + w) * 4));
+      for (let x = 0; x < w; x++) {
+        const sx = clamp(x - dx, 0, w - 1);
+        const di = (y * w + x) * 4, si = sx * 4;
+        pixels[di] = row[si]; pixels[di + 1] = row[si + 1]; pixels[di + 2] = row[si + 2];
+      }
+    }
+  }
+  return pixels;
+}
+
+function rApplyFilm(pixels, w, h, opts) {
+  const o = opts || {};
+  const grain = clamp(Number(o.grain == null ? 0.07 : o.grain) || 0, 0, 0.35);
+  const vignette = clamp(Number(o.vignette == null ? 0.32 : o.vignette) || 0, 0, 0.9);
+  const seed = Math.round(Number(o.seed == null ? 4242 : o.seed)) || 4242;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let hsh = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 974634);
+      hsh = Math.imul(hsh ^ (hsh >>> 13), 1274126177);
+      const n = (((hsh ^ (hsh >>> 16)) >>> 0) / 4294967295 - 0.5) * 2;
+      const dx = (x / Math.max(1, w) - 0.5) * 2, dy = (y / Math.max(1, h) - 0.5) * 2;
+      const d2 = dx * dx + dy * dy;
+      const vig = 1 - vignette * clamp((d2 - 0.45) / 1.1, 0, 1);
+      for (let c = 0; c < 3; c++) {
+        pixels[i + c] = clamp(Math.round((pixels[i + c] + n * grain * 255) * vig), 0, 255);
+      }
+    }
+  }
+  return pixels;
+}
+
 function rDownsampleDepth(src, sw, sh, dw, dh) {
   const out = new Float32Array(dw * dh);
   const sx = sw / dw, sy = sh / dh;
@@ -9718,18 +9851,34 @@ function rRenderStills(model, opts) {
     target.color.set(bgBig);
     target.depth.fill(2);
     if (o.shadow !== false) rDrawShadow(target, model, cam);
-    rDrawModel(target, model, cam, 0, bg, fogDensity, o.light_angle || 0);
+    rDrawModel(target, model, cam, 0, bg, fogDensity, o.light_angle || 0, o.passMode || null);
     let pixels = rDownsample(target.color, iw, ih, width, height);
-    if (o.dof) {
+    let depthPixels = null;
+    if (o.dof || o.depthMap) {
       const depth = rDownsampleDepth(target.depth, iw, ih, width, height);
-      pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
+      if (o.depthMap) {
+        let mn = Infinity, mx = -Infinity;
+        for (const d of depth) { if (d < 1.99) { if (d < mn) mn = d; if (d > mx) mx = d; } }
+        if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
+        depthPixels = new Uint8Array(width * height * 4);
+        for (let pi = 0; pi < depth.length; pi++) {
+          const d = depth[pi];
+          const v = d >= 1.99 ? 0 : Math.round(255 * (1 - clamp((d - mn) / Math.max(1e-6, mx - mn), 0, 1)));
+          depthPixels[pi * 4] = v; depthPixels[pi * 4 + 1] = v; depthPixels[pi * 4 + 2] = v; depthPixels[pi * 4 + 3] = 255;
+        }
+      }
+      if (o.dof && !o.passMode) pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
     }
-    if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
-    if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
-    if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
-    if (o.weather) pixels = rApplyWeather(pixels, width, height, o.weather, { seed: o.weather_seed, amount: o.weather_amount });
-    if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
-    out.push({ view: id, pixels });
+    if (!o.passMode) {
+      if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
+      if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
+      if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
+      if (o.weather) pixels = rApplyWeather(pixels, width, height, o.weather, { seed: o.weather_seed, amount: o.weather_amount });
+      if (o.glitch) pixels = rApplyGlitch(pixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: o.glitch_seed });
+      if (o.film) pixels = rApplyFilm(pixels, width, height, typeof o.film === 'object' ? o.film : {});
+      if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
+    }
+    out.push({ view: id, pixels, depthPixels });
   }
   return { width, height, background: bg, grade, fog: fogDensity, views: out };
 }
@@ -9759,7 +9908,10 @@ function rRenderTurntable(model, opts) {
     if (o.shadow !== false) rDrawShadow(target, model, cam);
     rDrawModel(target, model, cam, spin, bg, o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6), o.light_angle || 0);
     let framePixels = rDownsample(target.color, iw, ih, width, height);
+    if (o.wireframe) framePixels = drawWireframeOnPixels(framePixels, width, height, model, 'hero', spin, cam);
     if (o.ink) framePixels = rApplyInk(framePixels, width, height, o.ink === true ? 1 : o.ink);
+    if (o.glitch) framePixels = rApplyGlitch(framePixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: (Number(o.glitch_seed) || 777) + f * 13 });
+    if (o.film) framePixels = rApplyFilm(framePixels, width, height, typeof o.film === 'object' ? Object.assign({}, o.film, { seed: (o.film.seed || 4242) + f }) : { seed: 4242 + f });
     if (o.weather) framePixels = rApplyWeather(framePixels, width, height, o.weather, { seed: (Number(o.weather_seed) || 12345) + f * 7, amount: o.weather_amount });
     if (o.pixelate) framePixels = rApplyPixelate(framePixels, width, height, o.pixelate);
     frames.push(normalizeRenderGrade(o.grade) === 'normal' ? framePixels : rApplyGrade(framePixels, width, height, o.grade));
@@ -9795,13 +9947,20 @@ async function writeRenderOutputs(io, model, opts) {
       width, height, background, shadow, views: viewIds, ss: o.ss,
       grade: o.grade, bloom: o.bloom, dof: o.dof, dof_strength: o.dof_strength,
       fog: o.fog, fog_density: o.fog_density, weather: o.weather, weather_seed: o.weather_seed,
-      weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate
+      weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate,
+      glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film, passMode: o.passMode,
+      depthMap: o.depthMap, wireframe: o.wireframe
     });
     for (const still of stills.views) {
       const png = rEncodePNG(width, height, still.pixels);
       const name = stills.views.length === 1 ? 'render.png' : 'render-' + still.view + '.png';
       const key = stills.views.length === 1 ? 'render_png' : 'render_' + still.view + '_png';
       files[key] = await writeBinary(io, actualDir + '/' + name, png);
+      if (o.depthMap && still.depthPixels) {
+        const dname = stills.views.length === 1 ? 'depth.png' : 'depth-' + still.view + '.png';
+        const dkey = stills.views.length === 1 ? 'depth_png' : 'depth_' + still.view + '_png';
+        files[dkey] = await writeBinary(io, actualDir + '/' + dname, rEncodePNG(width, height, still.depthPixels));
+      }
     }
   }
   let gifInfo = null;
@@ -9814,7 +9973,8 @@ async function writeRenderOutputs(io, model, opts) {
       width: gifWidth, height: gifHeight, frames, fps, background, shadow, ss: o.ss,
       grade: o.grade, fog: o.fog, fog_density: o.fog_density,
       weather: o.weather, weather_seed: o.weather_seed, weather_amount: o.weather_amount,
-      ink: o.ink, pixelate: o.pixelate
+      ink: o.ink, pixelate: o.pixelate, glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film,
+      wireframe: o.wireframe
     });
     files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
     gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -9843,7 +10003,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     RENDER_VIEWS, normalizeRenderView, normalizeRenderBackground,
     rBackgroundImage, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF,
-    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade, RENDER_WEATHERS, normalizeWeather, rApplyWeather, rApplyInk, rApplyPixelate,
+    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade, RENDER_WEATHERS, normalizeWeather, rApplyWeather, rApplyInk, rApplyPixelate, rApplyGlitch, rApplyFilm,
     rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth
   };
 }
@@ -10323,7 +10483,9 @@ async function toolRender(args, io) {
         grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
         dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
         ink: args && args.ink, pixelate: args && args.pixelate,
-        weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount
+        weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount,
+        glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film,
+        passMode: args && (args.pass_mode || args.passMode), depthMap: args && args.depth_map
       });
       for (const still of stills.views) {
         drawWireframeOnPixels(still.pixels, wWidth, wHeight, model, still.view);
@@ -10341,7 +10503,8 @@ async function toolRender(args, io) {
         width: gifW, height: gifH,
         frames: args && args.gif_frames, fps: args && args.gif_fps,
         background: wBackground, shadow: args && args.shadow, ss: args && args.ss,
-        grade: args && args.grade, fog: args && args.fog, fog_density: args && args.fog_density
+        grade: args && args.grade, fog: args && args.fog, fog_density: args && args.fog_density,
+        wireframe: true, glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film
       });
       wFiles.render_gif = await writeBinary(io, targetDir + '/turntable.gif', gif.gif);
       gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -10363,6 +10526,8 @@ async function toolRender(args, io) {
     dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
     ink: args && args.ink, pixelate: args && args.pixelate,
     weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount,
+    glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film,
+    passMode: args && (args.pass_mode || args.passMode), depthMap: args && args.depth_map,
     ss: args && args.ss
   });
   out.render.style = renderStyle;
@@ -11438,8 +11603,12 @@ async function toolShare(args, io) {
       fog: a.fog, fog_density: a.fog_density,
       ink: a.ink, pixelate: a.pixelate,
       weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount,
+      glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
+      pass_mode: a.pass_mode, depth_map: a.depth_map,
       ink: a.ink, pixelate: a.pixelate,
-      weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
+      weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount,
+      glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
+      passMode: a.pass_mode, depthMap: a.depth_map
     });
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
@@ -12143,6 +12312,9 @@ function toolCatalog() {
       grades: RENDER_GRADES,
       weather: RENDER_WEATHERS,
       post_fx: 'Soft layered shadows by default; bloom on bright emissives by default (bloom:false to skip); optional dof and fog pass-through grade/bloom/dof/fog to blender_render, blender_share and blender_hero.',
+      effects: ['bloom', 'ink', 'pixelate', 'glitch', 'film', 'dof', 'fog', 'weather'],
+      passes: ['id', 'normal'],
+      depth_map: true,
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
@@ -12271,6 +12443,14 @@ function toolCatalog() {
     estimate: { note: 'blender_estimate computes solid volume, filament grams/metres, print time and cost from mesh volume.' },
     marker: { note: 'blender_marker builds a printable A4-style card: finder corners, model render, QR payload and scan instructions.' },
     diorama: { note: 'blender_diorama grounds the model on a soil/grass disc base with rocks and mini trees.' },
+    composite: { note: 'blender_composite alpha-blends a transparent model render (with ground shadow) onto a PNG photo at x/y.' },
+    panorama: { note: 'blender_panorama stitches turntable centre strips into a seamless cylindrical panorama PNG.' },
+    waveform: { note: 'blender_wave turns a WAV file into an extruded waveform sculpture (bars coloured by amplitude).' },
+    snowglobe: { note: 'blender_snowglobe puts the model inside a glass sphere with seeded snowflakes on a wooden base.' },
+    compare: { note: 'blender_compare renders left/right specs side by side with labels and a divider.' },
+    estimate: { note: 'blender_estimate computes solid volume, filament grams/metres, print time and cost; target_*_mm scales the model to an exact print size and writes model-print.stl in millimetres.' },
+    marker: { note: 'blender_marker builds a printable A4-style card: finder corners, model render, QR payload and scan instructions.' },
+    diorama: { note: 'blender_diorama grounds the model on a soil/grass disc base with rocks and mini trees.' },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
@@ -12309,6 +12489,10 @@ function toolCatalog() {
       'Terrain: blender_terrain {seed:7, resolution:64, height_m:5}',
       'Relief: blender_relief {file_path:"~/Pictures/photo.png", resolution:96}',
       'QR plaque: blender_qr3d {text:"https://example.com/car"}',
+      'Composite: blender_composite {photo_path:"~/Pictures/street.png", prompt:"a red car"}',
+      'Ink/pixel/glitch: blender_render {prompt:"a friendly robot", ink:true, pixelate:48, glitch:true}',
+      'Depth/pass: blender_render {model_path:".../scene.json", depth_map:true, pass_mode:"id"}',
+      'Estimate: blender_estimate {model_path:".../scene.json", material:"pla", target_height_mm:120}',
       'Composite: blender_composite {photo_path:"~/Pictures/street.png", prompt:"a red car"}',
       'Ink/pixel: blender_render {prompt:"a friendly robot", ink:true, pixelate:48}',
       'Terrain relief: blender_relief {file_path:"~/Pictures/photo.png"}',
@@ -12395,6 +12579,10 @@ async function toolSelftest(args, io) {
   const heightCheck = buildHeightfieldModel(proceduralHeights(10, 42), 10, {});
   const gifTiny = encodeGifFromFrames([new Uint8Array(16 * 16 * 4).fill(255), new Uint8Array(16 * 16 * 4).fill(128)], 16, 16, 8);
   const pngRt = decodePngImage(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
+  const glitchPx = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < glitchPx.length; i += 4) { glitchPx[i] = 200; glitchPx[i + 1] = 40; glitchPx[i + 2] = 40; glitchPx[i + 3] = 255; }
+  const glitchBefore = glitchPx[(16 * 32 + 16) * 4 + 2];
+  rApplyGlitch(glitchPx, 32, 32, { amount: 1, seed: 5 });
   const pngRgbaRt = decodePngRgba(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
   const inkPx = new Uint8Array(16 * 16 * 4);
   for (let i = 0; i < inkPx.length; i += 4) { const xv = (i / 4) % 16; const iv = xv < 8 ? 0 : 255; inkPx[i] = inkPx[i + 1] = inkPx[i + 2] = iv; inkPx[i + 3] = 255; }
@@ -12494,6 +12682,14 @@ async function toolSelftest(args, io) {
     diorama_model: dioCheck.model.bounds.size[0] > 1.6,
     filament_estimate: Math.abs(estCube.volume_m3 - 4.096) < 0.05 && estCube.grams > 100000,
     wav_decode: wavCheck.barsCount === 16 && wavCheck.durationS > 0.2,
+    png_rgba: pngRgbaRt.width === 2 && pngRgbaRt.rgba[0] === 255 && pngRgbaRt.rgba[3] === 255,
+    ink_outline: inkPx[(8 * 16 + 8) * 4] < inkBefore,
+    pixelate_blocks: pixSmall.length === 32 * 32 * 4 && pixSmall[0] === pixSmall[4],
+    snowglobe_model: snowCheck.model.triangles > 100 && snowCheck.flakes > 50,
+    diorama_model: dioCheck.model.bounds.size[0] > 1.6,
+    filament_estimate: Math.abs(estCube.volume_m3 - 4.096) < 0.05 && estCube.grams > 100000,
+    wav_decode: wavCheck.barsCount === 16 && wavCheck.durationS > 0.2,
+    glitch_fx: glitchPx[(16 * 32 + 16) * 4 + 2] !== glitchBefore || glitchPx[(16 * 32 + 20) * 4] === 200,
     weather_fx: weatherDiff > 10,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&
@@ -12616,7 +12812,7 @@ if (typeof module !== 'undefined' && module.exports) {
     PLUGIN_ID, PLUGIN_VERSION, runTool, buildModel, normalizeSpec,
     exportGLB, exportOBJ, exportSTL, exportBlenderPython, buildPreviewHtml,
     RENDER_VIEWS, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF, writeRenderOutputs,
-    RENDER_GRADES, normalizeRenderGrade, rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth, rApplyInk, rApplyPixelate,
+    RENDER_GRADES, normalizeRenderGrade, rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth, rApplyInk, rApplyPixelate, rApplyGlitch, rApplyFilm,
     ANIMATION_PRESETS, normalizeAnimation, buildAnimation, animationCatalog, animationSummary,
     MATERIAL_PRESETS, applyMaterialLab, materialLabCatalog,
     parseBatchItems, composeContactSheet, buildPackHtml,
@@ -12634,6 +12830,9 @@ if (typeof module !== 'undefined' && module.exports) {
     toolBlueprint, toolExploded, toolRandom, toolTransfer, toolVariants, toolSprite, toolTexture, toolHero,
     toolCutaway, toolArray, toolBrand, toolMeasure,
     toolQr3d, toolStoryboard, toolSticker, toolTerrain, toolRelief, toolAssembly, toolTimelapse, toolLodDemo,
+    toolComposite, toolPanorama, toolWave, toolSnowGlobe, toolCompare, toolEstimate, toolMarker, toolDiorama,
+    decodePngRgba, decodeWav, estimateFilament, buildSnowGlobeModel, buildDioramaModel, buildWaveModel,
+    seasonalRecipeId, seasonalInfo,
     toolComposite, toolPanorama, toolWave, toolSnowGlobe, toolCompare, toolEstimate, toolMarker, toolDiorama,
     decodePngRgba, decodeWav, estimateFilament, buildSnowGlobeModel, buildDioramaModel, buildWaveModel,
     normalizeRecipe, styleRecipe, recipeCatalog, applyStyleRecipe,

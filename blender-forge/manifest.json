@@ -751,6 +751,12 @@
             "minimum": 5,
             "maximum": 90,
             "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
+          },
+          "glitch": {
+            "description": "Glitch post-effect amount (true or 0-2) with glitch_seed. Works on blender_render and turntable GIFs."
+          },
+          "film": {
+            "description": "Film grain + vignette post-effect (true or {grain,vignette,seed})."
           }
         },
         "type": "object"
@@ -2355,6 +2361,12 @@
             "minimum": 5,
             "maximum": 90,
             "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
+          },
+          "glitch": {
+            "description": "Glitch post-effect amount (true or 0-2) with glitch_seed. Works on blender_render and turntable GIFs."
+          },
+          "film": {
+            "description": "Film grain + vignette post-effect (true or {grain,vignette,seed})."
           }
         }
       }
@@ -3060,6 +3072,12 @@
             "minimum": 5,
             "maximum": 90,
             "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
+          },
+          "glitch": {
+            "description": "Glitch post-effect amount (true or 0-2) with glitch_seed. Works on blender_render and turntable GIFs."
+          },
+          "film": {
+            "description": "Film grain + vignette post-effect (true or {grain,vignette,seed})."
           }
         }
       }
@@ -3550,6 +3568,12 @@
             "minimum": 5,
             "maximum": 90,
             "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
+          },
+          "glitch": {
+            "description": "Glitch post-effect amount (true or 0-2) with glitch_seed. Works on blender_render and turntable GIFs."
+          },
+          "film": {
+            "description": "Film grain + vignette post-effect (true or {grain,vignette,seed})."
           }
         }
       }
@@ -4990,6 +5014,12 @@
             "minimum": 5,
             "maximum": 90,
             "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
+          },
+          "glitch": {
+            "description": "Glitch post-effect amount (true or 0-2) with glitch_seed. Works on blender_render and turntable GIFs."
+          },
+          "film": {
+            "description": "Film grain + vignette post-effect (true or {grain,vignette,seed})."
           }
         }
       }
@@ -5696,6 +5726,12 @@
             "minimum": 5,
             "maximum": 90,
             "description": "Smart-smooth angle threshold in degrees. Also enables smart smoothing on its own."
+          },
+          "glitch": {
+            "description": "Glitch post-effect amount (true or 0-2) with glitch_seed. Works on blender_render and turntable GIFs."
+          },
+          "film": {
+            "description": "Film grain + vignette post-effect (true or {grain,vignette,seed})."
           }
         }
       }
@@ -8869,6 +8905,6 @@
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
   "tool_count": 47,
-  "version": "2.7.0",
+  "version": "2.8.0",
   "worker": "worker.js"
 }

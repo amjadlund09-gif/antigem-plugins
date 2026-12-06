@@ -4,6 +4,7 @@
 
 function normalizeRecipe(value) {
   const v = String(value == null ? '' : value).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (v === 'auto' || v === 'seasonal' || v === 'season') return seasonalRecipeId();
   const aliases = {
     showroom: 'showroom', glossy: 'showroom',
     rusty: 'rusty', junkyard: 'rusty', rust: 'rusty',

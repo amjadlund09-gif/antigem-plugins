@@ -108,7 +108,7 @@ const MODEL = __DATA__;
   const modelProg = program(
     'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uProj, uView, uModel; uniform mat3 uNormal; varying vec3 vNormal; varying vec3 vWorld;' +
     'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; vNormal = normalize(uNormal * aNormal); gl_Position = uProj * uView * wp; }',
-    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive; uniform float uMetallic; uniform float uRoughness;' +
+    'precision mediump float; varying vec3 vNormal; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uCam; uniform float uAlpha; uniform float uEmissive; uniform float uMetallic; uniform float uRoughness; uniform float uHolofoil;' +
     'float geomG(float ndx, float k){ return ndx / (ndx * (1.0 - k) + k); }' +
     'vec3 fresnelF(vec3 f0, float vdh){ float f5 = pow(1.0 - vdh, 5.0); return f0 + (1.0 - f0) * f5; }' +
     'vec3 envCol(vec3 r, float rough){ float t = clamp(r.y * 0.5 + 0.5, 0.0, 1.0); vec3 c = t < 0.5 ? mix(vec3(0.16,0.14,0.12), vec3(0.55,0.62,0.72), t * 2.0) : mix(vec3(0.55,0.62,0.72), vec3(0.22,0.38,0.68), (t - 0.5) * 2.0); return mix(c, vec3(0.32,0.36,0.42), rough * 0.65); }' +
@@ -120,7 +120,7 @@ const MODEL = __DATA__;
     ' vec3 col = alb * (1.0 - metal) * amb;' +
     ' col += pbrLight(N, V, L1, ndv, alb, f0, metal, a2, k, 1.0);' +
     ' col += pbrLight(N, V, L2, ndv, alb, f0, metal, a2, k, 0.38);' +
-    ' vec3 R = reflect(-V, N); col += fresnelF(f0, ndv) * envCol(R, rough) * (1.0 - rough * 0.25) * 0.85;' +
+    ' vec3 R = reflect(-V, N); vec3 envC = envCol(R, rough); if (uHolofoil > 0.5) { float hue = fract(R.y * 0.35 + (1.0 - ndv) * 0.55 + (vWorld.x + vWorld.z) * 0.04); envC = mix(envC, 0.5 + 0.5 * cos(6.2831 * (hue + vec3(0.0, 0.33, 0.67))), 0.9); } col += fresnelF(f0, ndv) * envC * (1.0 - rough * 0.25) * 0.85;' +
     ' col += alb * uEmissive * 1.6;' +
     ' col = pow(col, vec3(0.4545)); gl_FragColor = vec4(col, uAlpha); }'
   );
@@ -137,7 +137,7 @@ const MODEL = __DATA__;
     proj: gl.getUniformLocation(modelProg, 'uProj'), view: gl.getUniformLocation(modelProg, 'uView'),
     model: gl.getUniformLocation(modelProg, 'uModel'), normal: gl.getUniformLocation(modelProg, 'uNormal'),
     color: gl.getUniformLocation(modelProg, 'uColor'), cam: gl.getUniformLocation(modelProg, 'uCam'),
-    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive'), metallic: gl.getUniformLocation(modelProg, 'uMetallic'), roughness: gl.getUniformLocation(modelProg, 'uRoughness')
+    alpha: gl.getUniformLocation(modelProg, 'uAlpha'), emissive: gl.getUniformLocation(modelProg, 'uEmissive'), metallic: gl.getUniformLocation(modelProg, 'uMetallic'), roughness: gl.getUniformLocation(modelProg, 'uRoughness'), holofoil: gl.getUniformLocation(modelProg, 'uHolofoil')
   };
   const G = { proj: gl.getUniformLocation(gridProg, 'uProj'), view: gl.getUniformLocation(gridProg, 'uView'), color: gl.getUniformLocation(gridProg, 'uColor') };
   const S = { proj: gl.getUniformLocation(shadowProg, 'uProj'), view: gl.getUniformLocation(shadowProg, 'uView') };
@@ -150,7 +150,7 @@ const MODEL = __DATA__;
     const pos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
     const nrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
     const idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.indices), gl.STATIC_DRAW);
-    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0, metallic: g.metallic == null ? 0 : g.metallic, roughness: g.roughness == null ? 0.5 : g.roughness };
+    return { pos: pos, nrm: nrm, idx: idx, count: g.indices.length, color: g.color, alpha: g.alpha == null ? 1 : g.alpha, emissive: g.emissive || 0, metallic: g.metallic == null ? 0 : g.metallic, roughness: g.roughness == null ? 0.5 : g.roughness, holofoil: g.holofoil ? 1 : 0 };
   }
   const groups = MODEL.groups.map(buildGroup).sort(function (a, b) { return a.alpha - b.alpha; });
 
@@ -412,6 +412,7 @@ const MODEL = __DATA__;
       gl.uniform1f(U.emissive, g.emissive);
       gl.uniform1f(U.metallic, g.metallic == null ? 0 : g.metallic);
       gl.uniform1f(U.roughness, g.roughness == null ? 0.5 : g.roughness);
+      gl.uniform1f(U.holofoil, g.holofoil ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
     }
     requestAnimationFrame(draw);

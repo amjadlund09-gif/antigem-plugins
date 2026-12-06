@@ -4,7 +4,7 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 2.7.0
+- **Version:** 2.8.0
 - **Tools:** 47
 - **Skills:** 11 guides (1 main + 10 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-2.7.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-2.8.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 

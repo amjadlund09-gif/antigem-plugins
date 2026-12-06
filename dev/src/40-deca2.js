@@ -1,6 +1,28 @@
 /* Deca Pack 2 (v2.6.0): photo composite, panorama, waveform sculpture,
-   snow globe, compare card, filament estimator, AR marker and diorama base.
-   (Ink outline + pixelate live in 45-render.js post effects.) */
+   snow globe, compare card, filament estimator, AR marker, diorama base. */
+
+function seasonalRecipeId(date) {
+  const d = date || new Date();
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  if (md >= 1018 && md <= 1115) return 'showroom';
+  if (md >= 301 && md <= 331) return 'toy';
+  if (md >= 1201 && md <= 1231) return 'matte';
+  if (md >= 401 && md <= 430) return 'showroom';
+  if (md >= 701 && md <= 930) return 'matte';
+  return 'cyberpunk';
+}
+
+function seasonalInfo(date) {
+  const d = date || new Date();
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  let season = 'Default';
+  if (md >= 1018 && md <= 1115) season = 'Diwali window';
+  else if (md >= 301 && md <= 331) season = 'Holi window';
+  else if (md >= 1201) season = 'Christmas window';
+  else if (md >= 401 && md <= 430) season = 'Eid window (approx)';
+  else if (md >= 701 && md <= 930) season = 'Monsoon';
+  return { season, recipe: seasonalRecipeId(d), date: d.toISOString().slice(0, 10) };
+}
 
 function fillRectPx(pixels, w, h, x, y, rw, rh, rgb, alpha) {
   const a = alpha == null ? 255 : clamp(Math.round(alpha), 0, 255);
@@ -20,7 +42,7 @@ function fillRectPx(pixels, w, h, x, y, rw, rh, rgb, alpha) {
   }
 }
 
-function decodePngPixels(bytes) {
+function decodePngRgba(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];
   for (let i = 0; i < 8; i++) if (b[i] !== sig[i]) throw new Error('Not a PNG file');
@@ -72,25 +94,19 @@ function decodePngPixels(bytes) {
       recon[y * stride + x] = (filt + pred) & 255;
     }
   }
-  return { width, height, channels, colorType, palette, data: recon };
-}
-
-function decodePngRgba(bytes) {
-  const img = decodePngPixels(bytes);
-  const { width, height, channels, colorType, palette, data } = img;
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let p = 0; p < width * height; p++) {
     const o = p * channels, t = p * 4;
-    if (colorType === 0) { rgba[t] = rgba[t + 1] = rgba[t + 2] = data[o]; rgba[t + 3] = 255; }
+    if (colorType === 0) { rgba[t] = rgba[t + 1] = rgba[t + 2] = recon[o]; rgba[t + 3] = 255; }
     else if (colorType === 3) {
-      const idx = data[o] * 3;
-      rgba[t] = palette ? (palette[idx] || 0) : data[o];
-      rgba[t + 1] = palette ? (palette[idx + 1] || 0) : data[o];
-      rgba[t + 2] = palette ? (palette[idx + 2] || 0) : data[o];
+      const idx = recon[o] * 3;
+      rgba[t] = palette ? (palette[idx] || 0) : recon[o];
+      rgba[t + 1] = palette ? (palette[idx + 1] || 0) : recon[o];
+      rgba[t + 2] = palette ? (palette[idx + 2] || 0) : recon[o];
       rgba[t + 3] = 255;
-    } else if (colorType === 4) { rgba[t] = rgba[t + 1] = rgba[t + 2] = data[o]; rgba[t + 3] = data[o + 1]; }
-    else if (colorType === 2) { rgba[t] = data[o]; rgba[t + 1] = data[o + 1]; rgba[t + 2] = data[o + 2]; rgba[t + 3] = 255; }
-    else { rgba[t] = data[o]; rgba[t + 1] = data[o + 1]; rgba[t + 2] = data[o + 2]; rgba[t + 3] = data[o + 3]; }
+    } else if (colorType === 4) { rgba[t] = rgba[t + 1] = rgba[t + 2] = recon[o]; rgba[t + 3] = recon[o + 1]; }
+    else if (colorType === 2) { rgba[t] = recon[o]; rgba[t + 1] = recon[o + 1]; rgba[t + 2] = recon[o + 2]; rgba[t + 3] = 255; }
+    else { rgba[t] = recon[o]; rgba[t + 1] = recon[o + 1]; rgba[t + 2] = recon[o + 2]; rgba[t + 3] = recon[o + 3]; }
   }
   return { width, height, rgba };
 }
@@ -172,7 +188,7 @@ function estimateFilament(model, opts) {
   const volumeM3 = Math.abs(vol6) / 6;
   const matKey = String(o.material || 'pla').toLowerCase();
   const densities = { pla: 1.24, abs: 1.04, petg: 1.27, tpu: 1.21, resin: 1.1 };
-  const density = densities[matKey] || clamp(Number(o.density) || 1.24, 0.5, 3);
+  const density = o.density != null ? clamp(Number(o.density) || 1.24, 0.5, 3) : (densities[matKey] || 1.24);
   const infill = o.infill == null ? 0.2 : clamp(Number(o.infill) || 0, 0, 1);
   const volumeCm3 = volumeM3 * 1e6 * (1 - infill);
   const grams = volumeCm3 * density;
@@ -197,7 +213,7 @@ function estimateFilament(model, opts) {
   };
 }
 
-function meshToGroup(mesh, name, color, extra) {
+function meshToGroup40(mesh, name, color, extra) {
   const e = extra || {};
   return {
     name, color,
@@ -209,15 +225,15 @@ function meshToGroup(mesh, name, color, extra) {
   };
 }
 
-/* ------------------------------------------------------------------ tools */
+/* ------------------------------------------------------------------- tools */
 
 async function toolComposite(args, io) {
   const a = args || {};
   const photoPath = String(a.photo_path || a.file_path || a.image_path || a.photo || '').trim();
   if (!photoPath) throw new Error('Provide photo_path (PNG photo to composite onto).');
+  if (!/\.png$/i.test(photoPath)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + photoPath);
   const bytes = await readBytesForZip(io, photoPath);
   if (!bytes.length) throw new Error('Could not read photo file: ' + photoPath);
-  if (!/\.png$/i.test(photoPath)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + photoPath);
   const photo = decodePngRgba(bytes);
   const loaded = await packLoadModel(a, io);
   const model = loaded.model;
@@ -338,9 +354,9 @@ function buildWaveModel(envelope, opts) {
     if (!meshes[b].idx.length) continue;
     const t = bands === 1 ? 0 : b / (bands - 1);
     const col = rgbToHex([low[0] + (high[0] - low[0]) * t, low[1] + (high[1] - low[1]) * t, low[2] + (high[2] - low[2]) * t]);
-    groups.push(meshToGroup(meshes[b], 'wave_' + b, col, { roughness: 0.55, metallic: 0.1 }));
+    groups.push(meshToGroup40(meshes[b], 'wave_' + b, col, { roughness: 0.55, metallic: 0.1 }));
   }
-  groups.push(meshToGroup(baseMesh, 'wave_base', '#15171C', { roughness: 0.7, metallic: 0.2 }));
+  groups.push(meshToGroup40(baseMesh, 'wave_base', '#15171C', { roughness: 0.7, metallic: 0.2 }));
   const proto = {
     name: o.name || 'Waveform Sculpture', kind: 'abstract', style: 'default',
     color: o.color_high || '#22D3EE', accent: o.color_low || '#3B82F6',
@@ -423,7 +439,7 @@ function buildSnowGlobeModel(model, opts) {
   }
   const glassMesh = new Mesh('globe_glass');
   addSphere(glassMesh, [0, cy, 0], R, 28, 18);
-  groups.push(meshToGroup(glassMesh, 'globe_glass', '#BFE3FF', { roughness: 0.08, metallic: 0, emissive: 0.05, alpha: 0.16 }));
+  groups.push(meshToGroup40(glassMesh, 'globe_glass', '#BFE3FF', { roughness: 0.08, metallic: 0, emissive: 0.05, alpha: 0.16 }));
   const snowMesh = new Mesh('globe_snow');
   const rnd = mulberry32(packHashSeed(o.seed == null ? 7 : o.seed));
   const flakes = clamp(Math.round(Number(o.flakes) || 220), 20, 1200);
@@ -436,12 +452,12 @@ function buildSnowGlobeModel(model, opts) {
     addBox(snowMesh, [x, y, z], [fs, fs, fs]);
     placed++;
   }
-  groups.push(meshToGroup(snowMesh, 'globe_snow', '#FFFFFF', { roughness: 0.9, metallic: 0 }));
+  groups.push(meshToGroup40(snowMesh, 'globe_snow', '#FFFFFF', { roughness: 0.9, metallic: 0 }));
   const baseMesh = new Mesh('globe_base');
   addCylinder(baseMesh, [0, baseH / 2, 0], R * 1.08, baseH, 'y', 28);
   addTorus(baseMesh, [0, baseH, 0], R * 0.98, R * 0.07, 28, 10, 'y');
-  groups.push(meshToGroup(baseMesh, 'globe_base', '#8B5A2B', { roughness: 0.7, metallic: 0.05 }));
-  const proto = Object.assign({}, model, { name: (o.name || model.name + ' Snow Globe') });
+  groups.push(meshToGroup40(baseMesh, 'globe_base', '#8B5A2B', { roughness: 0.7, metallic: 0.05 }));
+  const proto = Object.assign({}, model, { name: o.name || model.name + ' Snow Globe' });
   const combined = modelStatsFromGroups(proto, mergeGroupList(groups));
   combined.imported = true;
   combined.imported_source = {
@@ -537,7 +553,26 @@ async function toolCompare(args, io) {
 async function toolEstimate(args, io) {
   const a = args || {};
   const loaded = await packLoadModel(a, io);
-  const est = estimateFilament(loaded.model, {
+  let model = loaded.model;
+  let scaleInfo = null;
+  const targetH = a.target_height_mm != null ? Number(a.target_height_mm) : null;
+  const targetW = a.target_width_mm != null ? Number(a.target_width_mm) : null;
+  const targetD = a.target_depth_mm != null ? Number(a.target_depth_mm) : null;
+  if (targetH || targetW || targetD) {
+    const b = model.bounds.size;
+    let factor = Infinity;
+    if (targetH) factor = Math.min(factor, (targetH / 1000) / Math.max(b[1], 1e-9));
+    if (targetW) factor = Math.min(factor, (targetW / 1000) / Math.max(b[0], 1e-9));
+    if (targetD) factor = Math.min(factor, (targetD / 1000) / Math.max(b[2], 1e-9));
+    if (!Number.isFinite(factor) || factor <= 0) throw new Error('Invalid target size for print fit');
+    model = impScaleModel(model, factor);
+    scaleInfo = {
+      factor: round(factor, 6),
+      target_height_mm: targetH, target_width_mm: targetW, target_depth_mm: targetD,
+      size_mm: model.bounds.size.map((v) => round(v * 1000, 2))
+    };
+  }
+  const est = estimateFilament(model, {
     material: a.material, density: a.density, infill: a.infill,
     filament_mm: a.filament_mm, print_rate_mm3_s: a.print_rate_mm3_s,
     price_per_kg: a.price_per_kg, currency: a.currency
@@ -547,24 +582,31 @@ async function toolEstimate(args, io) {
   files.estimate_json = await writeText(io, dir + '/estimate.json', JSON.stringify({
     format: 'blender-forge-filament-estimate', version: 1, plugin_version: PLUGIN_VERSION,
     name: loaded.model.name, created_at: timestamp(), estimate: est,
-    model: packModelSummary(loaded.model)
+    print_fit: scaleInfo,
+    model: packModelSummary(model)
   }, null, 2));
+  if (scaleInfo) {
+    const mmModel = impScaleModel(model, 1000);
+    files.print_stl = await writeBinary(io, dir + '/model-print.stl', exportSTL(mmModel));
+  }
   files.readme = await writeText(io, dir + '/README-ESTIMATE.txt', [
     'BLENDER FORGE — FILAMENT ESTIMATE',
     '='.repeat(48), '',
-    'Model   : ' + loaded.model.name + ' (' + loaded.model.triangles + ' tris)',
+    'Model   : ' + loaded.model.name + ' (' + model.triangles + ' tris)',
     'Material: ' + est.material + ' (' + est.density_g_cm3 + ' g/cm3), infill ' + Math.round(est.infill * 100) + '%',
+    scaleInfo ? 'Print fit : scaled x' + scaleInfo.factor + ' to ' + scaleInfo.size_mm.join(' x ') + ' mm (model-print.stl is in millimetres)' : '',
     'Solid volume : ' + est.volume_cm3_solid + ' cm3 (surface ' + est.surface_area_m2 + ' m2)',
     'Filament used: ' + est.grams + ' g  (' + est.filament_m + ' m of filament)',
     'Print time   : ~' + est.time_h + ' h at ' + (a.print_rate_mm3_s || 8) + ' mm3/s',
     'Cost         : ' + est.currency + est.cost,
     '', est.note,
     '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
-  ].join('\n'));
+  ].filter((l) => l !== '').join('\n'));
   return {
     success: true,
-    model: packModelSummary(loaded.model),
+    model: packModelSummary(model),
     estimate: est,
+    print_fit: scaleInfo,
     files, folder: dir, downloads: null,
     next_steps: ['Check estimate.json before printing — adjust infill/material for a better guess.']
   };
@@ -578,10 +620,6 @@ async function toolMarker(args, io) {
   let qr;
   try { qr = qrEncode(payload); }
   catch (e) { throw new Error('Marker payload rejected: ' + (e && e.message ? e.message : e)); }
-  let enc;
-  try { enc = qrEncodePng(payload, { scale: 2 }); }
-  catch (e) { throw new Error('Marker payload rejected: ' + (e && e.message ? e.message : e)); }
-  void enc;
   const W = clamp(Math.round(Number(a.width) || 1240), 600, 2400);
   const H = Math.round(W * 1.414);
   const pixels = new Uint8Array(W * H * 4);
@@ -592,7 +630,6 @@ async function toolMarker(args, io) {
   fillRectPx(pixels, W, H, 12, H - 22, W - 24, 10, black);
   fillRectPx(pixels, W, H, 12, 12, 10, H - 24, black);
   fillRectPx(pixels, W, H, W - 22, 12, 10, H - 24, black);
-  // finder squares (3 corners)
   const finder = (fx, fy) => {
     fillRectPx(pixels, W, H, fx, fy, 92, 92, black);
     fillRectPx(pixels, W, H, fx + 14, fy + 14, 64, 64, [1, 1, 1]);
@@ -600,9 +637,8 @@ async function toolMarker(args, io) {
   };
   finder(36, 36); finder(W - 128, 36); finder(36, H - 128);
   const title = String(a.title || a.name || model.name).toUpperCase();
-  const titleScale = clamp(Math.floor((W - 260) / Math.max(1, pixelTextWidth(title, 1))), 1, 8);
+  const titleScale = clamp(Math.floor((W - 280) / Math.max(1, pixelTextWidth(title, 1))), 1, 8);
   drawPixelText(pixels, W, H, title, Math.round((W - pixelTextWidth(title, titleScale)) / 2), 52, titleScale, black);
-  // model render inset
   const imgW = Math.round(W * 0.72), imgH = Math.round(imgW * 0.62);
   const imgX = Math.round((W - imgW) / 2), imgY = 150;
   try {
@@ -614,14 +650,12 @@ async function toolMarker(args, io) {
   } catch (e) { /* render optional */ }
   fillRectPx(pixels, W, H, imgX - 6, imgY - 6, imgW + 12, 6, accent);
   fillRectPx(pixels, W, H, imgX - 6, imgY + imgH, imgW + 12, 6, accent);
-  // QR code
   const qrScale = clamp(Math.floor(340 / Math.max(1, qr.size + 4)), 2, 14);
   const qrTotal = (qr.size + 4) * qrScale;
   const qrX = Math.round((W - qrTotal) / 2), qrY = imgY + imgH + 36;
-  qrDrawOnImage(pixels, W, H, qr.modules, qrX, qrY, qrScale, 2);
+  qrDrawOnImage(pixels, W, H, qr.modules, qrX - 2 * qrScale, qrY - 2 * qrScale, qrScale, 2);
   const instr = 'SCAN TO OPEN';
-  const instrScale = 3;
-  drawPixelText(pixels, W, H, instr, Math.round((W - pixelTextWidth(instr, instrScale)) / 2), qrY + qrTotal + 24, instrScale, black);
+  drawPixelText(pixels, W, H, instr, Math.round((W - pixelTextWidth(instr, 3)) / 2), qrY + qrTotal + 24, 3, black);
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const files = {};
   files.marker_png = await writeBinary(io, dir + '/marker.png', rEncodePNG(W, H, pixels));
@@ -653,10 +687,10 @@ function buildDioramaModel(model, opts) {
   }
   const soilMesh = new Mesh('dio_soil');
   addCylinder(soilMesh, [0, baseH / 2, 0], R, baseH, 'y', 36);
-  groups.push(meshToGroup(soilMesh, 'dio_soil', '#6B4A2F', { roughness: 0.95 }));
+  groups.push(meshToGroup40(soilMesh, 'dio_soil', '#6B4A2F', { roughness: 0.95 }));
   const grassMesh = new Mesh('dio_grass');
   addCylinder(grassMesh, [0, baseH + grassH / 2, 0], R * 0.99, grassH, 'y', 36);
-  groups.push(meshToGroup(grassMesh, 'dio_grass', '#3E9B4F', { roughness: 0.95 }));
+  groups.push(meshToGroup40(grassMesh, 'dio_grass', '#3E9B4F', { roughness: 0.95 }));
   const rnd = mulberry32(packHashSeed(o.seed == null ? 99 : o.seed));
   const rockMesh = new Mesh('dio_rocks');
   for (let i = 0; i < 7; i++) {
@@ -665,8 +699,7 @@ function buildDioramaModel(model, opts) {
     const s = 0.05 + rnd() * 0.09;
     addBox(rockMesh, [Math.cos(ang) * rr, baseH + grassH + s * 0.25, Math.sin(ang) * rr], [s * 1.6, s, s * 1.2], [0, rnd() * 3, 0]);
   }
-  if (rockMesh.idx.length) groups.push(meshToGroup(rockMesh, 'dio_rocks', '#7A828E', { roughness: 0.9 }));
-  // mini trees around the edge
+  if (rockMesh.idx.length) groups.push(meshToGroup40(rockMesh, 'dio_rocks', '#7A828E', { roughness: 0.9 }));
   const tree = buildModel({ prompt: 'a pine tree', kind: 'tree', color: '#2F9E44' });
   const treeScale = (R * 0.55) / Math.max(tree.bounds.size[1], 1e-6);
   for (let i = 0; i < 3; i++) {

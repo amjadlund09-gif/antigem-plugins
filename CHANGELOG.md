@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.8.0 — 2026-12-06
+Graphics/deca refresh: glitch & film FX, holofoil, depth/ID passes, wireframe GIFs, seasonal recipes and exact print fit.
+
+- **Glitch FX** (`glitch` on renders): RGB-split + torn slice offsets, seeded.
+- **Film grain + vignette** (`film` on renders): deterministic grain and corner darkening.
+- **Holographic foil** (`render_style:"holofoil"`): rainbow Fresnel environment in CPU renderer and WebGL preview.
+- **Wireframe GIFs**: turntable frames now draw spin-accurate edges when the wireframe style is used.
+- **Depth map export** (`depth_map:true` on `blender_render`): grayscale depth PNG per view.
+- **ID / normal passes** (`pass_mode:"id"|"normal"`): flat per-group ID colours or view-space normals for compositing.
+- **Exact print fit** (`blender_estimate` + `target_height_mm`/`target_width_mm`/`target_depth_mm`): scales to an exact millimetre size and writes `model-print.stl` in millimetres.
+- **Seasonal auto recipe**: `recipe:"auto"` picks showroom/toy/matte by date (Diwali/Holi/Christmas/Eid/monsoon windows) on game-ready/paint/render and shuffle.
+- Composite/panorama/wave/snow-globe/compare/estimate/marker/diorama tools refreshed (estimate print-fit, seasonal recipes).
+- 47 MCP tools (unchanged), version bumped across all metadata.
+
+
 ## 2.7.0 — 2026-12-06
 
 Smart Smooth (angle-based smoothing).
@@ -14,21 +29,6 @@ Smart Smooth (angle-based smoothing).
   car: 2840 verts at 35° (vs 1214 fully smooth, 5708 faceted).
 - 47 MCP tools (unchanged), version bumped across all metadata.
 
-## 2.6.0 — 2026-12-06
-
-Deca Pack 2: ten more updates.
-
-1. **Photo composite** (`blender_composite`): model render alpha-blended onto a PNG photo with ground shadow.
-2. **Ink outline** (`ink` on renders): Sobel edge darkening for a comic look.
-3. **Pixel art mode** (`pixelate:N` on renders): chunky retro downsample-upscale.
-4. **360° panorama** (`blender_panorama`): seamless cylindrical stitch of turntable strips.
-5. **Waveform sculpture** (`blender_wave`): WAV RMS envelope extruded as printable bars.
-6. **Snow globe** (`blender_snowglobe`): model in a glass sphere with seeded flakes on a wooden base.
-7. **Compare card** (`blender_compare`): left/right specs on one labelled split image.
-8. **Filament estimator** (`blender_estimate`): mesh volume → grams, metres, time and cost.
-9. **AR marker card** (`blender_marker`): printable card with finder corners, hero render and QR payload.
-10. **Diorama base** (`blender_diorama`): model grounded on a soil/grass disc with rocks and mini trees.
-- 47 MCP tools, version bumped across the manifest, plugin metadata and marketplace indexes.
 
 ## 2.5.0 — 2026-12-06
 

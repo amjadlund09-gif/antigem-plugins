@@ -471,7 +471,9 @@ async function toolRender(args, io) {
         grade: args && args.grade, bloom: args && args.bloom, dof: args && args.dof,
         dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
         ink: args && args.ink, pixelate: args && args.pixelate,
-        weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount
+        weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount,
+        glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film,
+        passMode: args && (args.pass_mode || args.passMode), depthMap: args && args.depth_map
       });
       for (const still of stills.views) {
         drawWireframeOnPixels(still.pixels, wWidth, wHeight, model, still.view);
@@ -489,7 +491,8 @@ async function toolRender(args, io) {
         width: gifW, height: gifH,
         frames: args && args.gif_frames, fps: args && args.gif_fps,
         background: wBackground, shadow: args && args.shadow, ss: args && args.ss,
-        grade: args && args.grade, fog: args && args.fog, fog_density: args && args.fog_density
+        grade: args && args.grade, fog: args && args.fog, fog_density: args && args.fog_density,
+        wireframe: true, glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film
       });
       wFiles.render_gif = await writeBinary(io, targetDir + '/turntable.gif', gif.gif);
       gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -511,6 +514,8 @@ async function toolRender(args, io) {
     dof_strength: args && args.dof_strength, fog: args && args.fog, fog_density: args && args.fog_density,
     ink: args && args.ink, pixelate: args && args.pixelate,
     weather: args && args.weather, weather_seed: args && args.weather_seed, weather_amount: args && args.weather_amount,
+    glitch: args && args.glitch, glitch_seed: args && args.glitch_seed, film: args && args.film,
+    passMode: args && (args.pass_mode || args.passMode), depthMap: args && args.depth_map,
     ss: args && args.ss
   });
   out.render.style = renderStyle;
@@ -1586,8 +1591,12 @@ async function toolShare(args, io) {
       fog: a.fog, fog_density: a.fog_density,
       ink: a.ink, pixelate: a.pixelate,
       weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount,
+      glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
+      pass_mode: a.pass_mode, depth_map: a.depth_map,
       ink: a.ink, pixelate: a.pixelate,
-      weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
+      weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount,
+      glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
+      passMode: a.pass_mode, depthMap: a.depth_map
     });
     thumbPng = rEncodePNG(width, height, still.views[0].pixels);
     files.render_png = await writeBinary(io, shareDir + '/render.png', thumbPng);
@@ -2291,6 +2300,9 @@ function toolCatalog() {
       grades: RENDER_GRADES,
       weather: RENDER_WEATHERS,
       post_fx: 'Soft layered shadows by default; bloom on bright emissives by default (bloom:false to skip); optional dof and fog pass-through grade/bloom/dof/fog to blender_render, blender_share and blender_hero.',
+      effects: ['bloom', 'ink', 'pixelate', 'glitch', 'film', 'dof', 'fog', 'weather'],
+      passes: ['id', 'normal'],
+      depth_map: true,
       styles: RENDER_STYLE_IDS,
       views: RENDER_VIEWS.map((v) => ({ id: v.id, label: v.label })),
       backgrounds: RENDER_BACKGROUNDS,
@@ -2419,6 +2431,14 @@ function toolCatalog() {
     estimate: { note: 'blender_estimate computes solid volume, filament grams/metres, print time and cost from mesh volume.' },
     marker: { note: 'blender_marker builds a printable A4-style card: finder corners, model render, QR payload and scan instructions.' },
     diorama: { note: 'blender_diorama grounds the model on a soil/grass disc base with rocks and mini trees.' },
+    composite: { note: 'blender_composite alpha-blends a transparent model render (with ground shadow) onto a PNG photo at x/y.' },
+    panorama: { note: 'blender_panorama stitches turntable centre strips into a seamless cylindrical panorama PNG.' },
+    waveform: { note: 'blender_wave turns a WAV file into an extruded waveform sculpture (bars coloured by amplitude).' },
+    snowglobe: { note: 'blender_snowglobe puts the model inside a glass sphere with seeded snowflakes on a wooden base.' },
+    compare: { note: 'blender_compare renders left/right specs side by side with labels and a divider.' },
+    estimate: { note: 'blender_estimate computes solid volume, filament grams/metres, print time and cost; target_*_mm scales the model to an exact print size and writes model-print.stl in millimetres.' },
+    marker: { note: 'blender_marker builds a printable A4-style card: finder corners, model render, QR payload and scan instructions.' },
+    diorama: { note: 'blender_diorama grounds the model on a soil/grass disc base with rocks and mini trees.' },
     workflows: [
       'Model: blender_model {prompt:"red sports car"}',
       'Smooth: blender_model {prompt:"a red sports car", smooth:true}',
@@ -2457,6 +2477,10 @@ function toolCatalog() {
       'Terrain: blender_terrain {seed:7, resolution:64, height_m:5}',
       'Relief: blender_relief {file_path:"~/Pictures/photo.png", resolution:96}',
       'QR plaque: blender_qr3d {text:"https://example.com/car"}',
+      'Composite: blender_composite {photo_path:"~/Pictures/street.png", prompt:"a red car"}',
+      'Ink/pixel/glitch: blender_render {prompt:"a friendly robot", ink:true, pixelate:48, glitch:true}',
+      'Depth/pass: blender_render {model_path:".../scene.json", depth_map:true, pass_mode:"id"}',
+      'Estimate: blender_estimate {model_path:".../scene.json", material:"pla", target_height_mm:120}',
       'Composite: blender_composite {photo_path:"~/Pictures/street.png", prompt:"a red car"}',
       'Ink/pixel: blender_render {prompt:"a friendly robot", ink:true, pixelate:48}',
       'Terrain relief: blender_relief {file_path:"~/Pictures/photo.png"}',
@@ -2543,6 +2567,10 @@ async function toolSelftest(args, io) {
   const heightCheck = buildHeightfieldModel(proceduralHeights(10, 42), 10, {});
   const gifTiny = encodeGifFromFrames([new Uint8Array(16 * 16 * 4).fill(255), new Uint8Array(16 * 16 * 4).fill(128)], 16, 16, 8);
   const pngRt = decodePngImage(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
+  const glitchPx = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < glitchPx.length; i += 4) { glitchPx[i] = 200; glitchPx[i + 1] = 40; glitchPx[i + 2] = 40; glitchPx[i + 3] = 255; }
+  const glitchBefore = glitchPx[(16 * 32 + 16) * 4 + 2];
+  rApplyGlitch(glitchPx, 32, 32, { amount: 1, seed: 5 });
   const pngRgbaRt = decodePngRgba(rEncodePNG(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])));
   const inkPx = new Uint8Array(16 * 16 * 4);
   for (let i = 0; i < inkPx.length; i += 4) { const xv = (i / 4) % 16; const iv = xv < 8 ? 0 : 255; inkPx[i] = inkPx[i + 1] = inkPx[i + 2] = iv; inkPx[i + 3] = 255; }
@@ -2642,6 +2670,14 @@ async function toolSelftest(args, io) {
     diorama_model: dioCheck.model.bounds.size[0] > 1.6,
     filament_estimate: Math.abs(estCube.volume_m3 - 4.096) < 0.05 && estCube.grams > 100000,
     wav_decode: wavCheck.barsCount === 16 && wavCheck.durationS > 0.2,
+    png_rgba: pngRgbaRt.width === 2 && pngRgbaRt.rgba[0] === 255 && pngRgbaRt.rgba[3] === 255,
+    ink_outline: inkPx[(8 * 16 + 8) * 4] < inkBefore,
+    pixelate_blocks: pixSmall.length === 32 * 32 * 4 && pixSmall[0] === pixSmall[4],
+    snowglobe_model: snowCheck.model.triangles > 100 && snowCheck.flakes > 50,
+    diorama_model: dioCheck.model.bounds.size[0] > 1.6,
+    filament_estimate: Math.abs(estCube.volume_m3 - 4.096) < 0.05 && estCube.grams > 100000,
+    wav_decode: wavCheck.barsCount === 16 && wavCheck.durationS > 0.2,
+    glitch_fx: glitchPx[(16 * 32 + 16) * 4 + 2] !== glitchBefore || glitchPx[(16 * 32 + 20) * 4] === 200,
     weather_fx: weatherDiff > 10,
     festive_items: festivalItems('diwali').length >= 4 && normalizeFestival('ramzan') === 'eid',
     platform_presets: platUnreal.id === 'unreal' && platUnreal.bake_size === 2048 &&

@@ -65,7 +65,7 @@ function packModelSummary(model) {
 
 /* ------------------------------------------------------------ render styles */
 
-const RENDER_STYLE_IDS = ['normal', 'clay', 'wireframe', 'xray', 'hologram'];
+const RENDER_STYLE_IDS = ['normal', 'clay', 'wireframe', 'xray', 'hologram', 'holofoil'];
 
 function normalizeRenderStyle(value) {
   const v = String(value == null ? 'normal' : value).trim().toLowerCase().replace(/_/g, '-');
@@ -74,7 +74,8 @@ function normalizeRenderStyle(value) {
     clay: 'clay', matte: 'clay',
     wireframe: 'wireframe', wire: 'wireframe', edges: 'wireframe',
     xray: 'xray', 'x-ray': 'xray', ghost: 'xray',
-    hologram: 'hologram', holo: 'hologram', neon: 'hologram'
+    hologram: 'hologram', holo: 'hologram', neon: 'hologram',
+    holofoil: 'holofoil', foil: 'holofoil', rainbow: 'holofoil', iridescent: 'holofoil'
   };
   return aliases[v] || 'normal';
 }
@@ -91,6 +92,8 @@ function applyRenderStyle(model, style) {
       g.color = '#22D3EE'; g.metallic = 0; g.roughness = 0.25; g.emissive = 1.4; g.alpha = 0.85;
     } else if (s === 'xray') {
       g.alpha = 0.32; g.metallic = 0; g.roughness = 0.4; g.emissive = Math.max(g.emissive || 0, 0.25);
+    } else if (s === 'holofoil') {
+      g.color = '#DCE9F5'; g.metallic = 0.85; g.roughness = 0.22; g.emissive = 0.12; g.alpha = 1; g.holofoil = 1;
     } else if (s === 'wireframe') {
       g.color = '#0B2530'; g.metallic = 0; g.roughness = 0.6; g.emissive = 0.5; g.alpha = 0.92;
     }
@@ -119,9 +122,11 @@ function drawLinePixels(pixels, w, h, x0, y0, x1, y1, rgb) {
   }
 }
 
-function drawWireframeOnPixels(pixels, w, h, model, viewId) {
+function drawWireframeOnPixels(pixels, w, h, model, viewId, spin, camOverride) {
   const preset = RENDER_VIEWS.find((v) => v.id === viewId) || RENDER_VIEWS[0];
-  const cam = rCameraFor(model, preset, w / h, 0, rModelFitPoints(model, [0]));
+  const cam = camOverride || rCameraFor(model, preset, w / h, 0, rModelFitPoints(model, [0]));
+  const spinCos = Math.cos(spin || 0), spinSin = Math.sin(spin || 0);
+  const spinCenter = model.bounds.center;
   const seen = new Set();
   for (const g of model.groups) {
     const base = hexToRgb(g.color || '#38BDF8');
@@ -133,8 +138,13 @@ function drawWireframeOnPixels(pixels, w, h, model, viewId) {
         const key = g.name + ':' + Math.min(ia, ib) + '-' + Math.max(ia, ib);
         if (seen.has(key)) continue;
         seen.add(key);
-        const pa = rProject(cam, g.positions[ia * 3], g.positions[ia * 3 + 1], g.positions[ia * 3 + 2], w, h);
-        const pb = rProject(cam, g.positions[ib * 3], g.positions[ib * 3 + 1], g.positions[ib * 3 + 2], w, h);
+        const spinPt = (vi) => {
+          const dx = g.positions[vi * 3] - spinCenter[0], dz = g.positions[vi * 3 + 2] - spinCenter[2];
+          return [spinCenter[0] + dx * spinCos + dz * spinSin, g.positions[vi * 3 + 1], spinCenter[2] - dx * spinSin + dz * spinCos];
+        };
+        const pa3 = spinPt(ia), pb3 = spinPt(ib);
+        const pa = rProject(cam, pa3[0], pa3[1], pa3[2], w, h);
+        const pb = rProject(cam, pb3[0], pb3[1], pb3[2], w, h);
         if (!pa || !pb) continue;
         drawLinePixels(pixels, w, h, pa.x, pa.y, pb.x, pb.y, rgb);
       }
@@ -819,6 +829,8 @@ async function toolHero(args, io) {
     grade: a.grade, bloom: a.bloom, dof: a.dof, dof_strength: a.dof_strength,
     fog: a.fog, fog_density: a.fog_density,
     ink: a.ink, pixelate: a.pixelate,
+    glitch: a.glitch, glitch_seed: a.glitch_seed, film: a.film,
+    passMode: a.pass_mode, depthMap: a.depth_map,
     weather: a.weather, weather_seed: a.weather_seed, weather_amount: a.weather_amount
   });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));

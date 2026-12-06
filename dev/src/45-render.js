@@ -344,7 +344,7 @@ function rShadowTriangle(target, a, b, c, aa, ab, ac) {
   }
 }
 
-function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle) {
+function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle, flatPass) {
   const fogD = clamp(Number(fogDensity) || 0, 0, 0.6);
   const fogRgb = background === 'light' ? [0.82, 0.83, 0.84]
     : (background === 'dark' || background === 'transparent') ? [0.015, 0.025, 0.045]
@@ -364,7 +364,8 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
   const eye = cam.eye;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (const g of model.groups) {
+    for (let gi = 0; gi < model.groups.length; gi++) {
+      const g = model.groups[gi];
       const alpha = g.alpha == null ? 1 : g.alpha;
       const transparent = alpha < 0.999;
       if (pass === 0 ? transparent : !transparent) continue;
@@ -468,6 +469,13 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
             let ndv = nx * vx + ny * vy + nz * vz;
             if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
 
+            let directOut = null;
+            if (flatPass === 'id') {
+              const pal = RENDER_ID_PALETTE[gi % RENDER_ID_PALETTE.length];
+              directOut = [Math.round(pal[0] * 255), Math.round(pal[1] * 255), Math.round(pal[2] * 255)];
+            } else if (flatPass === 'normal') {
+              directOut = [Math.round((nx * 0.5 + 0.5) * 255), Math.round((ny * 0.5 + 0.5) * 255), Math.round((nz * 0.5 + 0.5) * 255)];
+            }
             // PBR: hemisphere ambient + GGX direct lights + Fresnel environment reflections.
             const hemiMix = clamp(ny * 0.5 + 0.5, 0, 1);
             const ambR = 0.14 + 0.26 * hemiMix + lightBoost;
@@ -503,7 +511,19 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
               const rx = 2 * ndv * nx - vx, ry = 2 * ndv * ny - vy;
               const t = clamp(ry * 0.5 + 0.5, 0, 1);
               let er, eg, eb;
-              if (t < 0.5) { const k = t * 2; er = 0.16 + 0.39 * k; eg = 0.14 + 0.48 * k; eb = 0.12 + 0.60 * k; }
+              if (g.holofoil) {
+                const hue = ((ry * 0.5 + 0.5) * 0.65 + (1 - ndv) * 0.55 + (wx + wz) * 0.04) % 1;
+                const hh = ((hue % 1) + 1) % 1;
+                const seg = hh * 6;
+                const si = Math.floor(seg) % 6, ff = seg - Math.floor(seg);
+                const one = 0.92, zero = 0.12;
+                if (si === 0) { er = one; eg = zero + (one - zero) * ff; eb = zero; }
+                else if (si === 1) { er = one - (one - zero) * ff; eg = one; eb = zero; }
+                else if (si === 2) { er = zero; eg = one; eb = zero + (one - zero) * ff; }
+                else if (si === 3) { er = zero; eg = one - (one - zero) * ff; eb = one; }
+                else if (si === 4) { er = zero + (one - zero) * ff; eg = zero; eb = one; }
+                else { er = one; eg = zero; eb = one - (one - zero) * ff; }
+              } else if (t < 0.5) { const k = t * 2; er = 0.16 + 0.39 * k; eg = 0.14 + 0.48 * k; eb = 0.12 + 0.60 * k; }
               else { const k = (t - 0.5) * 2; er = 0.55 - 0.33 * k; eg = 0.62 - 0.24 * k; eb = 0.72 - 0.04 * k; }
               const blur = roughness * 0.65;
               er += (0.32 - er) * blur; eg += (0.36 - eg) * blur; eb += (0.42 - eb) * blur;
@@ -524,10 +544,15 @@ function rDrawModel(target, model, cam, spin, background, fogDensity, lightAngle
               cb += (fogRgb[2] - cb) * ff;
             }
 
-            let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
-            let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
-            let ixb = (cb * 2048) | 0; if (ixb < 0) ixb = 0; else if (ixb > 4095) ixb = 4095;
-            const sr = RENDER_GAMMA[ixr], sg = RENDER_GAMMA[ixg], sb = RENDER_GAMMA[ixb];
+            let sr, sg, sb;
+            if (directOut) {
+              sr = directOut[0]; sg = directOut[1]; sb = directOut[2];
+            } else {
+              let ixr = (cr * 2048) | 0; if (ixr < 0) ixr = 0; else if (ixr > 4095) ixr = 4095;
+              let ixg = (cg * 2048) | 0; if (ixg < 0) ixg = 0; else if (ixg > 4095) ixg = 4095;
+              let ixb = (cb * 2048) | 0; if (ixb < 0) ixb = 0; else if (ixb > 4095) ixb = 4095;
+              sr = RENDER_GAMMA[ixr]; sg = RENDER_GAMMA[ixg]; sb = RENDER_GAMMA[ixb];
+            }
             const o = di * 4;
             if (opaque) {
               target.color[o] = sr; target.color[o + 1] = sg; target.color[o + 2] = sb; target.color[o + 3] = 255;
@@ -913,6 +938,10 @@ function rEncodeGIF(frames, width, height, fps, palette) {
 /* ------------------------------------------------------------ post effects */
 
 const RENDER_GRADES = ['normal', 'filmic', 'vivid', 'cinematic', 'pastel', 'noir'];
+const RENDER_ID_PALETTE = [
+  [1, 0, 0], [0, 1, 0], [0, 0.45, 1], [1, 0.84, 0],
+  [0.67, 0, 1], [0, 0.72, 0.83], [1, 0.43, 0], [0.55, 0.43, 0.39]
+];
 const RENDER_WEATHERS = ['rain', 'snow', 'dust'];
 
 function normalizeWeather(value) {
@@ -1118,6 +1147,62 @@ function rApplyPixelate(pixels, w, h, cells) {
   return out;
 }
 
+function rApplyGlitch(pixels, w, h, opts) {
+  const o = opts || {};
+  const amount = clamp(typeof o === 'number' ? o : (o.amount == null ? 0.6 : Number(o.amount) || 0), 0, 2);
+  if (amount <= 0) return pixels;
+  const rnd = rWeatherRng(o.seed == null ? 777 : o.seed);
+  const src = new Uint8Array(pixels);
+  const shift = Math.max(1, Math.round(2 * amount));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const ir = (y * w + clamp(x - shift, 0, w - 1)) * 4;
+      const ib = (y * w + clamp(x + shift, 0, w - 1)) * 4;
+      pixels[i] = src[ir];
+      pixels[i + 2] = src[ib + 2];
+    }
+  }
+  const slices = 2 + Math.round(amount * 6);
+  for (let sIdx = 0; sIdx < slices; sIdx++) {
+    const y0 = Math.floor(rnd() * Math.max(1, h - 4));
+    const hh = 1 + Math.floor(rnd() * Math.max(2, h / 14));
+    const dx = Math.round((rnd() - 0.5) * w * 0.09 * amount);
+    if (!dx) continue;
+    for (let y = y0; y < Math.min(h, y0 + hh); y++) {
+      const row = new Uint8Array(pixels.subarray((y * w) * 4, (y * w + w) * 4));
+      for (let x = 0; x < w; x++) {
+        const sx = clamp(x - dx, 0, w - 1);
+        const di = (y * w + x) * 4, si = sx * 4;
+        pixels[di] = row[si]; pixels[di + 1] = row[si + 1]; pixels[di + 2] = row[si + 2];
+      }
+    }
+  }
+  return pixels;
+}
+
+function rApplyFilm(pixels, w, h, opts) {
+  const o = opts || {};
+  const grain = clamp(Number(o.grain == null ? 0.07 : o.grain) || 0, 0, 0.35);
+  const vignette = clamp(Number(o.vignette == null ? 0.32 : o.vignette) || 0, 0, 0.9);
+  const seed = Math.round(Number(o.seed == null ? 4242 : o.seed)) || 4242;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let hsh = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 974634);
+      hsh = Math.imul(hsh ^ (hsh >>> 13), 1274126177);
+      const n = (((hsh ^ (hsh >>> 16)) >>> 0) / 4294967295 - 0.5) * 2;
+      const dx = (x / Math.max(1, w) - 0.5) * 2, dy = (y / Math.max(1, h) - 0.5) * 2;
+      const d2 = dx * dx + dy * dy;
+      const vig = 1 - vignette * clamp((d2 - 0.45) / 1.1, 0, 1);
+      for (let c = 0; c < 3; c++) {
+        pixels[i + c] = clamp(Math.round((pixels[i + c] + n * grain * 255) * vig), 0, 255);
+      }
+    }
+  }
+  return pixels;
+}
+
 function rDownsampleDepth(src, sw, sh, dw, dh) {
   const out = new Float32Array(dw * dh);
   const sx = sw / dw, sy = sh / dh;
@@ -1176,18 +1261,34 @@ function rRenderStills(model, opts) {
     target.color.set(bgBig);
     target.depth.fill(2);
     if (o.shadow !== false) rDrawShadow(target, model, cam);
-    rDrawModel(target, model, cam, 0, bg, fogDensity, o.light_angle || 0);
+    rDrawModel(target, model, cam, 0, bg, fogDensity, o.light_angle || 0, o.passMode || null);
     let pixels = rDownsample(target.color, iw, ih, width, height);
-    if (o.dof) {
+    let depthPixels = null;
+    if (o.dof || o.depthMap) {
       const depth = rDownsampleDepth(target.depth, iw, ih, width, height);
-      pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
+      if (o.depthMap) {
+        let mn = Infinity, mx = -Infinity;
+        for (const d of depth) { if (d < 1.99) { if (d < mn) mn = d; if (d > mx) mx = d; } }
+        if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
+        depthPixels = new Uint8Array(width * height * 4);
+        for (let pi = 0; pi < depth.length; pi++) {
+          const d = depth[pi];
+          const v = d >= 1.99 ? 0 : Math.round(255 * (1 - clamp((d - mn) / Math.max(1e-6, mx - mn), 0, 1)));
+          depthPixels[pi * 4] = v; depthPixels[pi * 4 + 1] = v; depthPixels[pi * 4 + 2] = v; depthPixels[pi * 4 + 3] = 255;
+        }
+      }
+      if (o.dof && !o.passMode) pixels = rApplyDOF(pixels, depth, width, height, o.dof_strength == null ? o.dof : o.dof_strength);
     }
-    if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
-    if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
-    if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
-    if (o.weather) pixels = rApplyWeather(pixels, width, height, o.weather, { seed: o.weather_seed, amount: o.weather_amount });
-    if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
-    out.push({ view: id, pixels });
+    if (!o.passMode) {
+      if (grade !== 'normal') pixels = rApplyGrade(pixels, width, height, grade);
+      if (o.bloom !== false) pixels = rApplyBloom(pixels, width, height, typeof o.bloom === 'object' ? o.bloom : {});
+      if (o.ink) pixels = rApplyInk(pixels, width, height, o.ink === true ? 1 : o.ink);
+      if (o.weather) pixels = rApplyWeather(pixels, width, height, o.weather, { seed: o.weather_seed, amount: o.weather_amount });
+      if (o.glitch) pixels = rApplyGlitch(pixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: o.glitch_seed });
+      if (o.film) pixels = rApplyFilm(pixels, width, height, typeof o.film === 'object' ? o.film : {});
+      if (o.pixelate) pixels = rApplyPixelate(pixels, width, height, o.pixelate);
+    }
+    out.push({ view: id, pixels, depthPixels });
   }
   return { width, height, background: bg, grade, fog: fogDensity, views: out };
 }
@@ -1217,7 +1318,10 @@ function rRenderTurntable(model, opts) {
     if (o.shadow !== false) rDrawShadow(target, model, cam);
     rDrawModel(target, model, cam, spin, bg, o.fog === true ? 0.05 : clamp(Number(o.fog_density || o.fog) || 0, 0, 0.6), o.light_angle || 0);
     let framePixels = rDownsample(target.color, iw, ih, width, height);
+    if (o.wireframe) framePixels = drawWireframeOnPixels(framePixels, width, height, model, 'hero', spin, cam);
     if (o.ink) framePixels = rApplyInk(framePixels, width, height, o.ink === true ? 1 : o.ink);
+    if (o.glitch) framePixels = rApplyGlitch(framePixels, width, height, typeof o.glitch === 'object' ? o.glitch : { amount: o.glitch === true ? 0.6 : o.glitch, seed: (Number(o.glitch_seed) || 777) + f * 13 });
+    if (o.film) framePixels = rApplyFilm(framePixels, width, height, typeof o.film === 'object' ? Object.assign({}, o.film, { seed: (o.film.seed || 4242) + f }) : { seed: 4242 + f });
     if (o.weather) framePixels = rApplyWeather(framePixels, width, height, o.weather, { seed: (Number(o.weather_seed) || 12345) + f * 7, amount: o.weather_amount });
     if (o.pixelate) framePixels = rApplyPixelate(framePixels, width, height, o.pixelate);
     frames.push(normalizeRenderGrade(o.grade) === 'normal' ? framePixels : rApplyGrade(framePixels, width, height, o.grade));
@@ -1253,13 +1357,20 @@ async function writeRenderOutputs(io, model, opts) {
       width, height, background, shadow, views: viewIds, ss: o.ss,
       grade: o.grade, bloom: o.bloom, dof: o.dof, dof_strength: o.dof_strength,
       fog: o.fog, fog_density: o.fog_density, weather: o.weather, weather_seed: o.weather_seed,
-      weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate
+      weather_amount: o.weather_amount, light_angle: o.light_angle, ink: o.ink, pixelate: o.pixelate,
+      glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film, passMode: o.passMode,
+      depthMap: o.depthMap, wireframe: o.wireframe
     });
     for (const still of stills.views) {
       const png = rEncodePNG(width, height, still.pixels);
       const name = stills.views.length === 1 ? 'render.png' : 'render-' + still.view + '.png';
       const key = stills.views.length === 1 ? 'render_png' : 'render_' + still.view + '_png';
       files[key] = await writeBinary(io, actualDir + '/' + name, png);
+      if (o.depthMap && still.depthPixels) {
+        const dname = stills.views.length === 1 ? 'depth.png' : 'depth-' + still.view + '.png';
+        const dkey = stills.views.length === 1 ? 'depth_png' : 'depth_' + still.view + '_png';
+        files[dkey] = await writeBinary(io, actualDir + '/' + dname, rEncodePNG(width, height, still.depthPixels));
+      }
     }
   }
   let gifInfo = null;
@@ -1272,7 +1383,8 @@ async function writeRenderOutputs(io, model, opts) {
       width: gifWidth, height: gifHeight, frames, fps, background, shadow, ss: o.ss,
       grade: o.grade, fog: o.fog, fog_density: o.fog_density,
       weather: o.weather, weather_seed: o.weather_seed, weather_amount: o.weather_amount,
-      ink: o.ink, pixelate: o.pixelate
+      ink: o.ink, pixelate: o.pixelate, glitch: o.glitch, glitch_seed: o.glitch_seed, film: o.film,
+      wireframe: o.wireframe
     });
     files.render_gif = await writeBinary(io, actualDir + '/turntable.gif', gif.gif);
     gifInfo = { width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps, bytes: gif.gif.length };
@@ -1301,7 +1413,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     RENDER_VIEWS, normalizeRenderView, normalizeRenderBackground,
     rBackgroundImage, rRenderStills, rRenderTurntable, rEncodePNG, rEncodeGIF,
-    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade, RENDER_WEATHERS, normalizeWeather, rApplyWeather, rApplyInk, rApplyPixelate,
+    writeRenderOutputs, RENDER_GRADES, normalizeRenderGrade, RENDER_WEATHERS, normalizeWeather, rApplyWeather, rApplyInk, rApplyPixelate, rApplyGlitch, rApplyFilm,
     rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth
   };
 }

@@ -149,7 +149,7 @@ function glbBoundsCentre(buf) {
   assert(catalog.workflows.some((w) => w.startsWith('Platform:')));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 47);
-  assert.equal(manifest.version, '2.7.0');
+  assert.equal(manifest.version, '2.8.0');
   const names = manifest.mcp_tools.map((t) => t.name);
   assert(names.includes('blender_platform'));
   assert(names.includes('blender_game_ready'));
