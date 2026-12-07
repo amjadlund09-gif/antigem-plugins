@@ -1,3 +1,8 @@
+---
+name: Blender modeling guide
+description: Prompt patterns, styles, colours, scale, material palette, quality checks and extending the model library.
+---
+
 # Modelling guide
 
 Blender Forge builds meshes procedurally: real vertices, flat-shaded triangles and PBR materials.

@@ -1,3 +1,8 @@
+---
+name: Blender files and paths guide
+description: Output layout, paths, scene.json editing, cleanup and sharing.
+---
+
 # Files, paths and scene.json
 
 ## Output layout

@@ -1,3 +1,8 @@
+---
+name: Blender studio tools guide
+description: Animation presets, Material Lab presets, per-part colours, batch packs and combining tools.
+---
+
 # Studio tools: Animation, Material Lab and Batch packs
 
 These three tools extend a model after (or instead of) `blender_model`. All of them rewrite the

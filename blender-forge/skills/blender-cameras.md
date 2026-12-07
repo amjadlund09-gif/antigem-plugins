@@ -1,3 +1,8 @@
+---
+name: Blender camera guide
+description: Choosing and tuning camera moves, preview controls, animation and render settings.
+---
+
 # Camera and motion guide
 
 Every model can be delivered with a moving camera. The same preset drives three outputs:

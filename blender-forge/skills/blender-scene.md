@@ -1,3 +1,8 @@
+---
+name: Blender scene guide
+description: How scene.py works: axis conversion, materials, lights, EEVEE, rendering and importing GLB.
+---
+
 # Blender scene guide (`scene.py`)
 
 `blender_script` / `blender_model` write a **self-contained** Python file. It does not import the

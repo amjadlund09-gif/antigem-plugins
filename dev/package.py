@@ -32,17 +32,17 @@ for required_tool in ["blender_animation", "blender_paint", "blender_batch", "bl
 
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))
-assert main_skills == ["blender-forge"], main_skills
-for name in main_skills:
-    folder = skills / name
-    assert folder.is_dir(), folder
-details = sorted(p.name for p in (skills / "blender-forge").glob("*.md"))
-assert len(details) == 11, details
-assert "studio-tools.md" in details
-assert "game-tools.md" in details
-assert "import-tools.md" in details
-assert "pack-tools.md" in details
-assert "v4-studio.md" in details
+expected_skills = [
+    "blender-3d-model-animation", "blender-android", "blender-cameras",
+    "blender-files-and-paths", "blender-forge", "blender-game-tools",
+    "blender-import-tools", "blender-modeling", "blender-pack-tools",
+    "blender-scene", "blender-studio-tools", "blender-v4-studio",
+]
+assert main_skills == expected_skills, main_skills
+assert (skills / "blender-forge").is_dir()
+reference = sorted(p.name for p in (skills / "blender-forge" / "reference").glob("*.md"))
+assert "README.md" in reference, reference
+assert "ANDROID_AI_GUIDE.md" in reference, reference
 
 for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
     assert (PLUGIN / required).is_file(), required
@@ -77,11 +77,9 @@ with zipfile.ZipFile(ZIP) as zf:
     assert "manifest.json" in names_in_zip
     assert "worker.js" in names_in_zip
     assert "skills/blender-forge.md" in names_in_zip
-    assert "skills/blender-forge/modeling.md" in names_in_zip
-    assert "skills/blender-forge/game-tools.md" in names_in_zip
-    assert "skills/blender-forge/import-tools.md" in names_in_zip
-    assert "skills/blender-forge/pack-tools.md" in names_in_zip
-    assert "skills/blender-forge/v4-studio.md" in names_in_zip
+    for skill in expected_skills:
+        assert f"skills/{skill}.md" in names_in_zip, skill
+    assert "skills/blender-forge/reference/README.md" in names_in_zip
     assert not any(n.startswith("/") or ".." in n.split("/") for n in names_in_zip)
 
 size = ZIP.stat().st_size

@@ -1,3 +1,8 @@
+---
+name: Blender pack tools guide
+description: Blueprint, exploded view, dice, material transfer, variants, sprite sheets, texture packs and hero shots.
+---
+
 # Ten-Pack v2.0: blueprint, exploded, styles, festive, dice and more
 
 Ten extra updates. Most accept the usual sources: a `prompt`/`kind`, an existing

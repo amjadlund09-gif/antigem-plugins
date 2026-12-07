@@ -1,3 +1,8 @@
+---
+name: Blender game tools guide
+description: LODs, collision, texture baking, share bundles and Hinglish prompts.
+---
+
 # Game Dev Pack: LOD, texture bake, share bundles and Hinglish prompts
 
 These tools turn a Blender Forge model into something you can ship, upload or send in a chat.

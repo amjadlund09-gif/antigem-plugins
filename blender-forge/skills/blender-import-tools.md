@@ -1,3 +1,8 @@
+---
+name: Blender import tools guide
+description: GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes.
+---
+
 # Import & Optimize: existing GLB / OBJ / STL files
 
 `blender_import` loads a mesh file that already exists on the phone — downloaded, received on

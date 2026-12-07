@@ -276,23 +276,24 @@ After a call, report in the user's language:
 Do not paste the whole `scene.py` or base64 data. Do not claim a file exists unless the tool result
 contains its path.
 
-## Detail files
+## Guides (separate skills)
 
-Read the matching file when the task needs more than the quick path:
+Each guide below is also its own skill. Load it with `get_skill` when the task needs more than the
+quick path:
 
-| File | When |
+| Skill | When |
 | --- | --- |
-| `modeling.md` | Prompt patterns, styles, colours, scale, material palette, quality checks, extending the library |
-| `cameras.md` | Choosing and tuning camera moves, preview controls, animation and render settings |
-| `studio-tools.md` | Animation presets, Material Lab presets and per-part colours, batch packs, combining tools |
-| `v4-studio.md` | v4.0.0 pack: parametric architecture, procedural kits, character/vehicle labs, motion clips, material FX, mesh check, print/craft kit, level, panel and recipe tools, six new model families, worlds, papercraft, print check, mesh doctor, passport, accessibility, prompts, history/remix, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations |
-| `game-tools.md` | LODs, collision, baking, share bundles and Hinglish prompts |
-| `import-tools.md` | GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes |
-| `pack-tools.md` | Blueprint, exploded, dice, transfer, variants, sprite, texture and hero tools |
-| `blender-scene.md` | How `scene.py` works, axis conversion, materials/lights, EEVEE, rendering, importing GLB |
-| `blender-android.md` | Building, packaging, installing and crash-debugging Blender for Android |
-| `3d-model-animation.md` | Low-poly modelling conventions, GLB/Three.js/Bpy animation guidance |
-| `files-and-paths.md` | Output layout, paths, scene.json editing, cleanup and sharing |
+| `blender-modeling` | Prompt patterns, styles, colours, scale, material palette, quality checks, extending the library |
+| `blender-cameras` | Choosing and tuning camera moves, preview controls, animation and render settings |
+| `blender-studio-tools` | Animation presets, Material Lab presets and per-part colours, batch packs, combining tools |
+| `blender-v4-studio` | v4.0.0 pack: parametric architecture, procedural kits, character/vehicle labs, motion clips, material FX, mesh check, print/craft kit, level, panel and recipe tools, six new model families, worlds, papercraft, print check, mesh doctor, passport, accessibility, prompts, history/remix, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations |
+| `blender-game-tools` | LODs, collision, baking, share bundles and Hinglish prompts |
+| `blender-import-tools` | GLB/OBJ/STL import, welding, rescaling, decimation and pivot fixes |
+| `blender-pack-tools` | Blueprint, exploded, dice, transfer, variants, sprite, texture and hero tools |
+| `blender-scene` | How `scene.py` works, axis conversion, materials/lights, EEVEE, rendering, importing GLB |
+| `blender-android` | Building, packaging, installing and crash-debugging Blender for Android |
+| `blender-3d-model-animation` | Low-poly modelling conventions, GLB/Three.js/Bpy animation guidance |
+| `blender-files-and-paths` | Output layout, paths, scene.json editing, cleanup and sharing |
 
 Reference material copied from the Blender for Android source is in `reference/`; see
 `reference/README.md` for attribution and licence notes.

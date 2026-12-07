@@ -1,3 +1,8 @@
+---
+name: 3D model and animation guide
+description: Low-poly modelling conventions and GLB/Three.js/bpy animation guidance.
+---
+
 # 3D model and animation conventions
 
 This is the bundled general modelling guide, adapted for Blender Forge. Use it when the task goes

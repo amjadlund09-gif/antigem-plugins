@@ -1,3 +1,8 @@
+---
+name: Blender for Android guide
+description: Building, packaging, installing and crash-debugging Blender for Android.
+---
+
 # Blender for Android: build, deploy, debug
 
 Blender Forge bundles the practical knowledge from the Blender for Android source tree

@@ -6,7 +6,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 - **Plugin id:** `blender-forge`
 - **Version:** 5.0.0-beta
 - **Tools:** 75
-- **Skills:** 12 guides (1 main + 11 detail files) + upstream reference material
+- **Skills:** 12 (1 main + 11 focused guides) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
