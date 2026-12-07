@@ -1,3 +1,5 @@
+/* ===== 20-models.js ===== */
+
 /* Procedural low-poly model library. */
 
 function carBodySections(style) {
@@ -282,7 +284,7 @@ function buildModel(args) {
   const spec = normalizeSpec(a);
   if (spec.kind === 'text3d') {
     const model = p50BuildTextModel(a.text || a.value || 'FORGE', {
-      color: spec.color, accent_color: spec.accent, size: a.size, depth: a.depth, name: spec.name, prompt: spec.prompt
+      font: a.font, bevel: a.bevel, color: spec.color, accent_color: spec.accent, size: a.size, depth: a.depth, name: spec.name, prompt: spec.prompt
     });
     model.spec = spec;
     model.color = spec.color;
@@ -326,7 +328,12 @@ function buildModel(args) {
     case 'mace': buildMace(scene, spec); break;
     case 'city': buildCity(scene, spec); break;
     case 'loft': buildLoft(scene, spec); break;
-    case 'building': p60BuildParametricBuilding(scene, spec); break;
+    case 'building': v5BuildBuilding(scene, spec); break;
+    case 'ladder': v5BuildLadder(scene, spec); break;
+    case 'bridge': v5BuildBridge(scene, spec); break;
+    case 'tower': v5BuildTower(scene, spec); break;
+    case 'boat': v5BuildBoat(scene, spec); break;
+    case 'train': v5BuildTrain(scene, spec); break;
     case 'interior': p60BuildInterior(scene, spec); break;
     case 'stairs': p60BuildStairs(scene, spec); break;
     case 'fence': p60BuildFence(scene, spec); break;
@@ -361,3 +368,4 @@ function buildModel(args) {
   built.spec = spec;
   return built;
 }
+

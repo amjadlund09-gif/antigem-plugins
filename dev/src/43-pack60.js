@@ -1,3 +1,5 @@
+/* ===== 43-pack60.js ===== */
+
 /* Fifty Pack v4.0.0 — next-gen builders: parametric architecture, procedural kits,
    characters, vehicles, motion and materials. All pure JS in the extension worker. */
 
@@ -248,3 +250,4 @@ function p60BooleanCut(model, boxes) {
   }
   return p60Recompute(next);
 }
+

@@ -1,3 +1,5 @@
+/* ===== 33-qr.js ===== */
+
 /* QR Code generator (byte mode, ECC L, versions 1-5) for share bundles. */
 
 const QR_TABLE = {
@@ -323,3 +325,4 @@ function qrEncodePng(text, opts) {
     modules: qr.modules
   };
 }
+

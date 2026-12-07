@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '4.0.0';
+const PLUGIN_VERSION = '5.0.0-beta';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -77,6 +77,7 @@ const HINGLISH_KINDS = [
 ];
 
 const DEFAULT_COLORS = {
+  ladder: '#B07A3E', bridge: '#9AA7B8', tower: '#B9B2A4', boat: '#2563EB', train: '#C0392B',
   car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
   tree: '#2F9E44', robot: '#9AA7B8', mug: '#F2F4F8', sword: '#C9D1DB',
   lamp: '#2A2E35', rocket: '#F2F4F8', plane: '#F2F4F8', human: '#2563EB',
@@ -97,7 +98,8 @@ const MODEL_KINDS = [
   'dog', 'cat', 'horse', 'bird', 'palm', 'cactus', 'rock', 'bush', 'flower',
   'burger', 'pizza', 'cake', 'cupcake', 'sofa', 'bed', 'bookshelf', 'tvstand',
   'axe', 'bow', 'hammer', 'mace', 'city', 'loft', 'text3d',
-  'building', 'interior', 'stairs', 'fence', 'cave', 'furniture'
+  'building', 'interior', 'stairs', 'fence', 'cave', 'furniture',
+  'ladder', 'bridge', 'tower', 'boat', 'train'
 ];
 
 const CAMERA_PRESETS = [
@@ -236,6 +238,7 @@ function detectKind(text, explicit) {
   }
   const raw = String(text || '').toLowerCase();
   const t = ' ' + raw + ' ';
+  for (const [v5kind, v5re] of V5_KIND_RULES) if (v5re.test(t)) return v5kind;
   for (const [kind, aliases] of HINGLISH_KINDS) {
     for (const alias of aliases) {
       if (/^[\x00-\x7F]+$/.test(alias)) {
@@ -833,7 +836,8 @@ function normalizeSpec(args) {
     fence: args.fence || null, cave: args.cave || null, furniture: args.furniture || null,
     nature: args.nature || null, terrain: args.terrain || null, renderfx: args.renderfx || null,
     motionfx: args.motionfx || null, characterfx: args.characterfx || null, printfx: args.printfx || null,
-    workflow: args.workflow || null
+    workflow: args.workflow || null,
+    v5: args.v5 || args.options || null
   };
 }
 
@@ -1123,7 +1127,7 @@ function buildModel(args) {
   const spec = normalizeSpec(a);
   if (spec.kind === 'text3d') {
     const model = p50BuildTextModel(a.text || a.value || 'FORGE', {
-      color: spec.color, accent_color: spec.accent, size: a.size, depth: a.depth, name: spec.name, prompt: spec.prompt
+      font: a.font, bevel: a.bevel, color: spec.color, accent_color: spec.accent, size: a.size, depth: a.depth, name: spec.name, prompt: spec.prompt
     });
     model.spec = spec;
     model.color = spec.color;
@@ -1167,7 +1171,12 @@ function buildModel(args) {
     case 'mace': buildMace(scene, spec); break;
     case 'city': buildCity(scene, spec); break;
     case 'loft': buildLoft(scene, spec); break;
-    case 'building': p60BuildParametricBuilding(scene, spec); break;
+    case 'building': v5BuildBuilding(scene, spec); break;
+    case 'ladder': v5BuildLadder(scene, spec); break;
+    case 'bridge': v5BuildBridge(scene, spec); break;
+    case 'tower': v5BuildTower(scene, spec); break;
+    case 'boat': v5BuildBoat(scene, spec); break;
+    case 'train': v5BuildTrain(scene, spec); break;
     case 'interior': p60BuildInterior(scene, spec); break;
     case 'stairs': p60BuildStairs(scene, spec); break;
     case 'fence': p60BuildFence(scene, spec); break;
@@ -9804,6 +9813,7 @@ function p50ApplyPalette(model, palette) {
 
 function p50BuildTextModel(text, opts) {
   const o = opts || {};
+  if (o.font && String(o.font).toLowerCase() !== 'pixel' && String(o.font).toLowerCase() !== 'pixel-bevel') return v5BuildStrokeText(text, o);
   const str = String(text || 'FORGE').toUpperCase().slice(0, 24);
   const scale = clamp(Number(o.size) || 0.16, 0.04, 1);
   const depth = clamp(Number(o.depth) || 0.18, 0.02, 2);
@@ -9817,7 +9827,8 @@ function p50BuildTextModel(text, opts) {
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 3; c++) {
         if (glyph[r][c] !== '1') continue;
-        addBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth]);
+        if (String(o.font || '').toLowerCase() === 'pixel-bevel' || Number(o.bevel) > 0) addBeveledBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth], null, clamp(Number(o.bevel) || 0.18, 0.02, 0.4) * Math.min(scale, depth));
+        else addBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth]);
       }
     }
     x += scale * 4;
@@ -11077,7 +11088,7 @@ async function toolText3d(args, io) {
   const a = args || {};
   const text = String(a.text || a.value || a.prompt || 'FORGE');
   const model = p50BuildTextModel(text, {
-    size: a.size, depth: a.depth, color: a.color, accent_color: a.accent_color, name: a.name, prompt: a.prompt
+    font: a.font, bevel: a.bevel, size: a.size, depth: a.depth, color: a.color, accent_color: a.accent_color, name: a.name, prompt: a.prompt
   });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const out = await writeModelOutputs(io, model, {
@@ -13299,6 +13310,1263 @@ if (typeof module !== 'undefined' && module.exports) {
   };
 }
 
+/* ===== 46-v5-core.js ===== */
+
+/* Blender Forge v5.0 core helpers shared by the v5 tool modules. */
+
+const V5_VERSION = '5.0.0';
+
+function v5Num(v, def, lo, hi) {
+  const n = Number(v);
+  const x = Number.isFinite(n) ? n : def;
+  return clamp(x, lo, hi);
+}
+function v5Str(v, def) { const s = String(v == null ? '' : v).trim(); return s || def || ''; }
+function v5Bool(v, def) { return v == null ? !!def : (v === true || v === 'true' || v === 1 || v === '1'); }
+function v5Rng(seed) { return mulberry32(packHashSeed(seed == null ? 'forge' : seed)); }
+
+/* ---- model plumbing ---------------------------------------------------- */
+
+async function v5GetModel(a, io) {
+  const loaded = await packLoadModel(a || {}, io);
+  return loaded.model;
+}
+
+function v5NewGroup(name, color, extra) {
+  return Object.assign({
+    name, color: color || '#B8C2CF', metallic: 0.1, roughness: 0.7, emissive: 0, alpha: 1,
+    procedural: null, positions: [], normals: [], indices: []
+  }, extra || {});
+}
+
+function v5ModelFromGroups(name, groups, extra) {
+  const color = groups.length ? groups[0].color : '#B8C2CF';
+  const proto = Object.assign({
+    name, kind: 'abstract', style: 'default', color, accent: shade(color, 0.3),
+    prompt: name, scale: 1,
+    bounds: { min: [0, 0, 0], max: [1, 1, 1], size: [1, 1, 1], center: [0.5, 0.5, 0.5] },
+    spec: { kind: 'abstract', color, accent: shade(color, 0.3), scale: 1, prompt: name }
+  }, extra || {});
+  const model = modelStatsFromGroups(proto, groups);
+  model.imported = true;
+  model.imported_source = Object.assign({ format: 'v5', file: '', skipped_primitives: 0, textured_materials: 0 }, (extra && extra.imported_source) || {});
+  return model;
+}
+
+/* flat-shaded triangle soup builder for one group */
+function v5Soup(group) {
+  return {
+    group,
+    tri(a, b, c, n) {
+      const nn = n || vNorm(vCross(vSub(b, a), vSub(c, a)));
+      const base = group.positions.length / 3;
+      for (const p of [a, b, c]) {
+        group.positions.push(round(p[0], 5), round(p[1], 5), round(p[2], 5));
+        group.normals.push(round(nn[0], 4), round(nn[1], 4), round(nn[2], 4));
+      }
+      group.indices.push(base, base + 1, base + 2);
+    },
+    quad(a, b, c, d, n) { this.tri(a, b, c, n); this.tri(a, c, d, n); }
+  };
+}
+
+/* weld a group by position, returning {verts:[[x,y,z]], tris:[[a,b,c]]} */
+function v5Weld(g, eps) {
+  const q = eps || 1e-4;
+  const map = new Map(), verts = [], remap = new Array(g.positions.length / 3);
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const k = Math.round(g.positions[i] / q) + ',' + Math.round(g.positions[i + 1] / q) + ',' + Math.round(g.positions[i + 2] / q);
+    let id = map.get(k);
+    if (id == null) { id = verts.length; map.set(k, id); verts.push([g.positions[i], g.positions[i + 1], g.positions[i + 2]]); }
+    remap[i / 3] = id;
+  }
+  const tris = [];
+  for (let i = 0; i < g.indices.length; i += 3) {
+    const a = remap[g.indices[i]], b = remap[g.indices[i + 1]], c = remap[g.indices[i + 2]];
+    if (a !== b && b !== c && a !== c) tris.push([a, b, c]);
+  }
+  return { verts, tris };
+}
+
+function v5GroupFromWelded(src, verts, tris, smooth) {
+  const positions = [], indices = [];
+  for (const v of verts) positions.push(round(v[0], 5), round(v[1], 5), round(v[2], 5));
+  for (const t of tris) indices.push(t[0], t[1], t[2]);
+  let normals;
+  if (smooth) normals = impComputeSmoothNormals(positions, indices);
+  else {
+    // flat: unweld
+    const p2 = [], n2 = [], i2 = [];
+    for (const t of tris) {
+      const a = verts[t[0]], b = verts[t[1]], c = verts[t[2]];
+      const n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+      const base = p2.length / 3;
+      for (const p of [a, b, c]) { p2.push(round(p[0], 5), round(p[1], 5), round(p[2], 5)); n2.push(round(n[0], 4), round(n[1], 4), round(n[2], 4)); }
+      i2.push(base, base + 1, base + 2);
+    }
+    return Object.assign({}, src, { positions: p2, normals: n2, indices: i2, uvs: undefined });
+  }
+  return Object.assign({}, src, { positions, normals, indices, uvs: undefined });
+}
+
+function v5CloneGroup(g) {
+  return Object.assign({}, g, { positions: g.positions.slice(), normals: g.normals.slice(), indices: g.indices.slice(), uvs: g.uvs ? g.uvs.slice() : undefined });
+}
+
+function v5Recalc(model) {
+  p50RecalcModel(model);
+  return model;
+}
+
+/* standard tool output: writes model files + render + json, returns result skeleton */
+async function v5Finish(io, a, model, label, specific, opts) {
+  const o = opts || {};
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const written = await writeHeightfieldOutputs(io, model, a, dir, label, label.replace(/-/g, '_') + '_json', specific || {});
+  const files = written.files;
+  if (o.extra) for (const [k, v] of Object.entries(o.extra)) files[k] = v;
+  return { dir, files, downloads: written.downloads };
+}
+
+function v5Result(tool, model, fin, extra, next) {
+  return Object.assign({
+    success: true, tool, version: V5_VERSION,
+    model: packModelSummary(model),
+    files: fin.files, folder: fin.dir, downloads: fin.downloads,
+    next_steps: next || []
+  }, extra || {});
+}
+
+/* ---- noise -------------------------------------------------------------- */
+
+function v5Hash2(x, y, seed) {
+  let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967295;
+}
+/* periodic value noise (tileable with period p cells) */
+function v5Noise(x, y, period, seed) {
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const fx = x - x0, fy = y - y0;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const wrap = (v) => period ? ((v % period) + period) % period : v;
+  const a = v5Hash2(wrap(x0), wrap(y0), seed), b = v5Hash2(wrap(x0 + 1), wrap(y0), seed);
+  const c = v5Hash2(wrap(x0), wrap(y0 + 1), seed), d = v5Hash2(wrap(x0 + 1), wrap(y0 + 1), seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+function v5Fbm(x, y, period, seed, oct) {
+  let amp = 0.5, sum = 0, norm = 0, p = period;
+  for (let i = 0; i < (oct || 4); i++) {
+    sum += amp * v5Noise(x, y, p, seed + i * 17);
+    norm += amp; amp *= 0.5; x *= 2; y *= 2; p = p ? p * 2 : 0;
+  }
+  return sum / norm;
+}
+
+/* ---- image helpers ------------------------------------------------------ */
+
+function v5Rgba(w, h, fill) {
+  const px = new Uint8Array(w * h * 4);
+  if (fill) for (let i = 0; i < px.length; i += 4) { px[i] = fill[0]; px[i + 1] = fill[1]; px[i + 2] = fill[2]; px[i + 3] = fill[3] == null ? 255 : fill[3]; }
+  return px;
+}
+function v5Png(w, h, rgba) { return rEncodePNG(w, h, rgba); }
+
+/* animated PNG (APNG) from RGBA frames */
+function v5EncodeAPNG(frames, w, h, fps) {
+  const bytes = [];
+  const crcTable = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc = (arr) => { let c = 0xffffffff; for (let i = 0; i < arr.length; i++) c = crcTable[(c ^ arr[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const u32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+  const chunk = (type, data) => {
+    const t = [type.charCodeAt(0), type.charCodeAt(1), type.charCodeAt(2), type.charCodeAt(3)];
+    const body = new Uint8Array(4 + data.length); body.set(t, 0); body.set(data, 4);
+    return [].concat(u32(data.length), Array.from(body), u32(crc(body)));
+  };
+  // take IDAT payloads from standard PNG encodes of each frame
+  const idatOf = (png) => {
+    const parts = []; let at = 8;
+    const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    let ihdr = null;
+    while (at + 8 <= png.length) {
+      const len = dv.getUint32(at, false);
+      const type = String.fromCharCode(png[at + 4], png[at + 5], png[at + 6], png[at + 7]);
+      if (type === 'IHDR') ihdr = png.slice(at + 8, at + 8 + len);
+      if (type === 'IDAT') parts.push(png.slice(at + 8, at + 8 + len));
+      at += 12 + len;
+    }
+    return { ihdr, idat: parts };
+  };
+  const first = idatOf(v5Png(w, h, frames[0]));
+  bytes.push(137, 80, 78, 71, 13, 10, 26, 10);
+  bytes.push(...chunk('IHDR', first.ihdr));
+  bytes.push(...chunk('acTL', new Uint8Array([].concat(u32(frames.length), u32(0)))));
+  let seq = 0;
+  const delayNum = 1, delayDen = Math.max(1, Math.round(fps || 12));
+  frames.forEach((f, i) => {
+    const fc = new Uint8Array([].concat(u32(seq++), u32(w), u32(h), u32(0), u32(0), [0, delayNum >> 8 & 255, delayNum & 255, 0].slice(0, 0), [(delayNum >> 8) & 255, delayNum & 255, (delayDen >> 8) & 255, delayDen & 255], [0, 0]));
+    bytes.push(...chunk('fcTL', fc));
+    const { idat } = i === 0 ? first : idatOf(v5Png(w, h, f));
+    for (const part of idat) {
+      if (i === 0) bytes.push(...chunk('IDAT', part));
+      else { const d = new Uint8Array(4 + part.length); d.set(u32(seq++), 0); d.set(part, 4); bytes.push(...chunk('fdAT', d)); }
+    }
+  });
+  bytes.push(...chunk('IEND', new Uint8Array(0)));
+  return new Uint8Array(bytes);
+}
+
+/* ---- tiny in-memory IO (self-test / dry runs) ---------------------------- */
+
+function v5MemoryIO() {
+  const files = new Map();
+  const io = {
+    files,
+    writeFile: async (a) => {
+      const enc = a.encoding || 'utf8';
+      files.set(a.path, enc === 'base64' ? base64ToBytes(a.data) : new TextEncoder().encode(String(a.data)));
+      return { path: a.path };
+    },
+    readFile: async (a) => {
+      const f = files.get(a.path);
+      if (!f) throw new Error('Could not read file: ' + a.path);
+      if ((a.encoding || '') === 'base64') return bytesToBase64(f);
+      return new TextDecoder().decode(f);
+    },
+    copyFile: async (a) => {
+      const f = files.get(a.src || a.from || a.source);
+      if (!f) throw new Error('Could not read file: ' + (a.src || a.from));
+      files.set(a.dest || a.to || a.destination, f);
+      return { path: a.dest || a.to || a.destination };
+    },
+    stat: async (a) => ({ exists: files.has(a.path), size: files.has(a.path) ? files.get(a.path).length : 0 })
+  };
+  return io;
+}
+
+async function v5ReadText(io, path) {
+  const raw = await io.readFile({ path, encoding: 'utf8' });
+  if (typeof raw === 'string') return raw;
+  if (raw && typeof raw.data === 'string') return raw.data;
+  if (raw && raw.content != null) return String(raw.content);
+  const bytes = await readBytesForZip(io, path);
+  return new TextDecoder().decode(bytes);
+}
+/* ===== 47-v5-kinds.js ===== */
+
+/* v5 model kinds: ladder, bridge, tower, boat, train + parametric building + stroke fonts. */
+
+const V5_NEW_KINDS = ['ladder', 'bridge', 'tower', 'boat', 'train'];
+const V5_KIND_RULES = [
+  ['ladder', /\b(ladder|seedhi|seedhee)\b/],
+  ['bridge', /\b(bridge|pul|flyover|overpass)\b/],
+  ['tower', /\b(tower|minar|watchtower|lighthouse|castle tower|clock tower|turret)\b/],
+  ['boat', /\b(boat|ship|yacht|sailboat|canoe|kashti|dhow|steamer|ferry)\b/],
+  ['train', /\b(train|locomotive|railway|rail engine|metro|engine car|gadi)\b/]
+];
+const V5_KIND_COLORS = { ladder: '#B07A3E', bridge: '#9AA7B8', tower: '#B9B2A4', boat: '#2563EB', train: '#C0392B' };
+
+function v5P(o, key, def, lo, hi) { return v5Num(o && o[key], def, lo, hi); }
+
+/* ladder ------------------------------------------------------------------ */
+function v5BuildLadder(s, spec) {
+  const o = Object.assign({}, spec && spec.v5);
+  const h = v5P(o, 'height', 2.6, 0.6, 12), w = v5P(o, 'width', 0.55, 0.2, 2);
+  const rungs = Math.round(v5P(o, 'rungs', Math.max(4, Math.round(h / 0.3)), 3, 40));
+  const metal = String(o.material || '').toLowerCase() === 'metal';
+  const rail = metal ? 'metal' : 'wood', rung = metal ? 'chrome' : 'woodDark';
+  for (const sx of [-1, 1]) s.box(rail, [sx * w / 2, h / 2, 0], [0.07, h, 0.1]);
+  for (let i = 0; i < rungs; i++) {
+    const y = 0.2 + (h - 0.35) * (i / Math.max(1, rungs - 1));
+    s.cylinder(rung, [0, y, 0], 0.028, w, 'x', 8);
+  }
+  if (o.lean !== false) { /* feet */ for (const sx of [-1, 1]) s.box('rubber', [sx * w / 2, 0.03, 0], [0.1, 0.06, 0.14]); }
+}
+
+/* bridge ------------------------------------------------------------------ */
+function v5BuildBridge(s, spec) {
+  const o = Object.assign({}, spec && spec.v5);
+  const len = v5P(o, 'length', 10, 3, 60), wid = v5P(o, 'width', 2.2, 1, 8), style = String(o.style || 'arch').toLowerCase();
+  const deckY = 1.4;
+  s.box('wall', [0, deckY, 0], [len, 0.22, wid]);
+  for (const sz of [-1, 1]) {
+    s.box('metal', [0, deckY + 0.42, sz * (wid / 2 - 0.05)], [len, 0.07, 0.07]);
+    const posts = Math.max(4, Math.round(len / 0.9));
+    for (let i = 0; i <= posts; i++) s.box('metal', [-len / 2 + (len * i) / posts, deckY + 0.24, sz * (wid / 2 - 0.05)], [0.05, 0.42, 0.05]);
+  }
+  if (style === 'suspension') {
+    const th = 3.2;
+    for (const px of [-len * 0.32, len * 0.32]) for (const sz of [-1, 1]) s.box('paint', [px, (deckY + th) / 2 + 0.1, sz * (wid / 2 + 0.1)], [0.28, deckY + th, 0.28]);
+    const segs = 18;
+    for (const sz of [-1, 1]) {
+      let prev = null;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs, x = -len / 2 + t * len;
+        const u = (x / (len * 0.32));
+        const y = deckY + 0.5 + Math.min(th - 0.5, Math.max(0, (u * u) * (th - 0.6) * 0.45 + 0.0)) * (Math.abs(x) < len * 0.32 ? 1 : 1.0);
+        const pt = [x, deckY + 0.5 + (th - 0.5) * Math.min(1, Math.pow(Math.abs(x) / (len * 0.32), 2) * 0.9 + 0.0) * (Math.abs(x) <= len * 0.32 ? 1 : 1) * 0 + (Math.abs(x) <= len * 0.32 ? (th - 0.6) * Math.pow(Math.abs(x) / (len * 0.32), 2) : th - 0.6 - (Math.abs(x) - len * 0.32) * 0.35), sz * (wid / 2 + 0.1)];
+        pt[1] = Math.max(deckY + 0.5, pt[1] + 0.0 * y);
+        s.sphere('metal', pt, 0.045, 6, 4);
+        if (i % 2 === 0) s.box('metal', [pt[0], (pt[1] + deckY) / 2, pt[2]], [0.025, pt[1] - deckY, 0.025]);
+        prev = pt;
+      }
+    }
+  } else if (style === 'beam') {
+    const n = Math.max(2, Math.round(len / 4));
+    for (let i = 0; i <= n; i++) for (const sz of [-1, 1]) s.box('wall', [-len / 2 + (len * i) / n, deckY / 2 - 0.1, sz * (wid / 2 - 0.2)], [0.35, deckY - 0.2, 0.35]);
+  } else {
+    const arches = Math.max(1, Math.round(len / 4)), span = len / arches;
+    for (let a = 0; a < arches; a++) {
+      const cx = -len / 2 + span * (a + 0.5), r = span / 2;
+      const steps = 10;
+      for (let i = 0; i < steps; i++) {
+        const t0 = Math.PI * (i / steps), t1 = Math.PI * ((i + 1) / steps), tm = (t0 + t1) / 2;
+        const x = cx + Math.cos(tm) * (r - 0.12) * -1, y = Math.sin(tm) * Math.min(deckY - 0.3, r * 0.9);
+        const segL = (Math.PI * r) / steps + 0.06;
+        const dx = Math.cos(t1) - Math.cos(t0), dy = (Math.sin(t1) - Math.sin(t0)) * Math.min(deckY - 0.3, r * 0.9) / Math.max(0.01, r);
+        s.box('wall', [x, y * 1.0, 0], [segL, 0.28, wid * 0.96], [0, 0, Math.atan2(dy, -dx)]);
+      }
+      s.box('wall', [cx - r, (deckY - 0.1) / 2, 0], [0.4, deckY - 0.1, wid * 0.96]);
+      if (a === arches - 1) s.box('wall', [cx + r, (deckY - 0.1) / 2, 0], [0.4, deckY - 0.1, wid * 0.96]);
+    }
+  }
+}
+
+/* tower ------------------------------------------------------------------- */
+function v5BuildTower(s, spec) {
+  const o = Object.assign({}, spec && spec.v5);
+  const h = v5P(o, 'height', 7, 2, 40), r = v5P(o, 'radius', 1.1, 0.4, 5), style = String(o.style || 'castle').toLowerCase();
+  if (style === 'lighthouse') {
+    const bands = 5, bh = h / bands;
+    for (let i = 0; i < bands; i++) {
+      const r0 = r * (1 - i * 0.08), r1 = r * (1 - (i + 1) * 0.08);
+      s.cylinder(i % 2 ? 'accent' : 'ceramic', [0, bh * (i + 0.5), 0], r0, bh, 'y', 20, { radiusTop: r1, radiusBottom: r0 });
+    }
+    s.cylinder('dark', [0, h + 0.15, 0], r * 0.65, 0.3, 'y', 16);
+    s.cylinder('glass', [0, h + 0.7, 0], r * 0.5, 0.8, 'y', 16);
+    s.sphere('light', [0, h + 0.7, 0], r * 0.28, 10, 6);
+    s.cylinder('roof', [0, h + 1.35, 0], r * 0.6, 0.55, 'y', 16, { radiusTop: 0.02, radiusBottom: r * 0.6 });
+    return;
+  }
+  if (style === 'clock') {
+    s.box('wall', [0, h / 2, 0], [r * 1.8, h, r * 1.8]);
+    s.box('dark', [0, h + 0.6, 0], [r * 2.1, 1.2, r * 2.1]);
+    for (const [dx, dz, ry] of [[0, 1, 0], [0, -1, 0], [1, 0, Math.PI / 2], [-1, 0, Math.PI / 2]]) {
+      s.cylinder('ceramic', [dx * (r * 1.06), h + 0.6, dz * (r * 1.06)], 0.46, 0.06, dz ? 'z' : 'x', 20);
+      s.box('dark', [dx * (r * 1.1), h + 0.7, dz * (r * 1.1)], dz ? [0.04, 0.3, 0.02] : [0.02, 0.3, 0.04]);
+    }
+    s.cylinder('roof', [0, h + 1.9, 0], r * 1.3, 1.4, 'y', 8, { radiusTop: 0.04, radiusBottom: r * 1.3 });
+    return;
+  }
+  // castle
+  const seg = 14;
+  s.cylinder('wall', [0, h / 2, 0], r, h, 'y', seg, { radiusTop: r * 0.92, radiusBottom: r });
+  s.cylinder('dark', [0, h + 0.1, 0], r * 1.18, 0.2, 'y', seg);
+  const merl = 8;
+  for (let i = 0; i < merl; i++) {
+    const a = (i / merl) * Math.PI * 2;
+    s.box('wall', [Math.cos(a) * r * 1.08, h + 0.42, Math.sin(a) * r * 1.08], [0.32, 0.42, 0.32], [0, -a, 0]);
+  }
+  for (let level = 1; level <= Math.max(1, Math.floor(h / 2.4)); level++) {
+    const y = level * (h / (Math.floor(h / 2.4) + 1));
+    for (const a of [0.4, 2.0, 3.6, 5.2]) s.box('dark', [Math.cos(a) * r * 0.97, y, Math.sin(a) * r * 0.97], [0.14, 0.42, 0.14], [0, -a, 0]);
+  }
+  s.box('woodDark', [0, 0.55, r * 0.97], [0.6, 1.1, 0.12]);
+  if (o.roof !== false && String(o.roof) !== 'none') {
+    s.cylinder('roof', [0, h + 1.35, 0], r * 1.15, 1.9, 'y', seg, { radiusTop: 0.03, radiusBottom: r * 1.15 });
+    s.cylinder('metal', [0, h + 2.7, 0], 0.025, 0.7, 'y', 6);
+    s.box('accent', [0.2, h + 2.9, 0], [0.4, 0.22, 0.02]);
+  }
+}
+
+/* boat -------------------------------------------------------------------- */
+function v5BuildBoat(s, spec) {
+  const o = Object.assign({}, spec && spec.v5);
+  const L = v5P(o, 'length', 4.4, 1.5, 20), W = L * 0.34, D = L * 0.2, style = String(o.style || 'sail').toLowerCase();
+  const stations = 9, secs = [];
+  for (let i = 0; i < stations; i++) {
+    const t = i / (stations - 1), x = -L / 2 + L * t;
+    const taper = Math.pow(Math.sin(Math.min(1, 0.12 + t * 0.9) * Math.PI * 0.5 + 0.0), 0.8) * (t > 0.82 ? 1 - (t - 0.82) * 4.2 : 1) * (t < 0.1 ? 0.55 + t * 4.5 : 1);
+    const w = Math.max(0.05, W * 0.5 * taper), d = D * (0.55 + 0.45 * Math.sin(t * Math.PI));
+    const pts = [[-w, D * 0.55], [-w * 0.9, D * 0.1 - d * 0.1], [-w * 0.5, -d * 0.55], [0, -d * 0.7], [w * 0.5, -d * 0.55], [w * 0.9, D * 0.1 - d * 0.1], [w, D * 0.55], [0, D * 0.5]];
+    secs.push({ x, pts: pts.map((p) => [p[0], p[1] + D * 0.7]) });
+  }
+  s.loft('paint', secs);
+  s.box('wood', [0, D * 1.22, 0], [L * 0.72, 0.05, W * 0.62]);
+  if (style === 'sail' || style === 'yacht') {
+    s.cylinder('woodDark', [0.05, D * 0.7 + L * 0.34, 0], 0.045, L * 0.68, 'y', 8);
+    s.box('ceramic', [-0.1, D * 0.7 + L * 0.3, 0], [L * 0.02, L * 0.5, L * 0.3], [0, 0, 0.0]);
+    s.box('accent', [0.05, D * 0.7 + L * 0.1, 0.0], [L * 0.012, L * 0.1, L * 0.31]);
+    s.box('woodDark', [-L * 0.1, D * 0.95, 0], [L * 0.22, 0.04, 0.04]);
+  } else {
+    s.box('wall', [-L * 0.08, D * 1.5, 0], [L * 0.28, D * 0.7, W * 0.5]);
+    s.box('glass', [-L * 0.08, D * 1.55, 0], [L * 0.285, D * 0.22, W * 0.52]);
+    s.box('dark', [-L * 0.08, D * 1.9, 0], [L * 0.3, 0.05, W * 0.55]);
+    s.cylinder('dark', [-L * 0.2, D * 2.0, 0], 0.09, 0.42, 'y', 10);
+    s.cylinder('accent', [-L * 0.2, D * 2.28, 0], 0.095, 0.08, 'y', 10);
+  }
+}
+
+/* train ------------------------------------------------------------------- */
+function v5BuildTrain(s, spec) {
+  const o = Object.assign({}, spec && spec.v5);
+  const coaches = Math.round(v5P(o, 'coaches', 2, 0, 6));
+  const style = String(o.style || 'steam').toLowerCase();
+  const track = (x0, x1) => {
+    for (const sz of [-0.34, 0.34]) s.box('metal', [(x0 + x1) / 2, 0.04, sz], [x1 - x0, 0.05, 0.05]);
+    for (let x = x0; x <= x1; x += 0.28) s.box('woodDark', [x, 0.015, 0], [0.12, 0.03, 0.95]);
+  };
+  const wheel = (x, z, r) => { s.cylinder('dark', [x, r + 0.05, z], r, 0.06, 'z', 16); s.cylinder('rim', [x, r + 0.05, z], r * 0.45, 0.075, 'z', 10); };
+  const total = 2.4 + coaches * 1.65;
+  track(-1.4, total);
+  if (style === 'diesel' || style === 'metro') {
+    s.box('paint', [0.6, 0.62, 0], [2.3, 0.7, 0.8]);
+    s.box('glass', [-0.3, 0.7, 0], [0.04, 0.3, 0.7]);
+    s.box('accent', [0.6, 0.38, 0], [2.32, 0.1, 0.82]);
+    s.box('dark', [0.6, 1.0, 0], [2.0, 0.06, 0.7]);
+  } else {
+    s.cylinder('paint', [0.55, 0.65, 0], 0.34, 1.5, 'x', 18);
+    s.cylinder('dark', [1.2, 0.65, 0], 0.355, 0.1, 'x', 18);
+    s.cylinder('dark', [1.0, 1.09, 0], 0.09, 0.3, 'y', 10, { radiusTop: 0.13 });
+    s.sphere('metal', [0.4, 1.0, 0], 0.13, 10, 6);
+    s.box('paint', [-0.45, 0.78, 0], [0.7, 0.85, 0.74]);
+    s.box('dark', [-0.45, 1.24, 0], [0.82, 0.05, 0.84]);
+    s.box('glass', [-0.45, 0.95, 0.38], [0.3, 0.26, 0.03]);
+    s.box('accent', [1.35, 0.3, 0], [0.18, 0.2, 0.7]);
+    s.cylinder('light', [1.28, 0.65, 0], 0.07, 0.04, 'x', 10);
+  }
+  wheel(0.25, 0.38, 0.17); wheel(0.25, -0.38, 0.17); wheel(0.85, 0.38, 0.17); wheel(0.85, -0.38, 0.17);
+  wheel(-0.5, 0.38, 0.12); wheel(-0.5, -0.38, 0.12);
+  for (let i = 0; i < coaches; i++) {
+    const cx = -1.5 - i * 1.65 + 0.0 - 0.0;
+    const x = -1.35 - i * 1.65 - 0.0;
+    s.box(i % 2 ? 'accent' : 'paint', [x - 0.3, 0.7, 0], [1.5, 0.8, 0.78]);
+    s.box('dark', [x - 0.3, 1.13, 0], [1.56, 0.06, 0.82]);
+    for (let w = 0; w < 4; w++) for (const sz of [-1, 1]) s.box('glass', [x - 0.3 - 0.5 + w * 0.34, 0.8, sz * 0.395], [0.22, 0.26, 0.03]);
+    wheel(x - 0.8, 0.38, 0.12); wheel(x - 0.8, -0.38, 0.12); wheel(x + 0.2, 0.38, 0.12); wheel(x + 0.2, -0.38, 0.12);
+    s.box('metal', [x + 0.55, 0.3, 0], [0.12, 0.04, 0.04]);
+  }
+}
+
+/* parametric building (v5) ------------------------------------------------- */
+function v5Pyramid(m, cx, cy, cz, w, d, h, topW, topD) {
+  const tw = topW == null ? 0 : topW, td = topD == null ? 0 : topD;
+  const b = [[cx - w / 2, cy, cz - d / 2], [cx + w / 2, cy, cz - d / 2], [cx + w / 2, cy, cz + d / 2], [cx - w / 2, cy, cz + d / 2]];
+  const t = [[cx - tw / 2, cy + h, cz - td / 2], [cx + tw / 2, cy + h, cz - td / 2], [cx + tw / 2, cy + h, cz + td / 2], [cx - tw / 2, cy + h, cz + td / 2]];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    if (tw > 0.001) quadFlat(m, b[i], b[j], t[j], t[i], null);
+    else triFlat(m, b[i], b[j], t[0], null);
+  }
+  quadFlat(m, b[3], b[2], b[1], b[0], [0, -1, 0]);
+  if (tw > 0.001) quadFlat(m, t[0], t[1], t[2], t[3], [0, 1, 0]);
+}
+
+function v5BuildBuilding(s, spec) {
+  const o = Object.assign({}, spec && spec.v5, spec && spec.building);
+  const floors = Math.round(v5P(o, 'floors', 2, 1, 14)), bays = Math.round(v5P(o, 'bays', 3, 1, 8));
+  const W = v5P(o, 'width', 8, 2, 40), Dp = v5P(o, 'depth', 6, 2, 30);
+  const fh = v5P(o, 'floor_height', o.height ? o.height / floors : 3, 1.8, 6);
+  const top = fh * floors;
+  const roof = String(o.roof || o.roof_style || 'gable').toLowerCase();
+  const winStyle = String(o.window_style || o.windows || 'square').toLowerCase();
+  const doorStyle = String(o.door_style || o.door || 'single').toLowerCase();
+  s.box('wall', [0, top / 2, 0], [W, top, Dp]);
+  s.box('dark', [0, 0.06, 0], [W + 0.2, 0.12, Dp + 0.2]);
+  for (let f = 1; f < floors; f++) s.box('accent', [0, f * fh, 0], [W + 0.08, 0.08, Dp + 0.08]);
+  const bayW = W / bays;
+  const winW = Math.min(1.3, bayW * 0.5), winH = Math.min(1.6, fh * 0.5);
+  const addWindow = (cx, cy, nx, nz) => {
+    // nx/nz: outward normal on that wall
+    const face = nz ? [winW, winH, 0.12] : [0.12, winH, winW];
+    const off = nz ? [0, 0, nz * 0.03] : [nx * 0.03, 0, 0];
+    const c = [cx.x + off[0], cy, cx.z + off[2]];
+    if (winStyle === 'none') return;
+    if (winStyle === 'slit') { s.box('glass', c, nz ? [0.18, winH * 1.3, 0.12] : [0.12, winH * 1.3, 0.18]); return; }
+    if (winStyle === 'round') { s.cylinder('glass', c, winW * 0.5, 0.12, nz ? 'z' : 'x', 16); s.cylinder('woodDark', [c[0] + off[0] * 0.2, c[1], c[2] + off[2] * 0.2], winW * 0.56, 0.1, nz ? 'z' : 'x', 16); return; }
+    s.box('woodDark', c, nz ? [winW + 0.16, winH + 0.16, 0.1] : [0.1, winH + 0.16, winW + 0.16]);
+    s.box('glass', [c[0] + off[0] * 0.4, c[1], c[2] + off[2] * 0.4], face);
+    s.box('woodDark', [c[0] + off[0] * 0.6, c[1], c[2] + off[2] * 0.6], nz ? [0.05, winH, 0.04] : [0.04, winH, 0.05]);
+    if (winStyle === 'arched') s.cylinder('glass', [c[0], c[1] + winH / 2, c[2]], winW / 2, 0.12, nz ? 'z' : 'x', 14);
+    if (winStyle === 'shutters') for (const sg of [-1, 1]) s.box('accent', [c[0] + (nz ? sg * (winW / 2 + 0.2) : 0), c[1], c[2] + (nz ? 0 : sg * (winW / 2 + 0.2))], nz ? [0.26, winH, 0.06] : [0.06, winH, 0.26]);
+    if (winStyle === 'bay') s.box('wall', [c[0] + off[0] * 8, c[1], c[2] + off[2] * 8], nz ? [winW + 0.5, winH + 0.3, 0.45] : [0.45, winH + 0.3, winW + 0.5]);
+  };
+  for (let f = 0; f < floors; f++) {
+    const y = f * fh + fh * 0.55;
+    for (let b = 0; b < bays; b++) {
+      const x = -W / 2 + bayW * (b + 0.5);
+      if (!(f === 0 && b === Math.floor(bays / 2))) { addWindow({ x, z: Dp / 2 }, y, 0, 1); }
+      addWindow({ x, z: -Dp / 2 }, y, 0, -1);
+    }
+    const sideBays = Math.max(1, Math.round(Dp / 3));
+    for (let b = 0; b < sideBays; b++) {
+      const z = -Dp / 2 + (Dp / sideBays) * (b + 0.5);
+      addWindow({ x: W / 2, z }, y, 1, 0); addWindow({ x: -W / 2, z }, y, -1, 0);
+    }
+  }
+  // door
+  const dw = doorStyle === 'double' ? 1.6 : doorStyle === 'garage' ? 2.6 : 1.0, dh = doorStyle === 'garage' ? 2.2 : 2.1;
+  const dz = Dp / 2 + 0.04;
+  if (doorStyle !== 'none') {
+    s.box('woodDark', [0, dh / 2, dz], [dw + 0.2, dh + 0.12, 0.1]);
+    s.box(doorStyle === 'garage' ? 'metal' : 'wood', [0, dh / 2, dz + 0.04], [dw, dh, 0.08]);
+    if (doorStyle === 'arched') s.cylinder('wood', [0, dh, dz + 0.04], dw / 2, 0.08, 'z', 14);
+    if (doorStyle === 'double') s.box('woodDark', [0, dh / 2, dz + 0.1], [0.03, dh, 0.03]);
+    if (doorStyle !== 'garage') s.sphere('gold', [dw * 0.32, dh * 0.5, dz + 0.1], 0.04, 6, 4);
+    s.box('accent', [0, 0.1, dz + 0.5], [dw + 0.6, 0.2, 1.0]);
+  }
+  if (o.balcony) for (let b = 0; b < bays; b++) if (floors > 1) {
+    const x = -W / 2 + bayW * (b + 0.5);
+    s.box('metal', [x, fh + 0.02, Dp / 2 + 0.45], [winW + 0.8, 0.07, 0.9]);
+    s.box('metal', [x, fh + 0.5, Dp / 2 + 0.9], [winW + 0.8, 0.06, 0.04]);
+    for (let p = 0; p <= 6; p++) s.box('metal', [x - (winW + 0.8) / 2 + ((winW + 0.8) * p) / 6, fh + 0.28, Dp / 2 + 0.9], [0.03, 0.5, 0.03]);
+  }
+  if (o.chimney) { s.box('dark', [W * 0.28, top + 1.1, -Dp * 0.18], [0.5, 1.6, 0.5]); s.box('metal', [W * 0.28, top + 1.95, -Dp * 0.18], [0.62, 0.1, 0.62]); }
+  const m = s.mesh('roof');
+  const rh = Math.min(3.6, Math.max(1.2, Math.min(W, Dp) * 0.38));
+  if (roof === 'flat') { s.box('roof', [0, top + 0.16, 0], [W + 0.3, 0.32, Dp + 0.3]); s.box('wall', [0, top + 0.45, Dp / 2], [W + 0.3, 0.3, 0.12]); s.box('wall', [0, top + 0.45, -Dp / 2], [W + 0.3, 0.3, 0.12]); }
+  else if (roof === 'hip') v5Pyramid(m, 0, top, 0, W + 0.5, Dp + 0.5, rh, Math.max(0.2, W - Dp), 0.0);
+  else if (roof === 'pyramid') v5Pyramid(m, 0, top, 0, W + 0.5, Dp + 0.5, rh * 1.2, 0, 0);
+  else if (roof === 'shed') { s.box('roof', [0, top + rh * 0.3, 0], [W + 0.4, 0.2, Dp + 0.4], [0.28, 0, 0]); }
+  else if (roof === 'dome') { s.sphere('roof', [0, top, 0], Math.min(W, Dp) * 0.5, 20, 10, { radiusY: Math.min(W, Dp) * 0.38 }); s.cylinder('gold', [0, top + Math.min(W, Dp) * 0.4 + 0.3, 0], 0.04, 0.6, 'y', 6); }
+  else if (roof === 'tower') s.cylinder('roof', [0, top + rh * 0.7, 0], Math.min(W, Dp) * 0.5, rh * 1.4, 'y', 8, { radiusTop: 0.02, radiusBottom: Math.min(W, Dp) * 0.52 });
+  else s.gable('roof', [0, top + rh / 2, 0], W + 0.5, Dp + 0.4, rh);
+  return 'building';
+}
+
+/* stroke fonts ------------------------------------------------------------- */
+const V5_GLYPHS = (() => {
+  const raw = {
+    A: '0,0 2,6 4,0|0.9,2.4 3.1,2.4', B: '0,0 0,6 3,6 4,5 4,4 3,3 0,3|3,3 4,2 4,1 3,0 0,0', C: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1',
+    D: '0,0 0,6 2.5,6 4,4.5 4,1.5 2.5,0 0,0', E: '4,6 0,6 0,0 4,0|0,3 3,3', F: '4,6 0,6 0,0|0,3 3,3', G: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,3 2,3',
+    H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '1,6 3,6|2,6 2,0|1,0 3,0', J: '4,6 4,1 3,0 1,0 0,1', K: '0,0 0,6|4,6 0,2.5|1.3,3.6 4,0', L: '0,6 0,0 4,0',
+    M: '0,0 0,6 2,3.5 4,6 4,0', N: '0,0 0,6 4,0 4,6', O: '1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0', P: '0,0 0,6 3,6 4,5 4,4 3,3 0,3',
+    Q: '1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0|2.5,2 4,0', R: '0,0 0,6 3,6 4,5 4,4 3,3 0,3|2,3 4,0',
+    S: '4,5 3,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 1,0 0,1', T: '0,6 4,6|2,6 2,0', U: '0,6 0,1 1,0 3,0 4,1 4,6', V: '0,6 2,0 4,6',
+    W: '0,6 1,0 2,2.5 3,0 4,6', X: '0,0 4,6|0,6 4,0', Y: '0,6 2,3 4,6|2,3 2,0', Z: '0,6 4,6 0,0 4,0',
+    0: '1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0', 1: '1,5 2,6 2,0|1,0 3,0', 2: '0,5 1,6 3,6 4,5 4,4 0,0 4,0',
+    3: '0,5 1,6 3,6 4,5 4,4 3,3 1.5,3|3,3 4,2 4,1 3,0 1,0 0,1', 4: '3,0 3,6 0,2 4,2', 5: '4,6 0,6 0,3 3,3.5 4,2.5 4,1 3,0 1,0 0,1',
+    6: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,2 3,3 0,3', 7: '0,6 4,6 1.5,0', 8: '1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3 1,3 0,2 0,1 1,0 3,0 4,1 4,2 3,3',
+    9: '0,1 1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,4 1,3 4,3', '-': '0.5,3 3.5,3', '+': '2,1 2,5|0.5,3 3.5,3', '.': '1.8,0 2.2,0', '!': '2,6 2,2|2,0 2,0.3',
+    '?': '0,5 1,6 3,6 4,5 4,4 2,3 2,2|2,0 2,0.3', ':': '2,4 2,4.3|2,1.5 2,1.8', '/': '0,0 4,6', '_': '0,0 4,0', '=': '0.5,2 3.5,2|0.5,4 3.5,4'
+  };
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) out[k] = v.split('|').map((st) => st.split(' ').map((p) => p.split(',').map(Number)));
+  return out;
+})();
+const V5_FONTS = ['pixel', 'pixel-bevel', 'stroke', 'bold', 'round', 'italic', 'neon', 'block'];
+
+function v5BuildStrokeText(text, opts) {
+  const o = opts || {};
+  const font = String(o.font || 'stroke').toLowerCase();
+  const str = String(text || 'FORGE').toUpperCase().slice(0, 24);
+  const unit = v5Num(o.size, 0.16, 0.04, 1) / 2;       // size of one glyph grid unit
+  const depth = v5Num(o.depth, 0.18, 0.02, 2);
+  const bevel = v5Num(o.bevel, font === 'round' || font === 'neon' ? 1 : 0, 0, 1);
+  const th = unit * (font === 'bold' || font === 'block' ? 0.9 : font === 'round' ? 0.62 : 0.4);
+  const shear = font === 'italic' ? 0.22 : 0;
+  const color = normalizeColorInput(o.color) || '#F28C28';
+  const accent = normalizeColorInput(o.accent_color) || shade(color, 0.32);
+  const mesh = new Mesh('paint');
+  const adv = 5.4 * unit;
+  const totalW = str.length * adv;
+  let ox = -totalW / 2 + unit * 0.4;
+  const P = (gx, gy, z, x0) => [x0 + (gx + gy * shear) * unit, gy * unit, z];
+  const segPrism = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len * th / 2, ny = dx / len * th / 2;
+    const ex = font === 'block' || font === 'bold' ? (dx / len) * th / 2 : 0, ey = font === 'block' || font === 'bold' ? (dy / len) * th / 2 : 0;
+    const A = [a[0] - ex, a[1] - ey], B = [b[0] + ex, b[1] + ey];
+    const c = [[A[0] + nx, A[1] + ny], [B[0] + nx, B[1] + ny], [B[0] - nx, B[1] - ny], [A[0] - nx, A[1] - ny]];
+    const z0 = -depth / 2, z1 = depth / 2;
+    quadFlat(mesh, [c[0][0], c[0][1], z1], [c[3][0], c[3][1], z1], [c[2][0], c[2][1], z1], [c[1][0], c[1][1], z1], [0, 0, 1]);
+    quadFlat(mesh, [c[0][0], c[0][1], z0], [c[1][0], c[1][1], z0], [c[2][0], c[2][1], z0], [c[3][0], c[3][1], z0], [0, 0, -1]);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      quadFlat(mesh, [c[i][0], c[i][1], z0], [c[j][0], c[j][1], z0], [c[j][0], c[j][1], z1], [c[i][0], c[i][1], z1], null);
+    }
+  };
+  for (const ch of str) {
+    const strokes = V5_GLYPHS[ch];
+    if (strokes) {
+      for (const st of strokes) {
+        const pts = st.map((p) => P(p[0], p[1], 0, ox));
+        for (let i = 0; i < pts.length - 1; i++) segPrism(pts[i], pts[i + 1]);
+        if (bevel > 0) for (const p of pts) { addCylinder(mesh, [p[0], p[1], 0], th / 2 * (0.9 + bevel * 0.1), depth, 'z', 12); if (font === 'round' || font === 'neon') addSphere(mesh, [p[0], p[1], depth / 2], th / 2, 8, 5, { radiusY: th / 2 }); }
+      }
+    }
+    ox += adv;
+  }
+  const group = v5NewGroup('paint', color, { metallic: font === 'neon' ? 0 : 0.35, roughness: font === 'neon' ? 0.3 : 0.4, emissive: font === 'neon' ? 1.2 : 0, positions: mesh.pos, normals: mesh.nrm, indices: mesh.idx });
+  const model = p50RecalcModel({
+    name: String(o.name || '3D Text ' + str), kind: 'text3d', style: 'default', color, accent, prompt: String(o.prompt || '3D text ' + str), scale: 1,
+    groups: [group], spec: { kind: 'text3d', color, accent, scale: 1, prompt: '3D text ' + str }
+  });
+  model.text = { value: str, depth, letter_size: unit * 2, font, bevel, width: round(totalW, 4) };
+  return model;
+}
+/* ===== 48-v5-geom.js ===== */
+
+/* v5 geometry tools: Loop subdivision, symmetry, mesh boolean, terrain pro, SVG extrude, lithophane. */
+
+/* ---------------------------------------------------------- Loop subdivision */
+function v5LoopSubdivide(verts, tris) {
+  const edgeKey = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
+  const edges = new Map();
+  const nbr = verts.map(() => new Set());
+  tris.forEach((t, ti) => {
+    for (let i = 0; i < 3; i++) {
+      const a = t[i], b = t[(i + 1) % 3], c = t[(i + 2) % 3];
+      const k = edgeKey(a, b);
+      let e = edges.get(k);
+      if (!e) { e = { a, b, opp: [], idx: -1 }; edges.set(k, e); }
+      e.opp.push(c);
+      nbr[a].add(b); nbr[b].add(a);
+    }
+  });
+  const out = verts.map((v, i) => {
+    const ns = Array.from(nbr[i]);
+    const boundary = ns.filter((n) => edges.get(edgeKey(i, n)).opp.length < 2);
+    if (boundary.length >= 2) {
+      const b0 = verts[boundary[0]], b1 = verts[boundary[1]];
+      return [0, 1, 2].map((k) => v[k] * 0.75 + (b0[k] + b1[k]) * 0.125);
+    }
+    const n = ns.length;
+    if (!n) return v.slice();
+    const beta = n === 3 ? 3 / 16 : 3 / (8 * n);
+    return [0, 1, 2].map((k) => v[k] * (1 - n * beta) + ns.reduce((s, q) => s + verts[q][k], 0) * beta);
+  });
+  for (const e of edges.values()) {
+    const A = verts[e.a], B = verts[e.b];
+    let p;
+    if (e.opp.length >= 2) { const C = verts[e.opp[0]], D = verts[e.opp[1]]; p = [0, 1, 2].map((k) => 0.375 * (A[k] + B[k]) + 0.125 * (C[k] + D[k])); }
+    else p = [0, 1, 2].map((k) => 0.5 * (A[k] + B[k]));
+    e.idx = out.length; out.push(p);
+  }
+  const nt = [];
+  for (const t of tris) {
+    const m01 = edges.get(edgeKey(t[0], t[1])).idx, m12 = edges.get(edgeKey(t[1], t[2])).idx, m20 = edges.get(edgeKey(t[2], t[0])).idx;
+    nt.push([t[0], m01, m20], [t[1], m12, m01], [t[2], m20, m12], [m01, m12, m20]);
+  }
+  return { verts: out, tris: nt };
+}
+
+function v5SubdivideModel(model, levels, opts) {
+  const o = opts || {};
+  const lv = clamp(Math.round(levels) || 1, 1, 4);
+  const cap = v5Num(o.max_triangles, 150000, 1000, 400000);
+  let applied = 0;
+  const groups = model.groups.map((g) => {
+    let w = v5Weld(g, 1e-4);
+    for (let i = 0; i < lv; i++) {
+      if (w.tris.length * 4 > cap) break;
+      w = v5LoopSubdivide(w.verts, w.tris);
+      applied = Math.max(applied, i + 1);
+    }
+    return v5GroupFromWelded(g, w.verts, w.tris, o.smooth !== false);
+  });
+  const res = Object.assign({}, model, { groups });
+  v5Recalc(res);
+  res.smooth = o.smooth !== false;
+  res.v5_subdivision = applied;
+  return res;
+}
+
+async function toolSubdivide(args, io) {
+  const a = args || {};
+  const src = await v5GetModel(a, io);
+  const before = src.triangles;
+  const model = v5SubdivideModel(src, v5Num(a.levels || a.level, 1, 1, 4), { smooth: a.smooth, max_triangles: a.max_triangles });
+  model.name = (a.name || src.name) + ' (smooth)';
+  const fin = await v5Finish(io, a, model, 'subdivide', { levels: model.v5_subdivision, triangles_before: before, triangles_after: model.triangles });
+  return v5Result('blender_subdivide', model, fin, { subdivision: { requested: a.levels || 1, applied: model.v5_subdivision, triangles_before: before, triangles_after: model.triangles } },
+    ['Use levels 1-2 for game assets; 3-4 only for renders/prints.', 'Run blender_lod afterwards if you need lighter versions.']);
+}
+
+/* ------------------------------------------------------------ plane clipping */
+/* A triangle is {p:[[x,y,z]x3], n:[[nx,ny,nz]x3]}; plane {n:[nx,ny,nz], d} keeps dot(n,p)-d >= 0. */
+function v5ClipTri(tri, plane, keepPositive) {
+  const sgn = keepPositive ? 1 : -1;
+  const dist = tri.p.map((p) => sgn * (vDot(plane.n, p) - plane.d));
+  const inside = dist.map((d) => d >= -1e-9);
+  const cnt = inside.filter(Boolean).length;
+  if (cnt === 3) return [tri];
+  if (cnt === 0) return [];
+  const lerp = (i, j) => {
+    const t = dist[i] / (dist[i] - dist[j]);
+    return {
+      p: [0, 1, 2].map((k) => tri.p[i][k] + (tri.p[j][k] - tri.p[i][k]) * t),
+      n: [0, 1, 2].map((k) => tri.n[i][k] + (tri.n[j][k] - tri.n[i][k]) * t)
+    };
+  };
+  const poly = [];
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3;
+    if (inside[i]) poly.push({ p: tri.p[i], n: tri.n[i] });
+    if (inside[i] !== inside[j]) poly.push(lerp(i, j));
+  }
+  const res = [];
+  for (let i = 1; i < poly.length - 1; i++) res.push({ p: [poly[0].p, poly[i].p, poly[i + 1].p], n: [poly[0].n, poly[i].n, poly[i + 1].n] });
+  return res;
+}
+function v5GroupTris(g) {
+  const tris = [];
+  for (let i = 0; i < g.indices.length; i += 3) {
+    const ids = [g.indices[i], g.indices[i + 1], g.indices[i + 2]];
+    tris.push({
+      p: ids.map((id) => [g.positions[id * 3], g.positions[id * 3 + 1], g.positions[id * 3 + 2]]),
+      n: ids.map((id) => [g.normals[id * 3], g.normals[id * 3 + 1], g.normals[id * 3 + 2]])
+    });
+  }
+  return tris;
+}
+function v5TrisToGroup(src, tris) {
+  const g = Object.assign({}, src, { positions: [], normals: [], indices: [], uvs: undefined });
+  for (const t of tris) {
+    const base = g.positions.length / 3;
+    for (let k = 0; k < 3; k++) {
+      g.positions.push(round(t.p[k][0], 5), round(t.p[k][1], 5), round(t.p[k][2], 5));
+      g.normals.push(round(t.n[k][0], 4), round(t.n[k][1], 4), round(t.n[k][2], 4));
+    }
+    g.indices.push(base, base + 1, base + 2);
+  }
+  return g;
+}
+
+/* ------------------------------------------------------------------ symmetry */
+function v5MirrorGroup(g, axis) {
+  const ax = { x: 0, y: 1, z: 2 }[axis];
+  const out = v5CloneGroup(g);
+  for (let i = 0; i < out.positions.length; i += 3) { out.positions[i + ax] = -out.positions[i + ax]; out.normals[i + ax] = -out.normals[i + ax]; }
+  for (let i = 0; i < out.indices.length; i += 3) { const t = out.indices[i + 1]; out.indices[i + 1] = out.indices[i + 2]; out.indices[i + 2] = t; }
+  return out;
+}
+function v5AppendGroup(dst, src) {
+  const base = dst.positions.length / 3;
+  for (const v of src.positions) dst.positions.push(v);
+  for (const v of src.normals) dst.normals.push(v);
+  for (const i of src.indices) dst.indices.push(i + base);
+  dst.uvs = undefined;
+}
+
+function v5Symmetry(model, opts) {
+  const o = opts || {};
+  const axis = ['x', 'y', 'z'].includes(String(o.axis).toLowerCase()) ? String(o.axis).toLowerCase() : 'x';
+  const ax = { x: 0, y: 1, z: 2 }[axis];
+  const keep = String(o.keep || o.side || 'positive').toLowerCase().startsWith('n') ? false : true;
+  const center = o.center != null ? Number(o.center) : model.bounds.center[ax];
+  const n = [0, 0, 0]; n[ax] = 1;
+  const plane = { n, d: center };
+  const mode = String(o.mode || 'half').toLowerCase();
+  const groups = model.groups.map((g) => {
+    // shift so the mirror plane passes through the origin of axis
+    const shifted = v5CloneGroup(g);
+    for (let i = ax; i < shifted.positions.length; i += 3) shifted.positions[i] -= center;
+    const pl = { n, d: 0 };
+    let base = shifted;
+    if (mode === 'half') {
+      const kept = [];
+      for (const t of v5GroupTris(shifted)) kept.push(...v5ClipTri(t, pl, keep));
+      base = v5TrisToGroup(shifted, kept);
+    }
+    const mirrored = v5MirrorGroup(base, axis);
+    const res = v5CloneGroup(base);
+    v5AppendGroup(res, mirrored);
+    for (let i = ax; i < res.positions.length; i += 3) res.positions[i] = round(res.positions[i] + center, 5);
+    return res;
+  });
+  const res = Object.assign({}, model, { groups });
+  v5Recalc(res);
+  return res;
+}
+
+async function toolSymmetry(args, io) {
+  const a = args || {};
+  const src = await v5GetModel(a, io);
+  const model = v5Symmetry(src, { axis: a.axis, keep: a.keep, center: a.center, mode: a.mode });
+  model.name = (a.name || src.name) + ' (symmetric)';
+  const fin = await v5Finish(io, a, model, 'symmetry', { axis: a.axis || 'x', mode: a.mode || 'half' });
+  return v5Result('blender_symmetry', model, fin, { symmetry: { axis: a.axis || 'x', mode: a.mode || 'half', triangles_before: src.triangles, triangles_after: model.triangles } },
+    ['mode "half" keeps one side and mirrors it; mode "mirror" copies the whole model across the plane.']);
+}
+
+/* ------------------------------------------------------------------- boolean */
+function v5CutterPlanes(shape, center, size) {
+  const planes = [];
+  const add = (n, d) => { const l = Math.hypot(n[0], n[1], n[2]) || 1; planes.push({ n: [n[0] / l, n[1] / l, n[2] / l], d: d / l }); };
+  // planes with outward normals: inside = dot(n,p) - d <= 0
+  const [cx, cy, cz] = center, [sx, sy, sz] = size;
+  if (shape === 'sphere') {
+    const r = Math.max(sx, sy, sz) / 2;
+    const dirs = [];
+    const rings = 7, segs = 12;
+    for (let i = 0; i <= rings; i++) { const th = Math.PI * i / rings; for (let j = 0; j < (i === 0 || i === rings ? 1 : segs); j++) { const ph = (j / segs) * Math.PI * 2; dirs.push([Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]); } }
+    for (const d of dirs) add(d, vDot(d, center) + r * 0.985);
+  } else if (shape === 'cylinder') {
+    const r = Math.max(sx, sz) / 2, seg = 16;
+    for (let i = 0; i < seg; i++) { const a = (i / seg) * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)]; add(d, vDot(d, center) + r * Math.cos(Math.PI / seg)); }
+    add([0, 1, 0], cy + sy / 2); add([0, -1, 0], -(cy - sy / 2));
+  } else {
+    add([1, 0, 0], cx + sx / 2); add([-1, 0, 0], -(cx - sx / 2));
+    add([0, 1, 0], cy + sy / 2); add([0, -1, 0], -(cy - sy / 2));
+    add([0, 0, 1], cz + sz / 2); add([0, 0, -1], -(cz - sz / 2));
+  }
+  return planes;
+}
+/* returns {inside:[tris], outside:[tris]} for a convex volume given as planes (inside: dot(n,p)-d <= 0) */
+function v5SplitByConvex(tris, planes) {
+  const outside = [];
+  let rem = tris;
+  for (const pl of planes) {
+    const nxt = [];
+    for (const t of rem) {
+      outside.push(...v5ClipTri(t, pl, true));   // beyond this plane => outside
+      nxt.push(...v5ClipTri(t, pl, false));
+    }
+    rem = nxt;
+  }
+  return { inside: rem, outside };
+}
+function v5InsideModel(point, tris) {
+  // ray cast along +x with parity
+  let hits = 0;
+  for (const t of tris) {
+    const [a, b, c] = t.p;
+    const e1 = vSub(b, a), e2 = vSub(c, a), dir = [1, 0.0001, 0.0002];
+    const h = vCross(dir, e2), det = vDot(e1, h);
+    if (Math.abs(det) < 1e-12) continue;
+    const f = 1 / det, s = vSub(point, a), u = f * vDot(s, h);
+    if (u < 0 || u > 1) continue;
+    const q = vCross(s, e1), v = f * vDot(dir, q);
+    if (v < 0 || u + v > 1) continue;
+    if (f * vDot(e2, q) > 1e-7) hits++;
+  }
+  return hits % 2 === 1;
+}
+function v5BoxTris(center, size, flip) {
+  const [cx, cy, cz] = center, [hx, hy, hz] = [size[0] / 2, size[1] / 2, size[2] / 2];
+  const P = (x, y, z) => [cx + x * hx, cy + y * hy, cz + z * hz];
+  const faces = [[[1, 0, 0], [P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)]], [[-1, 0, 0], [P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), P(-1, -1, -1)]],
+    [[0, 1, 0], [P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)]], [[0, -1, 0], [P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1)]],
+    [[0, 0, 1], [P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)]], [[0, 0, -1], [P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)]]];
+  const tris = [];
+  for (const [n0, q] of faces) {
+    const n = flip ? [-n0[0], -n0[1], -n0[2]] : n0;
+    const quad = flip ? [q[0], q[3], q[2], q[1]] : q;
+    tris.push({ p: [quad[0], quad[1], quad[2]], n: [n, n, n] }, { p: [quad[0], quad[2], quad[3]], n: [n, n, n] });
+  }
+  return tris;
+}
+function v5SubdivTris(tris, times) {
+  let cur = tris;
+  for (let k = 0; k < times; k++) {
+    const nxt = [];
+    for (const t of cur) {
+      const m = (i, j) => ({ p: [0, 1, 2].map((q) => (t.p[i][q] + t.p[j][q]) / 2), n: t.n[i] });
+      const m01 = m(0, 1), m12 = m(1, 2), m20 = m(2, 0);
+      const T = (a, b, c) => ({ p: [a.p, b.p, c.p], n: [a.n, b.n, c.n] });
+      const A = { p: t.p[0], n: t.n[0] }, B = { p: t.p[1], n: t.n[1] }, C = { p: t.p[2], n: t.n[2] };
+      nxt.push(T(A, m01, m20), T(B, m12, m01), T(C, m20, m12), T(m01, m12, m20));
+    }
+    cur = nxt;
+  }
+  return cur;
+}
+
+function v5BooleanCut(model, cutter, op, caps) {
+  const planes = v5CutterPlanes(cutter.shape, cutter.center, cutter.size);
+  const keepInside = op === 'intersect';
+  const allTris = [];
+  const groups = model.groups.map((g) => {
+    const tris = v5GroupTris(g);
+    allTris.push(...tris);
+    const sp = v5SplitByConvex(tris, planes);
+    return v5TrisToGroup(g, keepInside ? sp.inside : sp.outside);
+  });
+  if (caps && op === 'subtract' && cutter.shape === 'box') {
+    // cap: cutter surface inside the model, facing into the hole
+    const capTris = v5SubdivTris(v5BoxTris(cutter.center, cutter.size, true), 3).filter((t) => {
+      const c = [0, 1, 2].map((k) => (t.p[0][k] + t.p[1][k] + t.p[2][k]) / 3);
+      return v5InsideModel(c, allTris);
+    });
+    if (capTris.length) {
+      const first = groups[0];
+      const cap = v5TrisToGroup(Object.assign({}, first, { name: 'cut_surface' }), capTris);
+      groups.push(cap);
+    }
+  }
+  const res = Object.assign({}, model, { groups: groups.filter((g) => g.indices.length) });
+  v5Recalc(res);
+  return res;
+}
+
+async function toolBoolean(args, io) {
+  const a = args || {};
+  const op = ['union', 'subtract', 'intersect'].includes(String(a.operation || a.op || 'subtract').toLowerCase()) ? String(a.operation || a.op || 'subtract').toLowerCase() : 'subtract';
+  const base = await v5GetModel(a, io);
+  let model, detail = {};
+  if (op === 'union' || a.file_path_b || a.prompt_b || a.kind_b) {
+    const other = await v5GetModel({ file_path: a.file_path_b, prompt: a.prompt_b, kind: a.kind_b, color: a.color_b }, io);
+    const off = Array.isArray(a.offset) ? a.offset.map(Number) : [0, 0, 0];
+    const groups = base.groups.map(v5CloneGroup);
+    for (const g of other.groups) {
+      const c = v5CloneGroup(g);
+      for (let i = 0; i < c.positions.length; i += 3) { c.positions[i] += off[0] || 0; c.positions[i + 1] += off[1] || 0; c.positions[i + 2] += off[2] || 0; }
+      c.name = (g.name || 'part') + '_b';
+      groups.push(c);
+    }
+    model = Object.assign({}, base, { groups });
+    v5Recalc(model);
+    detail = { merged_groups: groups.length };
+    if (op !== 'union') {
+      const bb = other.bounds;
+      const cut = v5BooleanCut(base, { shape: 'box', center: bb.center.map((v, i) => v + (off[i] || 0)), size: bb.size }, op, a.caps !== false);
+      model = cut; detail = { cutter: 'bounding box of second model (approximation)' };
+    }
+  } else {
+    const b = base.bounds;
+    const shape = ['box', 'sphere', 'cylinder'].includes(String(a.shape).toLowerCase()) ? String(a.shape).toLowerCase() : 'box';
+    const center = Array.isArray(a.center) ? a.center.map(Number) : b.center.slice();
+    const size = Array.isArray(a.size) ? a.size.map(Number) : b.size.map((v) => v * 0.4);
+    model = v5BooleanCut(base, { shape, center, size }, op, a.caps !== false);
+    detail = { shape, center, size };
+  }
+  model.name = (a.name || base.name) + ' (' + op + ')';
+  const py = [
+    'import bpy', '# Exact boolean in Blender: select target object, then run this.',
+    'obj = bpy.context.active_object',
+    'mod = obj.modifiers.new("ForgeBoolean", "BOOLEAN")',
+    'mod.operation = "' + (op === 'subtract' ? 'DIFFERENCE' : op === 'union' ? 'UNION' : 'INTERSECT') + '"',
+    'mod.solver = "EXACT"', '# mod.object = bpy.data.objects["Cutter"]', ''
+  ].join('\n');
+  const fin = await v5Finish(io, a, model, 'boolean', { operation: op, detail }, { extra: {} });
+  fin.files.boolean_blender_py = await writeText(io, fin.dir + '/boolean-exact.py', py);
+  return v5Result('blender_boolean', model, fin, { boolean: Object.assign({ operation: op, triangles_before: base.triangles, triangles_after: model.triangles }, detail),
+    note: 'Mesh-level boolean (triangles are clipped against the cutter). For topology-exact CSG use boolean-exact.py in Blender.' },
+    ['Pass shape (box|sphere|cylinder), center and size [x,y,z] for subtract/intersect, or file_path_b / prompt_b for union.']);
+}
+
+/* ----------------------------------------------------------- terrain pro */
+function v5HeightsPro(n, o) {
+  const rnd = v5Rng(o.seed == null ? 1234 : o.seed);
+  const seedI = Math.floor(rnd() * 1e6);
+  const h = new Float32Array(n * n);
+  const scale = v5Num(o.frequency, 3, 0.5, 12), ridged = String(o.style || '').toLowerCase() === 'mountains' || o.ridged;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = i / (n - 1), v = j / (n - 1);
+    let e = v5Fbm(u * scale, v * scale, 0, seedI, 5);
+    if (ridged) e = 1 - Math.abs(e * 2 - 1);
+    if (o.island) { const dx = u - 0.5, dy = v - 0.5, d = Math.sqrt(dx * dx + dy * dy) * 2; e = e * Math.max(0, 1 - Math.pow(d, 2.2)) ; }
+    h[j * n + i] = e;
+  }
+  let mn = Infinity, mx = -Infinity;
+  for (const x of h) { if (x < mn) mn = x; if (x > mx) mx = x; }
+  for (let i = 0; i < h.length; i++) h[i] = (h[i] - mn) / Math.max(1e-6, mx - mn);
+  return h;
+}
+function v5Erode(h, n, iterations, rndSeed) {
+  const rnd = v5Rng(rndSeed);
+  // thermal erosion
+  const talus = 0.012;
+  for (let it = 0; it < iterations; it++) {
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const c = j * n + i;
+      let maxd = 0, tgt = -1;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = (j + dy) * n + (i + dx), d = h[c] - h[q];
+        if (d > maxd) { maxd = d; tgt = q; }
+      }
+      if (tgt >= 0 && maxd > talus) { const m = (maxd - talus) * 0.4; h[c] -= m; h[tgt] += m; }
+    }
+  }
+  // droplets (hydraulic-lite)
+  const drops = Math.round(n * n * 0.6);
+  for (let k = 0; k < drops; k++) {
+    let x = 1 + Math.floor(rnd() * (n - 2)), y = 1 + Math.floor(rnd() * (n - 2)), sed = 0;
+    for (let s = 0; s < 24; s++) {
+      const c = y * n + x;
+      let best = c, bh = h[c];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 1 || yy < 1 || xx >= n - 1 || yy >= n - 1) continue;
+        if (h[yy * n + xx] < bh) { bh = h[yy * n + xx]; best = yy * n + xx; }
+      }
+      if (best === c) { h[c] += sed; break; }
+      const take = Math.min(0.0025, (h[c] - bh) * 0.3);
+      h[c] -= take; sed += take * 0.9;
+      x = best % n; y = Math.floor(best / n);
+    }
+  }
+  return h;
+}
+
+async function toolTerrainPro(args, io) {
+  const a = args || {};
+  const n = Math.round(v5Num(a.resolution, 72, 16, 160));
+  const worldW = v5Num(a.terrain_size, 24, 1, 500), heightM = v5Num(a.height_m, 5, 0.1, 200);
+  let heights;
+  let source = { type: 'procedural', seed: a.seed == null ? 1234 : a.seed };
+  const imagePath = String(a.file_path || a.heightmap || '').trim();
+  if (imagePath) {
+    const img = decodeHeightImage(await readBytesForZip(io, imagePath), imagePath);
+    heights = Float32Array.from(sampleLuminanceGrid(img.lum, img.width, img.height, n));
+    source = { type: 'image', file: imagePath };
+  } else heights = v5HeightsPro(n, a);
+  const erosion = Math.round(v5Num(a.erosion, 0, 0, 40));
+  if (erosion) v5Erode(heights, n, erosion, a.seed);
+  const terraces = Math.round(v5Num(a.terraces, 0, 0, 24));
+  if (terraces) for (let i = 0; i < heights.length; i++) { const s = heights[i] * terraces, f = Math.floor(s); heights[i] = (f + Math.pow(s - f, 2.2)) / terraces; }
+  let mn = Infinity, mx = -Infinity;
+  for (const v of heights) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  for (let i = 0; i < heights.length; i++) heights[i] = (heights[i] - mn) / Math.max(1e-6, mx - mn);
+  const model = buildHeightfieldModel(Array.from(heights), n, { width_m: worldW, depth_m: worldW, height_m: heightM, color_mode: 'biome', name: a.name || 'Terrain Pro', format: 'terrain-pro', note: 'Terrain Pro ' + n + 'x' + n });
+  const water = a.water_level != null ? clamp(Number(a.water_level), 0, 0.95) : (a.island ? 0.18 : 0);
+  if (water > 0) {
+    const y = round(water * heightM, 4), h2 = worldW / 2;
+    const g = v5NewGroup('water', a.water_color || '#2E86C1', { metallic: 0.1, roughness: 0.08, alpha: 0.62 });
+    v5Soup(g).quad([-h2, y, -h2], [-h2, y, h2], [h2, y, h2], [h2, y, -h2], [0, 1, 0]);
+    model.groups.push(g);
+    v5Recalc(model);
+  }
+  const fin = await v5Finish(io, a, model, 'terrain-pro', { source, grid: n, erosion, terraces, water_level: water, island: !!a.island });
+  return v5Result('blender_terrainpro', model, fin, { terrain: { source, grid: n, erosion, terraces, water_level: water, height_m: heightM } },
+    ['Try style:"mountains", island:true, erosion:12, terraces:6 or water_level:0.3.', 'Import model.glb into Godot/Unity as a landscape mesh.']);
+}
+
+/* ---------------------------------------------------------------- SVG → 3D */
+function v5SvgColor(s) { const c = String(s || '').trim(); return /^#[0-9a-f]{3,8}$/i.test(c) ? (c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c.slice(0, 7)) : (NAMED_COLORS[c.toLowerCase()] || null); }
+
+function v5ParsePath(d, tol) {
+  const toks = String(d || '').match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+  const subs = []; let cur = null, x = 0, y = 0, sx = 0, sy = 0, i = 0, cmd = '', lastC = null, lastQ = null;
+  const num = () => parseFloat(toks[i++]);
+  const push = (px, py) => { if (!cur) { cur = []; subs.push(cur); } cur.push([px, py]); };
+  const bez = (p0, p1, p2, p3) => { const steps = 14; for (let k = 1; k <= steps; k++) { const t = k / steps, u = 1 - t; push(u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]); } };
+  const quad = (p0, p1, p2) => { const steps = 10; for (let k = 1; k <= steps; k++) { const t = k / steps, u = 1 - t; push(u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]); } };
+  const arc = (x0, y0, rx, ry, rot, la, sw, x1, y1) => {
+    if (!rx || !ry) { push(x1, y1); return; }
+    rx = Math.abs(rx); ry = Math.abs(ry); const phi = rot * Math.PI / 180, cp = Math.cos(phi), sp = Math.sin(phi);
+    const dx = (x0 - x1) / 2, dy = (y0 - y1) / 2, xp = cp * dx + sp * dy, yp = -sp * dx + cp * dy;
+    const lam = (xp * xp) / (rx * rx) + (yp * yp) / (ry * ry); if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+    const sq = Math.sqrt(Math.max(0, (rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp) / (rx * rx * yp * yp + ry * ry * xp * xp))) * (la === sw ? -1 : 1);
+    const cxp = sq * rx * yp / ry, cyp = -sq * ry * xp / rx, cx = cp * cxp - sp * cyp + (x0 + x1) / 2, cy = sp * cxp + cp * cyp + (y0 + y1) / 2;
+    const ang = (ux, uy, vx, vy) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    const th1 = ang(1, 0, (xp - cxp) / rx, (yp - cyp) / ry); let dth = ang((xp - cxp) / rx, (yp - cyp) / ry, (-xp - cxp) / rx, (-yp - cyp) / ry);
+    if (!sw && dth > 0) dth -= Math.PI * 2; if (sw && dth < 0) dth += Math.PI * 2;
+    const steps = Math.max(6, Math.ceil(Math.abs(dth) / 0.3));
+    for (let k = 1; k <= steps; k++) { const t = th1 + dth * k / steps; push(cp * rx * Math.cos(t) - sp * ry * Math.sin(t) + cx, sp * rx * Math.cos(t) + cp * ry * Math.sin(t) + cy); }
+  };
+  while (i < toks.length) {
+    if (/[a-zA-Z]/.test(toks[i])) cmd = toks[i++];
+    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+    if (C === 'Z') { if (cur && cur.length) { cur.closed = true; x = sx; y = sy; } cur = null; lastC = lastQ = null; continue; }
+    if (C === 'M') { let nx = num(), ny = num(); if (rel) { nx += x; ny += y; } x = sx = nx; y = sy = ny; cur = null; push(x, y); cmd = rel ? 'l' : 'L'; lastC = lastQ = null; }
+    else if (C === 'L') { let nx = num(), ny = num(); if (rel) { nx += x; ny += y; } x = nx; y = ny; push(x, y); lastC = lastQ = null; }
+    else if (C === 'H') { let nx = num(); if (rel) nx += x; x = nx; push(x, y); lastC = lastQ = null; }
+    else if (C === 'V') { let ny = num(); if (rel) ny += y; y = ny; push(x, y); lastC = lastQ = null; }
+    else if (C === 'C') { let a1 = num(), b1 = num(), a2 = num(), b2 = num(), nx = num(), ny = num(); if (rel) { a1 += x; b1 += y; a2 += x; b2 += y; nx += x; ny += y; } bez([x, y], [a1, b1], [a2, b2], [nx, ny]); lastC = [a2, b2]; lastQ = null; x = nx; y = ny; }
+    else if (C === 'S') { let a2 = num(), b2 = num(), nx = num(), ny = num(); if (rel) { a2 += x; b2 += y; nx += x; ny += y; } const a1 = lastC ? 2 * x - lastC[0] : x, b1 = lastC ? 2 * y - lastC[1] : y; bez([x, y], [a1, b1], [a2, b2], [nx, ny]); lastC = [a2, b2]; lastQ = null; x = nx; y = ny; }
+    else if (C === 'Q') { let a1 = num(), b1 = num(), nx = num(), ny = num(); if (rel) { a1 += x; b1 += y; nx += x; ny += y; } quad([x, y], [a1, b1], [nx, ny]); lastQ = [a1, b1]; lastC = null; x = nx; y = ny; }
+    else if (C === 'T') { let nx = num(), ny = num(); if (rel) { nx += x; ny += y; } const a1 = lastQ ? 2 * x - lastQ[0] : x, b1 = lastQ ? 2 * y - lastQ[1] : y; quad([x, y], [a1, b1], [nx, ny]); lastQ = [a1, b1]; lastC = null; x = nx; y = ny; }
+    else if (C === 'A') { const rx = num(), ry = num(), rot = num(), la = num(), sw = num(); let nx = num(), ny = num(); if (rel) { nx += x; ny += y; } arc(x, y, rx, ry, rot, la, sw, nx, ny); x = nx; y = ny; lastC = lastQ = null; }
+    else { i++; }
+  }
+  return subs.filter((s) => s.length >= 3).map((s) => { const out = s.filter((p, k) => k === 0 || Math.hypot(p[0] - s[k - 1][0], p[1] - s[k - 1][1]) > 1e-6); if (out.length > 1 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 1e-6) out.pop(); return out; }).filter((s) => s.length >= 3);
+}
+
+function v5ParseSvg(text) {
+  const shapes = [];
+  const re = /<(path|rect|circle|ellipse|polygon|polyline)\b([^>]*)>/gi; let m;
+  const attr = (s, n) => { const r = new RegExp('(?:^|\\s)' + n + '\\s*=\\s*["\']([^"\']*)["\']', 'i').exec(s); return r ? r[1] : null; };
+  const styleFill = (s) => { const st = attr(s, 'style'); if (st) { const f = /fill\s*:\s*([^;]+)/i.exec(st); if (f) return f[1]; } return attr(s, 'fill'); };
+  while ((m = re.exec(text))) {
+    const tag = m[1].toLowerCase(), at = m[2]; let rings = [];
+    const f = styleFill(at); if (f && /^none$/i.test(f.trim())) continue;
+    const n = (k, d) => { const v = parseFloat(attr(at, k)); return Number.isFinite(v) ? v : (d || 0); };
+    if (tag === 'path') rings = v5ParsePath(attr(at, 'd'));
+    else if (tag === 'rect') { const x = n('x'), y = n('y'), w = n('width'), h = n('height'); rings = [[[x, y], [x + w, y], [x + w, y + h], [x, y + h]]]; }
+    else if (tag === 'circle' || tag === 'ellipse') { const cx = n('cx'), cy = n('cy'), rx = tag === 'circle' ? n('r') : n('rx'), ry = tag === 'circle' ? n('r') : n('ry'); const r = []; for (let k = 0; k < 40; k++) { const t = k / 40 * Math.PI * 2; r.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]); } rings = [r]; }
+    else { const nums = (attr(at, 'points') || '').match(/-?\d*\.?\d+/g) || []; const r = []; for (let k = 0; k + 1 < nums.length; k += 2) r.push([parseFloat(nums[k]), parseFloat(nums[k + 1])]); if (r.length >= 3) rings = [r]; }
+    if (rings.length) shapes.push({ rings, fill: v5SvgColor(f) || null });
+  }
+  return shapes;
+}
+
+function v5Area(r) { let s = 0; for (let i = 0; i < r.length; i++) { const j = (i + 1) % r.length; s += r[i][0] * r[j][1] - r[j][0] * r[i][1]; } return s / 2; }
+function v5PointInPoly(p, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if (((r[i][1] > p[1]) !== (r[j][1] > p[1])) && (p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0])) c = !c; } return c; }
+function v5SegInt(a, b, c, d) {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = o(c, d, a), d2 = o(c, d, b), d3 = o(a, b, c), d4 = o(a, b, d);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0)) && d1 * d2 !== 0 && d3 * d4 !== 0;
+}
+/* triangulate polygon with holes (outer CCW, holes CW). returns {points, tris} */
+function v5Triangulate(outer, holes) {
+  let ring = outer.slice();
+  const edgesOf = (r) => r.map((p, i) => [p, r[(i + 1) % r.length]]);
+  const allHoles = holes.slice().sort((a, b) => Math.max(...b.map((p) => p[0])) - Math.max(...a.map((p) => p[0])));
+  const others = [outer].concat(holes);
+  for (const hole of allHoles) {
+    let hi = 0; for (let i = 1; i < hole.length; i++) if (hole[i][0] > hole[hi][0]) hi = i;
+    const M = hole[hi];
+    const cand = ring.map((p, i) => ({ i, d: Math.hypot(p[0] - M[0], p[1] - M[1]) })).sort((a, b) => a.d - b.d);
+    let pick = cand[0].i;
+    for (const c of cand) {
+      const P = ring[c.i]; let ok = true;
+      for (const r of others) { for (const [e0, e1] of edgesOf(r)) { if (e0 === P || e1 === P || e0 === M || e1 === M) continue; if (v5SegInt(P, M, e0, e1)) { ok = false; break; } } if (!ok) break; }
+      if (ok) { pick = c.i; break; }
+    }
+    const nh = []; for (let k = 0; k <= hole.length; k++) nh.push(hole[(hi + k) % hole.length]);
+    ring = ring.slice(0, pick + 1).concat(nh, [ring[pick]], ring.slice(pick + 1));
+  }
+  // ear clipping on merged ring (with duplicated bridge vertices allowed)
+  const pts = ring, idx = pts.map((_, i) => i), tris = [];
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const inTri = (p, a, b, c) => cross(a, b, p) >= -1e-12 && cross(b, c, p) >= -1e-12 && cross(c, a, p) >= -1e-12;
+  let guard = idx.length * idx.length + 10;
+  while (idx.length > 3 && guard-- > 0) {
+    let clipped = false;
+    for (let k = 0; k < idx.length; k++) {
+      const ia = idx[(k + idx.length - 1) % idx.length], ib = idx[k], ic = idx[(k + 1) % idx.length];
+      const a = pts[ia], b = pts[ib], c = pts[ic];
+      if (cross(a, b, c) <= 1e-12) continue;
+      let ear = true;
+      for (const j of idx) { if (j === ia || j === ib || j === ic) continue; const p = pts[j]; if ((p[0] === a[0] && p[1] === a[1]) || (p[0] === b[0] && p[1] === b[1]) || (p[0] === c[0] && p[1] === c[1])) continue; if (inTri(p, a, b, c)) { ear = false; break; } }
+      if (ear) { tris.push([ia, ib, ic]); idx.splice(k, 1); clipped = true; break; }
+    }
+    if (!clipped) { const k = 1; tris.push([idx[0], idx[k], idx[2]]); idx.splice(k, 1); }
+  }
+  if (idx.length === 3) tris.push([idx[0], idx[1], idx[2]]);
+  return { points: pts, tris };
+}
+
+function v5ExtrudeShapes(shapes, opts) {
+  const o = opts || {};
+  const depth = v5Num(o.depth, 0.3, 0.01, 5), size = v5Num(o.size, 2, 0.1, 50);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const s of shapes) for (const r of s.rings) for (const p of r) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
+  const sc = size / Math.max(1e-6, Math.max(maxX - minX, maxY - minY)), cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const T = (p) => [(p[0] - cx) * sc, -(p[1] - cy) * sc];
+  const byColor = new Map();
+  const defColor = normalizeColorInput(o.color) || '#F28C28';
+  let triCount = 0;
+  for (const sh of shapes) {
+    const rings = sh.rings.map((r) => r.map(T)).filter((r) => Math.abs(v5Area(r)) > 1e-9);
+    if (!rings.length) continue;
+    // nesting depth by containment (even-odd): depth 0 = outer, 1 = hole, 2 = island ...
+    const info = rings.map((r, i) => ({ r, depth: rings.reduce((c, q, j) => c + (i !== j && Math.abs(v5Area(q)) > Math.abs(v5Area(r)) && v5PointInPoly(r[0], q) ? 1 : 0), 0) }));
+    const outers = info.filter((x) => x.depth % 2 === 0);
+    const color = o.color ? defColor : (sh.fill || defColor);
+    if (!byColor.has(color)) byColor.set(color, v5NewGroup('svg_' + color.slice(1), color, { metallic: 0.15, roughness: 0.55 }));
+    const g = byColor.get(color), soup = v5Soup(g);
+    for (const out of outers) {
+      const holes = info.filter((x) => x.depth === out.depth + 1 && v5PointInPoly(x.r[0], out.r)).map((x) => (v5Area(x.r) > 0 ? x.r.slice().reverse() : x.r.slice()));
+      const outer = v5Area(out.r) < 0 ? out.r.slice().reverse() : out.r.slice();
+      const tri = v5Triangulate(outer, holes);
+      const z0 = -depth / 2, z1 = depth / 2;
+      for (const t of tri.tris) {
+        const [A, B, C] = t.map((k) => tri.points[k]);
+        soup.tri([A[0], A[1], z1], [B[0], B[1], z1], [C[0], C[1], z1], [0, 0, 1]);
+        soup.tri([A[0], A[1], z0], [C[0], C[1], z0], [B[0], B[1], z0], [0, 0, -1]);
+        triCount += 2;
+      }
+      for (const ring of [outer].concat(holes)) for (let k = 0; k < ring.length; k++) {
+        const p = ring[k], q = ring[(k + 1) % ring.length];
+        soup.quad([p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], null);
+        triCount += 2;
+      }
+    }
+  }
+  return { groups: Array.from(byColor.values()), triCount, scale: sc };
+}
+
+async function toolSvg3d(args, io) {
+  const a = args || {};
+  let text = String(a.svg || '').trim();
+  const fp = String(a.file_path || '').trim();
+  if (!text && fp) text = await v5ReadText(io, fp);
+  if (!text) throw new Error('Provide svg (markup text) or file_path to an .svg file.');
+  const shapes = v5ParseSvg(text);
+  if (!shapes.length) throw new Error('No usable shapes found in the SVG (supported: path, rect, circle, ellipse, polygon, polyline).');
+  const ex = v5ExtrudeShapes(shapes, { depth: a.depth, size: a.size, color: a.color });
+  if (!ex.groups.length) throw new Error('SVG shapes produced no geometry.');
+  const model = v5ModelFromGroups(a.name || 'SVG Extrude', ex.groups, { imported_source: { format: 'svg', note: 'Extruded SVG shapes' } });
+  const fin = await v5Finish(io, a, model, 'svg3d', { shapes: shapes.length, depth: a.depth || 0.3 });
+  return v5Result('blender_svg3d', model, fin, { svg: { shapes: shapes.length, colors: ex.groups.length } },
+    ['Set depth for thickness, size for the longest side in metres, color to force one colour.', 'Holes (even-odd) are kept, so letters and logos extrude correctly.']);
+}
+
+/* ------------------------------------------------------------- lithophane */
+async function toolLithophane(args, io) {
+  const a = args || {};
+  const fp = String(a.file_path || a.image || '').trim();
+  if (!fp) throw new Error('Provide file_path to a PNG photo.');
+  const img = decodeHeightImage(await readBytesForZip(io, fp), fp);
+  const nx = Math.round(v5Num(a.resolution, 120, 24, 220)), ny = Math.max(8, Math.round(nx * img.height / img.width));
+  const W = v5Num(a.width_m, 0.1, 0.02, 1), Hh = W * img.height / img.width;
+  const tMin = v5Num(a.min_thickness_mm, 0.8, 0.3, 5) / 1000, tMax = v5Num(a.max_thickness_mm, 3.2, 0.6, 12) / 1000;
+  const lum = (x, y) => {
+    const px = clamp(x * (img.width - 1), 0, img.width - 1), py = clamp(y * (img.height - 1), 0, img.height - 1);
+    const x0 = Math.floor(px), y0 = Math.floor(py), x1 = Math.min(img.width - 1, x0 + 1), y1 = Math.min(img.height - 1, y0 + 1);
+    const fx = px - x0, fy = py - y0, L = img.lum;
+    return (L[y0 * img.width + x0] * (1 - fx) + L[y0 * img.width + x1] * fx) * (1 - fy) + (L[y1 * img.width + x0] * (1 - fx) + L[y1 * img.width + x1] * fx) * fy;
+  };
+  const invert = a.invert === true;
+  const g = v5NewGroup('lithophane', normalizeColorInput(a.color) || '#F4F1EA', { metallic: 0, roughness: 0.85, alpha: 1 });
+  const soup = v5Soup(g);
+  const P = (i, j) => { const u = i / (nx - 1), v = j / (ny - 1); const l = lum(u, v); const t = tMin + (invert ? l : 1 - l) * (tMax - tMin); return { x: (u - 0.5) * W, y: (0.5 - v) * Hh, t }; };
+  const grid = []; for (let j = 0; j < ny; j++) { const row = []; for (let i = 0; i < nx; i++) row.push(P(i, j)); grid.push(row); }
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a0 = grid[j][i], b0 = grid[j][i + 1], c0 = grid[j + 1][i + 1], d0 = grid[j + 1][i];
+    soup.quad([a0.x, a0.y, a0.t], [d0.x, d0.y, d0.t], [c0.x, c0.y, c0.t], [b0.x, b0.y, b0.t]);          // relief side (+z)
+    soup.quad([a0.x, a0.y, 0], [b0.x, b0.y, 0], [c0.x, c0.y, 0], [d0.x, d0.y, 0], [0, 0, -1]);          // flat back
+  }
+  const wall = (p, q, n) => soup.quad([p.x, p.y, 0], [q.x, q.y, 0], [q.x, q.y, q.t], [p.x, p.y, p.t], n);
+  for (let i = 0; i < nx - 1; i++) { wall(grid[0][i], grid[0][i + 1], [0, 1, 0]); wall(grid[ny - 1][i + 1], grid[ny - 1][i], [0, -1, 0]); }
+  for (let j = 0; j < ny - 1; j++) { wall(grid[j + 1][0], grid[j][0], [-1, 0, 0]); wall(grid[j][nx - 1], grid[j + 1][nx - 1], [1, 0, 0]); }
+  const groups = [g];
+  if (a.frame !== false) {
+    const fw = W * 0.06, fg = v5NewGroup('frame', '#3A2E24', { metallic: 0.1, roughness: 0.6 }), fs = v5Soup(fg), ft = tMax + 0.002;
+    const box = (cx, cy, sx, sy) => { const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
+      fs.quad([x0, y0, ft], [x1, y0, ft], [x1, y1, ft], [x0, y1, ft], [0, 0, 1]); fs.quad([x0, y0, 0], [x0, y1, 0], [x1, y1, 0], [x1, y0, 0], [0, 0, -1]);
+      fs.quad([x0, y1, 0], [x0, y1, ft], [x1, y1, ft], [x1, y1, 0], [0, 1, 0]); fs.quad([x0, y0, 0], [x1, y0, 0], [x1, y0, ft], [x0, y0, ft], [0, -1, 0]);
+      fs.quad([x0, y0, 0], [x0, y0, ft], [x0, y1, ft], [x0, y1, 0], [-1, 0, 0]); fs.quad([x1, y0, 0], [x1, y1, 0], [x1, y1, ft], [x1, y0, ft], [1, 0, 0]); };
+    box(0, Hh / 2 + fw / 2, W + fw * 2, fw); box(0, -Hh / 2 - fw / 2, W + fw * 2, fw); box(-W / 2 - fw / 2, 0, fw, Hh); box(W / 2 + fw / 2, 0, fw, Hh);
+    groups.push(fg);
+  }
+  const model = v5ModelFromGroups(a.name || 'Lithophane', groups, { imported_source: { format: 'lithophane', file: fp, note: 'Thickness follows image darkness.' } });
+  const fin = await v5Finish(io, a, model, 'lithophane', { source: fp, grid: [nx, ny], thickness_mm: [tMin * 1000, tMax * 1000], width_m: W });
+  return v5Result('blender_lithophane', model, fin, { lithophane: { grid: [nx, ny], width_m: W, height_m: round(Hh, 4), thickness_mm: [round(tMin * 1000, 2), round(tMax * 1000, 2)] } },
+    ['Print the STL in white/translucent filament, flat side down, and back-light it.', 'Dark image areas are thick (block light); bright areas are thin.']);
+}
+
+/* ------------------------------------------------------------ building tool */
+async function toolBuilding(args, io) {
+  const a = args || {};
+  const opts = {};
+  for (const k of ['floors', 'bays', 'width', 'depth', 'floor_height', 'roof', 'window_style', 'door_style', 'balcony', 'chimney']) if (a[k] != null) opts[k] = a[k];
+  const model = buildModel({ prompt: a.prompt || 'building', kind: 'building', color: a.color, accent_color: a.accent_color, name: a.name, building: opts, scale: a.scale });
+  const fin = await v5Finish(io, a, model, 'building', { options: opts });
+  return v5Result('blender_building', model, fin, { building: opts },
+    ['roof: flat|gable|hip|pyramid|shed|dome|tower. window_style: square|arched|round|shutters|slit|bay|none. door_style: single|double|arched|garage|none.']);
+}
+/* ===== 4z-v5-dispatch.js ===== */
+
+const V5_TOOL_TABLE = {
+  blender_subdivide: toolSubdivide,
+  blender_symmetry: toolSymmetry,
+  blender_boolean: toolBoolean,
+  blender_terrainpro: toolTerrainPro,
+  blender_svg3d: toolSvg3d,
+  blender_lithophane: toolLithophane,
+  blender_building: toolBuilding
+};
+
+async function runTool(name, args, io) {
+  const fn = V5_TOOL_TABLE[name];
+  if (fn) return await fn(args || {}, io || defaultIO());
+  return await runToolBase(name, args, io);
+}
 /* ===== 50-tools.js ===== */
 
 /* Tool implementations, file output and the Blender-for-Android knowledge base. */
@@ -16355,7 +17623,7 @@ async function toolSelftest(args, io) {
   return out;
 }
 
-async function runTool(name, args, io) {
+async function runToolBase(name, args, io) {
   const input = args || {};
   const IO = io || defaultIO();
   switch (name) {

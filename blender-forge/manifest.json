@@ -213,7 +213,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -406,6 +411,14 @@
             "type": "integer",
             "minimum": 4,
             "maximum": 30
+          },
+          "options": {
+            "type": "object",
+            "description": "Kind options, e.g. bridge {style:\"suspension\"|\"beam\"|\"arch\", length}, tower {style:\"castle\"|\"lighthouse\"|\"clock\", height}, boat {style:\"sail\"|\"motor\", length}, train {style:\"steam\"|\"diesel\", coaches}, ladder {height, material}."
+          },
+          "font": {
+            "type": "string",
+            "description": "Text font: pixel, pixel-bevel, stroke, bold, round, italic, neon, block."
           }
         },
         "type": "object"
@@ -498,7 +511,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ]
           },
           "model_path": {
@@ -725,7 +743,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ]
           },
           "model_path": {
@@ -945,7 +968,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ]
           },
           "model_path": {
@@ -1197,7 +1225,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -1618,7 +1651,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -2090,7 +2128,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -2391,7 +2434,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -2887,7 +2935,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -3191,7 +3244,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -3511,7 +3569,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "type": "string"
           },
@@ -3940,7 +4003,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ]
           },
           "color": {
@@ -4175,7 +4243,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -4798,7 +4871,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -5421,7 +5499,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -5669,7 +5752,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -6057,7 +6145,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -6448,7 +6541,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -6779,7 +6877,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -7137,7 +7240,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ]
           },
           "model_path": {
@@ -7347,7 +7455,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -7699,7 +7812,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -8037,7 +8155,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -8393,7 +8516,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -8761,7 +8889,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -9149,7 +9282,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -9501,7 +9639,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -10113,7 +10256,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -10446,7 +10594,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -10775,7 +10928,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -11120,7 +11278,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -11445,7 +11608,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -11916,7 +12084,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -12306,7 +12479,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -12633,7 +12811,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -12939,7 +13122,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "description": "Model family when generating, or label when importing."
           },
@@ -13254,7 +13442,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ]
           },
           "style": {
@@ -13474,7 +13667,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -13626,7 +13824,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -13712,7 +13915,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -13828,7 +14036,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -13907,7 +14120,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -14076,7 +14294,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -14150,7 +14373,12 @@
               "mace",
               "city",
               "loft",
-              "text3d"
+              "text3d",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -14250,6 +14478,18 @@
           "export_downloads": {
             "type": "boolean",
             "default": true
+          },
+          "options": {
+            "type": "object",
+            "description": "Kind options, e.g. bridge {style:\"suspension\"|\"beam\"|\"arch\", length}, tower {style:\"castle\"|\"lighthouse\"|\"clock\", height}, boat {style:\"sail\"|\"motor\", length}, train {style:\"steam\"|\"diesel\", coaches}, ladder {height, material}."
+          },
+          "font": {
+            "type": "string",
+            "description": "Text font: pixel, pixel-bevel, stroke, bold, round, italic, neon, block."
+          },
+          "bevel": {
+            "type": "number",
+            "description": "Bevel amount."
           }
         },
         "required": [
@@ -14367,7 +14607,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -14778,7 +15023,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -14928,7 +15178,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -15026,7 +15281,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -15412,7 +15672,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -15503,7 +15768,12 @@
               "stairs",
               "fence",
               "cave",
-              "furniture"
+              "furniture",
+              "ladder",
+              "bridge",
+              "tower",
+              "boat",
+              "train"
             ],
             "default": "auto",
             "description": "Model family when generating."
@@ -15569,6 +15839,412 @@
           }
         }
       }
+    },
+    {
+      "name": "blender_subdivide",
+      "description": "SMOOTH SUBDIVISION. Loop-subdivides a model (prompt or file) 1-4 levels with smooth normals. Use to turn low-poly into smooth/organic shapes. Writes GLB/OBJ/STL, preview and render.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Prompt to build the base model from (e.g. \"red robot\")."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to use instead of a prompt."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour name or #hex."
+          },
+          "levels": {
+            "type": "number",
+            "description": "Subdivision levels 1-4 (default 1)."
+          },
+          "smooth": {
+            "type": "boolean",
+            "description": "Smooth normals (default true)."
+          },
+          "max_triangles": {
+            "type": "number",
+            "description": "Safety cap on triangles (default 150000)."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_symmetry",
+      "description": "SYMMETRY / MIRROR. Mirrors a model across x, y or z. mode \"half\" keeps one side and mirrors it (perfectly symmetric result); mode \"mirror\" copies the whole model across the plane.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Prompt to build the base model from (e.g. \"red robot\")."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to use instead of a prompt."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour name or #hex."
+          },
+          "axis": {
+            "type": "string",
+            "description": "x (default), y or z."
+          },
+          "mode": {
+            "type": "string",
+            "description": "half (default) or mirror."
+          },
+          "keep": {
+            "type": "string",
+            "description": "positive (default) or negative side in half mode."
+          },
+          "center": {
+            "type": "number",
+            "description": "Plane position on the axis (default model centre)."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_boolean",
+      "description": "BOOLEAN cut / union / intersect. subtract|intersect with a box/sphere/cylinder cutter (shape, center [x,y,z], size [x,y,z]); union merges a second model (prompt_b / file_path_b / kind_b, offset [x,y,z]). Also writes boolean-exact.py for exact CSG in Blender.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Prompt to build the base model from (e.g. \"red robot\")."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Existing .glb/.obj/.stl file to use instead of a prompt."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour name or #hex."
+          },
+          "operation": {
+            "type": "string",
+            "description": "subtract (default), union or intersect."
+          },
+          "shape": {
+            "type": "string",
+            "description": "Cutter: box (default), sphere, cylinder."
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Cutter centre [x,y,z]."
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Cutter size [x,y,z]."
+          },
+          "prompt_b": {
+            "type": "string",
+            "description": "Second model prompt (union)."
+          },
+          "file_path_b": {
+            "type": "string",
+            "description": "Second model file (union)."
+          },
+          "kind_b": {
+            "type": "string",
+            "description": "Second model kind."
+          },
+          "offset": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Offset for the second model."
+          },
+          "caps": {
+            "type": "boolean",
+            "description": "Add a cap surface inside box cuts (default true)."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_terrainpro",
+      "description": "TERRAIN PRO. Procedural or heightmap terrain with erosion, terraces, island mask, mountain (ridged) style and a water plane. Writes GLB/OBJ/STL/preview/render.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "resolution": {
+            "type": "number",
+            "description": "Grid 16-160 (default 72)."
+          },
+          "terrain_size": {
+            "type": "number",
+            "description": "Width in metres."
+          },
+          "height_m": {
+            "type": "number",
+            "description": "Max height in metres."
+          },
+          "seed": {
+            "type": "number",
+            "description": "Random seed."
+          },
+          "style": {
+            "type": "string",
+            "description": "\"mountains\" for ridged peaks."
+          },
+          "island": {
+            "type": "boolean",
+            "description": "Fade edges into the sea."
+          },
+          "erosion": {
+            "type": "number",
+            "description": "Erosion passes 0-40."
+          },
+          "terraces": {
+            "type": "number",
+            "description": "Terrace steps 0-24."
+          },
+          "water_level": {
+            "type": "number",
+            "description": "Water height 0-0.95 of max height."
+          },
+          "water_color": {
+            "type": "string",
+            "description": "Water colour."
+          },
+          "frequency": {
+            "type": "number",
+            "description": "Noise frequency."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Optional PNG heightmap."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_svg3d",
+      "description": "SVG TO 3D. Extrudes an SVG (path, rect, circle, ellipse, polygon, polyline; holes kept) into a 3D model, one material per fill colour. Pass svg markup or file_path to .svg.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "svg": {
+            "type": "string",
+            "description": "SVG markup text."
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Path to an .svg file."
+          },
+          "depth": {
+            "type": "number",
+            "description": "Extrusion depth in metres (default 0.3)."
+          },
+          "size": {
+            "type": "number",
+            "description": "Longest side in metres (default 2)."
+          },
+          "color": {
+            "type": "string",
+            "description": "Force one colour."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          }
+        }
+      }
+    },
+    {
+      "name": "blender_lithophane",
+      "description": "LITHOPHANE / photo relief. Turns a PNG photo into a printable lithophane plate (dark = thick, bright = thin) with optional frame. Writes STL/GLB.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "PNG photo path (required)."
+          },
+          "width_m": {
+            "type": "number",
+            "description": "Plate width in metres (default 0.1)."
+          },
+          "min_thickness_mm": {
+            "type": "number",
+            "description": "Thinnest area, mm (default 0.8)."
+          },
+          "max_thickness_mm": {
+            "type": "number",
+            "description": "Thickest area, mm (default 3.2)."
+          },
+          "resolution": {
+            "type": "number",
+            "description": "Grid columns 24-220."
+          },
+          "invert": {
+            "type": "boolean",
+            "description": "Invert brightness."
+          },
+          "frame": {
+            "type": "boolean",
+            "description": "Add frame (default true)."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      }
+    },
+    {
+      "name": "blender_building",
+      "description": "PARAMETRIC BUILDING with window, door and roof styles. roof: flat|gable|hip|pyramid|shed|dome|tower. window_style: square|arched|round|shutters|slit|bay|none. door_style: single|double|arched|garage|none. Also floors, bays, width, depth, floor_height, balcony, chimney.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "floors": {
+            "type": "number",
+            "description": "1-14"
+          },
+          "bays": {
+            "type": "number",
+            "description": "1-8"
+          },
+          "width": {
+            "type": "number",
+            "description": "metres"
+          },
+          "depth": {
+            "type": "number",
+            "description": "metres"
+          },
+          "floor_height": {
+            "type": "number",
+            "description": "metres"
+          },
+          "roof": {
+            "type": "string",
+            "description": "Roof style."
+          },
+          "window_style": {
+            "type": "string",
+            "description": "Window style."
+          },
+          "door_style": {
+            "type": "string",
+            "description": "Door style."
+          },
+          "balcony": {
+            "type": "boolean",
+            "description": "Balconies."
+          },
+          "chimney": {
+            "type": "boolean",
+            "description": "Chimney."
+          },
+          "color": {
+            "type": "string",
+            "description": "Main colour name or #hex."
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format: all (default), glb, obj, stl, usdz, 3mf."
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "Output folder (defaults to ~/blender-forge/<name>-<stamp>)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Model name."
+          }
+        }
+      }
     }
   ],
   "name": "Blender Forge · AI 3D Model & Camera Studio",
@@ -15578,7 +16254,7 @@
   ],
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",
   "skills": "skills",
-  "tool_count": 68,
-  "version": "4.0.0",
+  "tool_count": 75,
+  "version": "5.0.0-beta",
   "worker": "worker.js"
 }

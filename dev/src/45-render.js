@@ -1,3 +1,5 @@
+/* ===== 45-render.js ===== */
+
 /* Render Studio: pure-JS software renderer for PNG stills and animated GIF turntables.
    No canvas, WebGL, zlib, Buffer or npm packages. Runs in the bare AntiGem worker VM. */
 
@@ -1586,3 +1588,4 @@ if (typeof module !== 'undefined' && module.exports) {
     rBoxBlur, rApplyBloom, rApplyGrade, rApplyDOF, rDownsampleDepth
   };
 }
+

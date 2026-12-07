@@ -1,3 +1,5 @@
+/* ===== 41-pack50.js ===== */
+
 /* Fifty Pack v3.0.0 — model families, model-quality passes and world/text builders.
    Everything here is pure JS and runs in the extension worker. */
 
@@ -777,6 +779,7 @@ function p50ApplyPalette(model, palette) {
 
 function p50BuildTextModel(text, opts) {
   const o = opts || {};
+  if (o.font && String(o.font).toLowerCase() !== 'pixel' && String(o.font).toLowerCase() !== 'pixel-bevel') return v5BuildStrokeText(text, o);
   const str = String(text || 'FORGE').toUpperCase().slice(0, 24);
   const scale = clamp(Number(o.size) || 0.16, 0.04, 1);
   const depth = clamp(Number(o.depth) || 0.18, 0.02, 2);
@@ -790,7 +793,8 @@ function p50BuildTextModel(text, opts) {
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 3; c++) {
         if (glyph[r][c] !== '1') continue;
-        addBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth]);
+        if (String(o.font || '').toLowerCase() === 'pixel-bevel' || Number(o.bevel) > 0) addBeveledBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth], null, clamp(Number(o.bevel) || 0.18, 0.02, 0.4) * Math.min(scale, depth));
+        else addBox(mesh, [x + c * scale, (4 - r) * scale + scale / 2, 0], [scale * 0.94, scale * 0.94, depth]);
       }
     }
     x += scale * 4;
@@ -916,3 +920,4 @@ function p50BuildSubAnimations(value) {
   }
   return out;
 }
+

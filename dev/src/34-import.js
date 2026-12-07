@@ -1,3 +1,5 @@
+/* ===== 34-import.js ===== */
+
 /* Import & Optimize: GLB / OBJ / STL parsers, welding, scaling and decimation.
    Imported geometry is kept in scene.json (imported_groups) so later tools
    (paint, LOD, bake, share, render) rebuild the same mesh instead of a
@@ -877,3 +879,4 @@ function smartSmoothModel(model, opts) {
   if (model.spec) out.spec = model.spec;
   return out;
 }
+

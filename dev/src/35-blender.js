@@ -1,3 +1,5 @@
+/* ===== 35-blender.js ===== */
+
 /* Blender Python scene generator. Converts Y-up model data to Blender Z-up. */
 
 function toBlenderPoint(p) { return [p[0], -p[2], p[1]]; }
@@ -616,3 +618,4 @@ print("Blender Forge: built " + DATA["name"] + " with " + str(DATA.get("triangle
 `;
   return py;
 }
+

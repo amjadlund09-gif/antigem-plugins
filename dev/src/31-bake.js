@@ -1,3 +1,5 @@
+/* ===== 31-bake.js ===== */
+
 /* Texture Bake: UV atlas, procedural sampling and PNG texture maps for GLB. */
 
 function bakeHash(x, y, z) {
@@ -427,3 +429,4 @@ function bakeTextures(model, opts) {
     stats: atlas.stats
   };
 }
+

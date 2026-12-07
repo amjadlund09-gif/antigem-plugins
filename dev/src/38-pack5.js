@@ -1,3 +1,5 @@
+/* ===== 38-pack5.js ===== */
+
 /* Pack 2.1: cutaway, mirror/array, brand kit and scale reference.
    (Scene Composer 2.0 lives in 50-tools.js where the original tool is.) */
 
@@ -536,3 +538,4 @@ async function toolMeasure(args, io) {
     ]
   };
 }
+

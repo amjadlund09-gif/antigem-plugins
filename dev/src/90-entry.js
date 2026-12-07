@@ -1,3 +1,5 @@
+/* ===== 90-entry.js ===== */
+
 /* MCP entry point. */
 
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {

@@ -281,7 +281,7 @@ src/41-pack50.js     v3 model families, geometry passes, mood, text/world/sub-an
 src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passport/accessibility/prompts/history/queue tools
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
-build.py             concatenates src/*.js -> worker.js
+build.js             concatenates src/*.js -> worker.js (node build.js)
 test/test.js         exporter and tool tests
 test/v14.js          animation, material and batch tests
 test/v15.js          LOD, bake, QR, share and Hinglish tests

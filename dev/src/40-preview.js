@@ -1,3 +1,5 @@
+/* ===== 40-preview.js ===== */
+
 /* Self-contained WebGL preview. No CDN, no network, works from a local file. */
 
 const PREVIEW_TEMPLATE = `<!doctype html>
@@ -557,3 +559,4 @@ function buildPreviewHtml(model, opts) {
   html = html.replace('__ANIM_BADGE__', function () { return animBadge; });
   return html;
 }
+

@@ -1,3 +1,5 @@
+/* ===== 32-prompt.js ===== */
+
 /* Prompt Engine 2.0: Hinglish/Hindi understanding and generation plans. */
 
 const HINGLISH_FILLERS = [
@@ -177,3 +179,4 @@ function toolPrompt(args) {
     ]
   };
 }
+

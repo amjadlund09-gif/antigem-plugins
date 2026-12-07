@@ -1,3 +1,5 @@
+/* ===== 30-export.js ===== */
+
 /* GLB / OBJ / STL exporters. */
 
 function pad4(n) { return (n + 3) & ~3; }
@@ -274,3 +276,4 @@ function exportSTL(model) {
   }
   return out;
 }
+

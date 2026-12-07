@@ -1,3 +1,5 @@
+/* ===== 25-materials.js ===== */
+
 /* Material Lab: procedural PBR presets and per-part colour overrides. */
 
 const MATERIAL_PRESETS = [
@@ -256,3 +258,4 @@ function materialLabCatalog() {
     emissive: p.emissive || 0
   }));
 }
+

@@ -1,3 +1,5 @@
+/* ===== 26-lod.js ===== */
+
 /* LOD generation, collision meshes and game-ready pivot fixes. */
 
 function cloneModelDeep(model) {
@@ -442,3 +444,4 @@ function lodManifest(model, set, files) {
     } : null
   };
 }
+

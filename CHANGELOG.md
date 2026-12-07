@@ -1,5 +1,14 @@
 # Changelog
 
+
+## 5.0.0-beta (2026-12-07)
+
+- manifest.json minified (484 KB -> ~285 KB)
+- worker.js now built from src/ modules (`node build.js`)
+- New kinds: ladder, bridge, tower, boat, train; new parametric `blender_building` (roof/window/door styles)
+- New tools: blender_subdivide, blender_symmetry, blender_boolean, blender_terrainpro, blender_svg3d, blender_lithophane
+- Text3D fonts: pixel-bevel, stroke, bold, round, italic, neon, block
+
 ## 4.0.0 — 2026-12-06
 
 **The next-gen studio expansion.** 11 new grouped MCP tools, 6 new model families, boolean cutting,

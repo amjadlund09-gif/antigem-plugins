@@ -1,3 +1,5 @@
+/* ===== 39-deca.js ===== */
+
 /* Deca Pack v2.5.0: style recipes, 3D QR plaque, storyboard, stickers,
    heightmap terrain, bas-relief, assembly/timelapse/LOD-demo GIFs.
    Includes a small DEFLATE + PNG decoder for terrain/relief heightmaps. */
@@ -877,3 +879,4 @@ async function toolLodDemo(args, io) {
     next_steps: ['Share lod-demo.gif — watch detail drop level by level as triangles fall.']
   };
 }
+

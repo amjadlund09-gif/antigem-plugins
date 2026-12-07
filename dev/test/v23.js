@@ -164,8 +164,8 @@ function glbJson(input) {
   assert(catalog.bake.sizes.includes(4096));
   assert(catalog.bake.wear.includes('Edge wear'));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.tool_count, 68);
-  assert.equal(manifest.version, '4.0.0');
+  assert.equal(manifest.tool_count, 75);
+  assert.equal(manifest.version, '5.0.0-beta');
   const bakeSchema = manifest.mcp_tools.find((t) => t.name === 'blender_bake').inputSchema;
   assert('wear' in bakeSchema.properties && 'clearcoat' in bakeSchema.properties);
   assert(bakeSchema.properties.size.enum.includes(4096));

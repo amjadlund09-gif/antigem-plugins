@@ -1,3 +1,5 @@
+/* ===== 36-platform.js ===== */
+
 /* Platform Presets: Unity / Godot / Unreal / Three.js export profiles.
    A preset only supplies defaults (pivot, LOD levels, bake size, LOD format,
    collision) — every explicit argument still wins. */
@@ -94,3 +96,4 @@ function applyPlatformPreset(args) {
   a.platform = preset.id;
   return { args: a, preset: Object.assign({}, preset, { requested: String(requested) }) };
 }
+

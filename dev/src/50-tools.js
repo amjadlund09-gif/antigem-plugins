@@ -1,3 +1,5 @@
+/* ===== 50-tools.js ===== */
+
 /* Tool implementations, file output and the Blender-for-Android knowledge base. */
 
 function defaultIO() {
@@ -3052,7 +3054,7 @@ async function toolSelftest(args, io) {
   return out;
 }
 
-async function runTool(name, args, io) {
+async function runToolBase(name, args, io) {
   const input = args || {};
   const IO = io || defaultIO();
   switch (name) {
@@ -3129,3 +3131,4 @@ async function runTool(name, args, io) {
     default: throw new Error('Unknown MCP tool: ' + name);
   }
 }
+

@@ -1,3 +1,5 @@
+/* ===== 28-batch.js ===== */
+
 /* Batch Asset Pack: item parsing, contact-sheet composition and a portable gallery. */
 
 function parseBatchItems(input) {
@@ -113,3 +115,4 @@ function buildPackHtml(pack) {
     '</div></header><main>' + cards + '</main>' +
     '<footer>Generated locally by Blender Forge. Open any card to preview, or load the GLB in Blender, Godot, Unity or Three.js.</footer></body></html>';
 }
+

@@ -30,7 +30,7 @@ src/41-pack50.js     v3 model families, geometry passes, mood, text/world/sub-an
 src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passport/accessibility/prompts/history/queue tools
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
-build.py             concatenates src/*.js -> worker.js
+build.js             concatenates src/*.js -> worker.js (node build.js)
 package.py           validates ../blender-forge and writes dist/*.zip
 test/test.js         engine and exporter tests
 test/listener.js     MCP envelope and all camera presets
@@ -58,7 +58,7 @@ test/render.js       CPU rasterizer for visual checks
 
 ```bash
 cd dev
-python3 build.py                 # writes dev/worker.js
+node build.js                 # writes dev/worker.js
 node --check worker.js
 node test/test.js
 node test/listener.js

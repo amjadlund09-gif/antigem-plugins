@@ -77,7 +77,7 @@ function call(tool, args) {
 (async () => {
   const catalog = await call('blender_catalog', {});
   assert.equal(catalog.isError, false);
-  assert.equal(catalog.structuredContent.models.length, 46);
+  assert.equal(catalog.structuredContent.models.length, 51);
   assert.equal(catalog.structuredContent.cameras.length, 9);
   console.log('VM OK catalog 46 models / 9 cameras');
 

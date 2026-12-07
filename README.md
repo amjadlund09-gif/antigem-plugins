@@ -470,7 +470,7 @@ dev/src/41-pack50.js     v3 model families, geometry passes, mood, text/world/su
 dev/src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passport/accessibility/prompts/history/queue tools
 dev/src/50-tools.js      tool handlers, file output, Android knowledge base
 dev/src/90-entry.js      MCP listener
-dev/build.py             concatenates src/*.js -> worker.js
+dev/build.js             concatenates src/*.js -> worker.js (node build.js)
 dev/test/test.js         engine and exporter tests
 dev/test/listener.js     MCP envelope and all camera presets
 dev/test/vm.js           bare-VM test without Buffer/module/require
@@ -495,7 +495,7 @@ dev/package.py           validates the plugin and builds the release ZIP
 
 ```bash
 cd dev
-python3 build.py
+node build.js
 node --check worker.js
 node test/test.js
 node test/listener.js

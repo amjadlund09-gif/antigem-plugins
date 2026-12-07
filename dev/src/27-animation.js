@@ -1,3 +1,5 @@
+/* ===== 27-animation.js ===== */
+
 /* Animation Pack: whole-model keyframe presets shared by GLB, Blender and preview. */
 
 const ANIMATION_PRESETS = [
@@ -250,3 +252,4 @@ function animationSummary(anim) {
     sub_animations: anim.subAnimations || []
   };
 }
+

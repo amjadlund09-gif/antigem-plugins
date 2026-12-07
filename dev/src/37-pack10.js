@@ -1,3 +1,5 @@
+/* ===== 37-pack10.js ===== */
+
 /* Ten-Pack v2.0.0: random dice, material transfer, variants, sprite sheets,
    texture packs, hero shots, blueprints, exploded views, render styles and
    festive batch packs. All tools share the packLoadModel helper. */
@@ -942,3 +944,4 @@ function festivalCatalog() {
     id, label: FESTIVAL_PRESETS[id].label, items: FESTIVAL_PRESETS[id].items.length
   }));
 }
+

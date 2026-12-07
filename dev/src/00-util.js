@@ -1,7 +1,9 @@
+/* ===== 00-util.js ===== */
+
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '4.0.0';
+const PLUGIN_VERSION = '5.0.0-beta';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -75,6 +77,7 @@ const HINGLISH_KINDS = [
 ];
 
 const DEFAULT_COLORS = {
+  ladder: '#B07A3E', bridge: '#9AA7B8', tower: '#B9B2A4', boat: '#2563EB', train: '#C0392B',
   car: '#D62828', chair: '#8B5A2B', table: '#8B5A2B', house: '#D9C7A7',
   tree: '#2F9E44', robot: '#9AA7B8', mug: '#F2F4F8', sword: '#C9D1DB',
   lamp: '#2A2E35', rocket: '#F2F4F8', plane: '#F2F4F8', human: '#2563EB',
@@ -95,7 +98,8 @@ const MODEL_KINDS = [
   'dog', 'cat', 'horse', 'bird', 'palm', 'cactus', 'rock', 'bush', 'flower',
   'burger', 'pizza', 'cake', 'cupcake', 'sofa', 'bed', 'bookshelf', 'tvstand',
   'axe', 'bow', 'hammer', 'mace', 'city', 'loft', 'text3d',
-  'building', 'interior', 'stairs', 'fence', 'cave', 'furniture'
+  'building', 'interior', 'stairs', 'fence', 'cave', 'furniture',
+  'ladder', 'bridge', 'tower', 'boat', 'train'
 ];
 
 const CAMERA_PRESETS = [
@@ -234,6 +238,7 @@ function detectKind(text, explicit) {
   }
   const raw = String(text || '').toLowerCase();
   const t = ' ' + raw + ' ';
+  for (const [v5kind, v5re] of V5_KIND_RULES) if (v5re.test(t)) return v5kind;
   for (const [kind, aliases] of HINGLISH_KINDS) {
     for (const alias of aliases) {
       if (/^[\x00-\x7F]+$/.test(alias)) {
@@ -355,3 +360,4 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeCamera, cameraLabel, detectKind, detectStyle, cleanPrompt, safeScale, timestamp, sceneStamp
   };
 }
+

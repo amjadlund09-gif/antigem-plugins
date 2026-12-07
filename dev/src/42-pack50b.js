@@ -1,3 +1,5 @@
+/* ===== 42-pack50b.js ===== */
+
 /* Fifty Pack v3.0.0 — USD/USDZ, Minecraft, 3MF, AVI video, print checks,
    mesh repair, papercraft, passports, prompt gallery, history and accessibility. */
 
@@ -1129,7 +1131,7 @@ async function toolText3d(args, io) {
   const a = args || {};
   const text = String(a.text || a.value || a.prompt || 'FORGE');
   const model = p50BuildTextModel(text, {
-    size: a.size, depth: a.depth, color: a.color, accent_color: a.accent_color, name: a.name, prompt: a.prompt
+    font: a.font, bevel: a.bevel, size: a.size, depth: a.depth, color: a.color, accent_color: a.accent_color, name: a.name, prompt: a.prompt
   });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const out = await writeModelOutputs(io, model, {
@@ -1183,3 +1185,4 @@ async function toolQueue(args, io) {
     next_steps: ['Open queue-sheet.png for a single contact sheet of every render.', 'Use blender_hero on any prompt for a larger single shot.']
   };
 }
+

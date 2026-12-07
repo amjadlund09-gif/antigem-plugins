@@ -1,3 +1,5 @@
+/* ===== 10-geometry.js ===== */
+
 /* Geometry core. Y-up, right-handed, metres. Blender conversion happens on export. */
 
 function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
@@ -471,6 +473,8 @@ function normalizeSpec(args) {
     fence: args.fence || null, cave: args.cave || null, furniture: args.furniture || null,
     nature: args.nature || null, terrain: args.terrain || null, renderfx: args.renderfx || null,
     motionfx: args.motionfx || null, characterfx: args.characterfx || null, printfx: args.printfx || null,
-    workflow: args.workflow || null
+    workflow: args.workflow || null,
+    v5: args.v5 || args.options || null
   };
 }
+

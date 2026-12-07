@@ -1,3 +1,5 @@
+/* ===== 40-deca2.js ===== */
+
 /* Deca Pack 2 (v2.6.0): photo composite, panorama, waveform sculpture,
    snow globe, compare card, filament estimator, AR marker, diorama base. */
 
@@ -761,3 +763,4 @@ async function toolDiorama(args, io) {
     next_steps: ['Open render.png — your model on its soil/grass diorama base with mini trees.']
   };
 }
+

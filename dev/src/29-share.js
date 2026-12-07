@@ -1,3 +1,5 @@
+/* ===== 29-share.js ===== */
+
 /* Share Bundle: pure-JS ZIP writer, share card, gallery and WhatsApp text. */
 
 const ZIP_CRC_TABLE = (() => {
@@ -213,3 +215,4 @@ function buildShareHtml(model, files, message, thumbPng, qr) {
     '<pre>' + escapeHtml(message) + '</pre>' +
     '<footer>Generated locally by Blender Forge v' + escapeHtml(PLUGIN_VERSION) + '. No network, no upload.</footer></main></body></html>';
 }
+
