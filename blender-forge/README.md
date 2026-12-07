@@ -4,8 +4,8 @@ An AntiGem plugin that turns a sentence into **real 3D assets** — not a descri
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 4.0.0
-- **Tools:** 68
+- **Version:** 5.0.0-beta
+- **Tools:** 75
 - **Skills:** 12 guides (1 main + 11 detail files) + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-4.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-5.0.0-beta.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -35,13 +35,36 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 | Furniture | sofa, bed, bookshelf, tvstand | — |
 | Weapons | axe, bow, hammer, mace | — |
 | Props | chair, table, mug, sword, lamp, tree, house, robot | — |
-| Scenes | city, loft, text3d | — |
+| Scenes | city, loft, text3d, ladder, bridge, tower, boat, train | — |
+| Buildings | parametric house via `blender_building` (roof/window/door styles) | — |
 | Characters | stylised human (realistic/cartoon/chibi) | — |
 | Primitives | cube, sphere, torus, abstract sculpture | — |
 
 Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and hex (`#7C3AED`).
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
+
+## What's new in 5.0.0-beta
+
+Blender Forge 5.0.0-beta is the Blender 5.0 engine update on top of v4.0.0. Everything below is a
+real tool or option — not a mock-up.
+
+- **Smooth subdivision** (`blender_subdivide`): 1–4 levels of Loop subdivision with smooth normals,
+  turning low-poly meshes into smooth/organic shapes.
+- **Symmetry / mirror** (`blender_symmetry`): mirror across x/y/z, or keep half a model and mirror it
+  into a perfectly symmetric result.
+- **Boolean CSG** (`blender_boolean`): subtract, intersect or union box/sphere/cylinder cutters and
+  second models, plus a `boolean-exact.py` script for topology-exact Blender CSG.
+- **Terrain Pro** (`blender_terrainpro`): procedural or PNG-heightmap terrain with erosion, terraces,
+  island mask, ridged mountains and a water plane.
+- **SVG to 3D** (`blender_svg3d`): extrude SVG paths, rects, circles, ellipses and polygons into real
+  geometry — holes and per-fill colours are kept.
+- **Lithophane** (`blender_lithophane`): turn a PNG photo into a printable back-lit relief plate.
+- **Parametric building** (`blender_building`): flat/gable/hip/pyramid/shed/dome/tower roofs,
+  square/arched/round/shutters/slit/bay windows and single/double/arched/garage doors.
+- **Five new model families:** ladder, bridge, tower, boat and train.
+- **Text3D fonts:** pixel-bevel, stroke, bold, round, italic, neon and block.
+- **75 MCP tools** and **51 model families** (was 68 / 46).
 
 ## What's new in 4.0.0
 
@@ -298,11 +321,12 @@ test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
+test/v29.js          v5.0.0-beta tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 test/render.js       CPU rasterizer for visual checks
 ```
 
 ```bash
-python3 build.py
+node build.js
 node --check worker.js
 node test/test.js
 node test/render.js

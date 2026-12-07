@@ -1,0 +1,77 @@
+{
+  "format": "blender-forge-scene",
+  "version": 1,
+  "name": "Red Cube",
+  "kind": "cube",
+  "style": "default",
+  "prompt": "a red cube",
+  "color": "#D62828",
+  "accent": "#E36D6D",
+  "scale": 1,
+  "smooth": false,
+  "smart_smooth": 0,
+  "detail": "medium",
+  "bevel": 0,
+  "proportions": "",
+  "character": null,
+  "vehicle_options": null,
+  "detail_pass": false,
+  "outline": false,
+  "voxel": 0,
+  "clean_topology": false,
+  "shade_bands": 0,
+  "fake_ao": false,
+  "loft_sections": null,
+  "mood": null,
+  "text": null,
+  "world": null,
+  "palette": null,
+  "camera": "orbit",
+  "camera_waypoints": null,
+  "sub_animations": null,
+  "duration": 6,
+  "fps": 24,
+  "resolution": 1080,
+  "animation": null,
+  "materials": null,
+  "created_at": "2026-12-07 03:38:43",
+  "bounds": {
+    "min": [
+      -0.8,
+      0.2,
+      -0.8
+    ],
+    "max": [
+      0.8,
+      1.8,
+      0.8
+    ],
+    "size": [
+      1.6,
+      1.6,
+      1.6
+    ],
+    "center": [
+      0,
+      1,
+      0
+    ]
+  },
+  "triangles": 12,
+  "files": {
+    "glb": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model.glb",
+    "obj": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model.obj",
+    "mtl": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model.mtl",
+    "stl": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model.stl",
+    "usda": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model.usda",
+    "usdz": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model.usdz",
+    "blender_python": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/scene.py",
+    "preview_html": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/preview.html",
+    "glb_baked": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/model-baked.glb",
+    "bake_json": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/bake.json",
+    "basecolor_png": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/textures/basecolor.png",
+    "normal_png": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/textures/normal.png",
+    "orm_png": "/data/user/0/ai.antigem/files/home/projects/antigem-plugins/dev/test/out-v29/blender-forge/red-cube-20261207-033843/textures/orm.png"
+  },
+  "updated_at": "2026-12-07 03:38:43"
+}

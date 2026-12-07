@@ -28,6 +28,11 @@ src/40-deca2.js      Deca Pack 2 tools
 src/40-preview.js    offline WebGL viewer (walk mode included)
 src/41-pack50.js     v3 model families, geometry passes, mood, text/world/sub-animation builders
 src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passport/accessibility/prompts/history/queue tools
+src/46-v5-core.js    v5 helpers (subdivision, mirror, CSG, terrain, SVG, lithophane, building)
+src/47-v5-kinds.js   v5 model kinds (ladder, bridge, tower, boat, train)
+src/48-v5-geom.js    v5 geometry tools and parametric building
+src/4z-v5-dispatch.js v5 tool dispatch table
+tools-v5.js          v5 MCP schemas merged into ../blender-forge/manifest.json
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
 build.js             concatenates src/*.js -> worker.js (node build.js)
@@ -50,6 +55,7 @@ test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
+test/v29.js          v5.0.0-beta tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 test/smoke50.js      quick v3 smoke run (all new kinds and tools)
 test/render.js       CPU rasterizer for visual checks
 ```
@@ -77,6 +83,8 @@ node test/v24.js
 node test/v25.js
 node test/v26.js
 node test/v27.js
+node test/v28.js
+node test/v29.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

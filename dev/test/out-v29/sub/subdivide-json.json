@@ -1,0 +1,10 @@
+{
+  "format": "blender-forge-subdivide",
+  "version": 1,
+  "plugin_version": "5.0.0-beta",
+  "name": "Orange Cube (smooth)",
+  "created_at": "2026-12-07 03:38:37",
+  "levels": 2,
+  "triangles_before": 12,
+  "triangles_after": 192
+}
