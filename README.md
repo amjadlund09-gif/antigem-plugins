@@ -40,47 +40,16 @@ real tool or option — not a mock-up.
 - **Text3D fonts:** pixel-bevel, stroke, bold, round, italic, neon and block.
 - **75 MCP tools** and **51 model families** (was 68 / 46).
 
-## What's new in 4.0.0
+## Previous releases
 
-Blender Forge 4.0.0 is the next-gen studio expansion on top of the v3.0.0 50-item pack. Everything
-below is a real tool or option — not a mock-up.
-
-- **Parametric architecture studio** (`blender_architecture`): `building`, `interior`, `stairs` and
-  `fence` actions with real geometry — walls, windows, doors, roofs and furniture.
-- **Procedural kit library** (`blender_procedural`): boolean cutter boxes, ropes/chains, gears,
-  kitbash snaps and cave/tunnel generators.
-- **Character lab** (`blender_character`): poses, expressions, wardrobe variants and creature parts.
-- **Vehicle lab** (`blender_vehicle`): conversion and damage states.
-- **Motion clip studio** (`blender_motion`): procedural walk/run/idle/wave/jump/drop clips.
-- **Material FX lab** (`blender_materialfx`): material blends, decals, vertex AO, procedural skies,
-  volumetric light and lens FX.
-- **Mesh check** (`blender_meshcheck`): UV and glTF structural validation.
-- **Print & craft kit** (`blender_printx`): resin supports, orientation, snap-fits, functional
-  prints, lithophane, stamps and molds.
-- **Level kit** (`blender_level`): navmesh plus collision, dungeon/race track generator.
-- **Interactive panel** (`blender_panel`) and **recipe runner** (`blender_recipe`).
-- **Six new model families:** building, interior, stairs, fence, cave and furniture.
-- **68 MCP tools** (was 57).
-
-## What's new in 3.0.0
-
-The 50-item studio pack. Everything below is a real tool or option — not a mock-up.
-
-- **24 new model families:** dog, cat, horse, bird, palm, cactus, rock, bush, flower, burger, pizza,
-  cake, cupcake, sofa, bed, bookshelf, tv stand, axe, bow, hammer, mace, city, loft and 3D text.
-- **World builder** (`blender_world`): themed environments (city, farm, sci-fi, fantasy) with roads,
-  buildings, trees and rocks, plus a **walkable WASD preview** and a collision STL.
-- **Geometry passes:** bevel, voxelize, clean topology, outline shell, high/low detail, loft sections,
-  chibi/cartoon/realistic proportions, character extras and vehicle kits.
-- **Mood grading:** `scary`, `happy`, `epic`, `calm`, `cute` auto-pick a palette and colour grade.
-- **Animation:** new `idle`, `run`, `wave`, `jump` and `drop` clips, plus **per-part sub-animations**
-  (e.g. wheels spin while a flag waves).
-- **Camera waypoints:** key an exact camera path, not just a preset.
-- **Render FX:** toon shade bands, fake AO, grow/drop/storyboard/shadow GIFs and **AVI video export**.
-- **Exporters:** USD (`.usda`), USDZ (64-byte aligned), Minecraft block model and 3MF.
-- **Web extras:** self-contained `spin.html` turntable and `ar.html` model-viewer page.
-- **10 new tools:** world, papercraft, print check, mesh doctor, passport, prompts, history,
-  accessibility, 3D text and render queue.
+- **v4.0.0** (2026-12-06) — next-gen studio expansion: parametric architecture, procedural kits,
+  character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels,
+  panel and recipe tools, plus six model families. **68 MCP tools.**
+- **v3.0.0** (2026-12-05) — 50-item studio pack: 24 model families, world builder, papercraft nets,
+  print checks, mesh repair, model passports, accessibility, prompt gallery, history/remix, 3D text,
+  render queue, USD/USDZ/Minecraft/3MF/AVI export, toon/AO/voxel/bevel/outline passes, moods, camera
+  waypoints and sub-animations. **57 MCP tools.**
+- Full notes for every release: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
