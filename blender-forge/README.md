@@ -1,4 +1,4 @@
-# Blender Forge · AI 3D Model & Camera Studio
+- **Version:** 6.0.0
 
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
@@ -47,7 +47,7 @@ any time.
 ## What's new in 6.0.0
 
 Blender Forge 6.0.0 is the rigging, scanning, directing and finishing update on top of
-v5.0.0-beta. Every feature below writes real files — no mock-ups.
+v6.0.0. Every feature below writes real files — no mock-ups.
 
 - **Auto-rig + skeletal animation** (`blender_rig`): humanoid, quadruped or generic bone
   hierarchies, four-influence skin weights, a real skinned GLB with `JOINTS_0`/`WEIGHTS_0`, and
@@ -78,9 +78,9 @@ v5.0.0-beta. Every feature below writes real files — no mock-ups.
 
 ## Previous releases
 
-- **v5.0.0-beta** — Blender 5.0 engine update: smooth subdivision, symmetry/mirror, boolean CSG,
+- **v6.0.0** — Blender 5.0 engine update: smooth subdivision, symmetry/mirror, boolean CSG,
   terrain pro, SVG-to-3D, lithophane, parametric buildings and five model families.
-  **75 MCP tools.**
+  **85 MCP tools.**
 - **v4.0.0** — next-gen studio expansion: parametric architecture, procedural kits, character and
   vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe
   tools, plus six model families. **68 MCP tools.**
@@ -358,7 +358,7 @@ test/v25.js          Deca Pack 2 tests
 test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
-test/v29.js          v5.0.0-beta tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
+test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
 test/render.js       CPU rasterizer for visual checks
 ```
