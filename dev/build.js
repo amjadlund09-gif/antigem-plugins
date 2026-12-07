@@ -11,7 +11,7 @@ fs.writeFileSync(path.join(root, 'worker.js'), out);
 console.log('worker.js built from ' + files.length + ' modules, ' + out.length + ' bytes');
 
 /* ---- manifest: merge v5 tool specs, minify ---- */
-const specs = require('./tools-v5.js');
+const specs = require('./tools-v5.js').concat(require('./tools-v6.js'));
 const mf = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 const have = new Set(mf.mcp_tools.map((t) => t.name));
 for (const t of specs) {
@@ -20,11 +20,11 @@ for (const t of specs) {
   const i = mf.mcp_tools.findIndex((x) => x.name === t.name);
   if (i >= 0) mf.mcp_tools[i] = entry; else mf.mcp_tools.push(entry);
 }
-mf.version = '5.0.0';
+mf.version = '6.0.0';
 mf.tool_count = mf.mcp_tools.length;
 fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify(mf));
 const pj = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8'));
-pj.version = '5.0.0';
+pj.version = '6.0.0';
 fs.writeFileSync(path.join(root, 'plugin.json'), JSON.stringify(pj, null, 2));
 console.log('manifest.json: ' + mf.mcp_tools.length + ' tools, ' + fs.statSync(path.join(root, 'manifest.json')).size + ' bytes');
 

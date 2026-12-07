@@ -7,7 +7,17 @@ const V5_TOOL_TABLE = {
   blender_terrainpro: toolTerrainPro,
   blender_svg3d: toolSvg3d,
   blender_lithophane: toolLithophane,
-  blender_building: toolBuilding
+  blender_building: toolBuilding,
+  blender_rig: toolRig,
+  blender_materialscan: toolMaterialScan,
+  blender_director: toolDirector,
+  blender_gameexport: toolGameExport,
+  blender_photogram: toolPhotogram,
+  blender_printpro: toolPrintPro,
+  blender_destroy: toolDestroy,
+  blender_sequencer: toolSequencer,
+  blender_addon: toolAddon,
+  blender_retopo: toolRetopo
 };
 
 async function runTool(name, args, io) {

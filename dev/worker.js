@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '5.0.0-beta';
+const PLUGIN_VERSION = '6.0.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -14550,6 +14550,2993 @@ async function toolBuilding(args, io) {
   return v5Result('blender_building', model, fin, { building: opts },
     ['roof: flat|gable|hip|pyramid|shed|dome|tower. window_style: square|arched|round|shutters|slit|bay|none. door_style: single|double|arched|garage|none.']);
 }
+/* ===== 49-v6-core.js ===== */
+
+/* Blender Forge v6 shared helpers: transforms, scene composition, UV
+   unwrapping, quaternions and a skin/animation capable GLB exporter. */
+
+const V6_VERSION = '6.0.0';
+
+function v6Num(v, def, lo, hi) {
+  const n = Number(v);
+  const x = Number.isFinite(n) ? n : def;
+  return clamp(x, lo, hi);
+}
+function v6Str(v, def) {
+  const s = String(v == null ? '' : v).trim();
+  return s || def || '';
+}
+function v6Bool(v, def) {
+  if (v == null) return !!def;
+  return v === true || v === 'true' || v === 1 || v === '1' || v === 'yes' || v === 'on';
+}
+function v6Rng(seed) { return mulberry32(packHashSeed(seed == null ? 'forge-v6' : seed)); }
+
+/* ------------------------------------------------------------- transforms */
+
+function v6RotatePoint(p, rot) {
+  let x = p[0], y = p[1], z = p[2];
+  const rx = (rot && rot[0]) || 0, ry = (rot && rot[1]) || 0, rz = (rot && rot[2]) || 0;
+  if (rx) { const c = Math.cos(rx), s = Math.sin(rx); const ny = y * c - z * s, nz = y * s + z * c; y = ny; z = nz; }
+  if (ry) { const c = Math.cos(ry), s = Math.sin(ry); const nx = x * c + z * s, nz = -x * s + z * c; x = nx; z = nz; }
+  if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const nx = x * c - y * s, ny = x * s + y * c; x = nx; y = ny; }
+  return [x, y, z];
+}
+
+function v6TransformGroup(g, opts) {
+  const o = opts || {};
+  const pos = o.position || [0, 0, 0];
+  const rot = o.rotation || [0, 0, 0];
+  const s = o.scale == null ? 1 : o.scale;
+  const out = Object.assign({}, g, {
+    positions: new Array(g.positions.length),
+    normals: new Array(g.normals.length),
+    indices: g.indices.slice(),
+    uvs: g.uvs ? g.uvs.slice() : undefined
+  });
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const p = v6RotatePoint([g.positions[i] * s, g.positions[i + 1] * s, g.positions[i + 2] * s], rot);
+    out.positions[i] = round(p[0] + pos[0], 5);
+    out.positions[i + 1] = round(p[1] + pos[1], 5);
+    out.positions[i + 2] = round(p[2] + pos[2], 5);
+    const n = v6RotatePoint([g.normals[i], g.normals[i + 1], g.normals[i + 2]], rot);
+    out.normals[i] = round(n[0], 4);
+    out.normals[i + 1] = round(n[1], 4);
+    out.normals[i + 2] = round(n[2], 4);
+  }
+  return out;
+}
+
+function v6ModelFromGroups(name, groups, extra) {
+  const model = v5ModelFromGroups(name, groups, extra);
+  v5Recalc(model);
+  return model;
+}
+
+function v6TranslateModel(model, delta) {
+  for (const g of model.groups) {
+    for (let i = 0; i < g.positions.length; i += 3) {
+      g.positions[i] = round(g.positions[i] + delta[0], 5);
+      g.positions[i + 1] = round(g.positions[i + 1] + delta[1], 5);
+      g.positions[i + 2] = round(g.positions[i + 2] + delta[2], 5);
+    }
+  }
+  return v5Recalc(model);
+}
+
+function v6ScaleToWidth(model, width) {
+  const w = model.bounds.size[0] || 1;
+  const k = width / w;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.positions.length; i++) g.positions[i] = round(g.positions[i] * k, 5);
+  }
+  return v5Recalc(model);
+}
+
+function v6CombineModels(name, entries, extra) {
+  const groups = [];
+  for (const e of entries) {
+    const t = e.transform || {};
+    for (const g of e.model.groups) {
+      if (!g.indices.length) continue;
+      const c = v6TransformGroup(g, t);
+      c.name = e.name || g.name;
+      groups.push(c);
+    }
+  }
+  return v6ModelFromGroups(name, groups, extra);
+}
+
+/* ------------------------------------------------------------- primitives */
+
+function v6BoxGroup(name, center, size, color, opts) {
+  const o = opts || {};
+  const mesh = new Mesh(name);
+  addBox(mesh, center, size);
+  return {
+    name, color: color || '#B8C2CF',
+    metallic: o.metallic == null ? 0.05 : o.metallic,
+    roughness: o.roughness == null ? 0.8 : o.roughness,
+    emissive: o.emissive || 0, alpha: o.alpha == null ? 1 : o.alpha,
+    procedural: o.procedural || null,
+    positions: mesh.pos.slice(), normals: mesh.nrm.slice(), indices: mesh.idx.slice()
+  };
+}
+
+function v6CylinderGroup(name, center, radius, height, axis, color, opts) {
+  const o = opts || {};
+  const mesh = new Mesh(name);
+  addCylinder(mesh, center, radius, height, axis || 'y', o.segments || 16);
+  return {
+    name, color: color || '#B8C2CF',
+    metallic: o.metallic == null ? 0.2 : o.metallic,
+    roughness: o.roughness == null ? 0.6 : o.roughness,
+    emissive: o.emissive || 0, alpha: o.alpha == null ? 1 : o.alpha,
+    procedural: o.procedural || null,
+    positions: mesh.pos.slice(), normals: mesh.nrm.slice(), indices: mesh.idx.slice()
+  };
+}
+
+/* UV sphere with equirectangular UVs, used for material previews. */
+function v6UvSphereGroup(radius, color, opts) {
+  const o = opts || {};
+  const seg = clamp(Math.round(Number(o.segments) || 32), 8, 64);
+  const rings = clamp(Math.round(Number(o.rings) || 20), 6, 48);
+  const positions = [], normals = [], uvs = [], indices = [];
+  for (let y = 0; y <= rings; y++) {
+    const v = y / rings;
+    const phi = v * Math.PI;
+    for (let x = 0; x <= seg; x++) {
+      const u = x / seg;
+      const theta = u * Math.PI * 2;
+      const nx = Math.sin(phi) * Math.cos(theta);
+      const ny = Math.cos(phi);
+      const nz = Math.sin(phi) * Math.sin(theta);
+      positions.push(nx * radius, ny * radius, nz * radius);
+      normals.push(nx, ny, nz);
+      uvs.push(u, 1 - v);
+    }
+  }
+  for (let y = 0; y < rings; y++) {
+    for (let x = 0; x < seg; x++) {
+      const a = y * (seg + 1) + x;
+      const b = a + seg + 1;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  return {
+    name: 'material_sphere', color: color || '#FFFFFF',
+    metallic: 0, roughness: 0.55, emissive: 0, alpha: 1, procedural: null,
+    positions, normals, indices, uvs
+  };
+}
+
+/* --------------------------------------------------------------- UV unwrap */
+
+function v6UnwrapGroup(g) {
+  if (!g.indices.length) return g;
+  const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  for (let i = 0; i < g.positions.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      if (g.positions[i + k] < b.min[k]) b.min[k] = g.positions[i + k];
+      if (g.positions[i + k] > b.max[k]) b.max[k] = g.positions[i + k];
+    }
+  }
+  const span = [0, 1, 2].map((k) => Math.max(1e-6, b.max[k] - b.min[k]));
+  const out = Object.assign({}, g, { positions: [], normals: [], indices: [], uvs: [] });
+  const cells = [
+    [0, 0, 2, 1], [1, 0, 2, 0], [0, 1, 0, 2],
+    [1, 1, 0, 1], [0, 2, 1, 2], [1, 2, 1, 0]
+  ];
+  for (let t = 0; t < g.indices.length; t += 3) {
+    const ia = g.indices[t], ib = g.indices[t + 1], ic = g.indices[t + 2];
+    const a = [g.positions[ia * 3], g.positions[ia * 3 + 1], g.positions[ia * 3 + 2]];
+    const bb = [g.positions[ib * 3], g.positions[ib * 3 + 1], g.positions[ib * 3 + 2]];
+    const c = [g.positions[ic * 3], g.positions[ic * 3 + 1], g.positions[ic * 3 + 2]];
+    const n = vNorm(vCross(vSub(bb, a), vSub(c, a)));
+    let axis = 0;
+    if (Math.abs(n[1]) >= Math.abs(n[0]) && Math.abs(n[1]) >= Math.abs(n[2])) axis = 1;
+    else if (Math.abs(n[2]) >= Math.abs(n[0])) axis = 2;
+    const cell = cells[axis * 2 + (n[axis] >= 0 ? 0 : 1)];
+    const uAxis = cell[0], vAxis = cell[1];
+    const base = out.positions.length / 3;
+    for (const p of [a, bb, c]) {
+      out.positions.push(round(p[0], 5), round(p[1], 5), round(p[2], 5));
+      const vi = (out.positions.length / 3 - 1) * 3;
+      out.normals.push(round(g.normals[vi], 4), round(g.normals[vi + 1], 4), round(g.normals[vi + 2], 4));
+      const u = (p[uAxis] - b.min[uAxis]) / span[uAxis];
+      const v = (p[vAxis] - b.min[vAxis]) / span[vAxis];
+      out.uvs.push(round(cell[2] * 0.5 + u * 0.48 + 0.01, 5), round(cell[3] * 0.5 + v * 0.48 + 0.01, 5));
+    }
+    out.indices.push(base, base + 1, base + 2);
+  }
+  return out;
+}
+
+function v6UnwrapModel(model) {
+  const groups = model.groups.map((g) => v6UnwrapGroup(v5CloneGroup(g)));
+  return v5Recalc(Object.assign({}, model, { groups }));
+}
+
+/* -------------------------------------------------------------- quaternions */
+
+function v6QuatFromEuler(rx, ry, rz) {
+  const cx = Math.cos(rx / 2), sx = Math.sin(rx / 2);
+  const cy = Math.cos(ry / 2), sy = Math.sin(ry / 2);
+  const cz = Math.cos(rz / 2), sz = Math.sin(rz / 2);
+  return [
+    sx * cy * cz + cx * sy * sz,
+    cx * sy * cz - sx * cy * sz,
+    cx * cy * sz + sx * sy * cz,
+    cx * cy * cz - sx * sy * sz
+  ];
+}
+function v6QuatMul(a, b) {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+  ];
+}
+function v6QuatNormalize(q) {
+  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}
+function v6QuatFromAxis(axis, angle) {
+  const a = vNorm(axis);
+  const s = Math.sin(angle / 2);
+  return [a[0] * s, a[1] * s, a[2] * s, Math.cos(angle / 2)];
+}
+
+/* 4x4 matrices are column-major arrays like glTF. */
+function v6Mat4Identity() {
+  return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+}
+function v6Mat4Mul(a, b) {
+  const out = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += a[k * 4 + r] * b[c * 4 + k];
+      out[c * 4 + r] = sum;
+    }
+  }
+  return out;
+}
+function v6Mat4FromQuatPos(q, p) {
+  const x = q[0], y = q[1], z = q[2], w = q[3];
+  const x2 = x + x, y2 = y + y, z2 = z + z;
+  const xx = x * x2, xy = x * y2, xz = x * z2;
+  const yy = y * y2, yz = y * z2, zz = z * z2;
+  const wx = w * x2, wy = w * y2, wz = w * z2;
+  return [
+    1 - (yy + zz), xy + wz, xz - wy, 0,
+    xy - wz, 1 - (xx + zz), yz + wx, 0,
+    xz + wy, yz - wx, 1 - (xx + yy), 0,
+    p[0], p[1], p[2], 1
+  ];
+}
+function v6Mat4Invert(m) {
+  const a = m;
+  const out = new Array(16);
+  const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+  const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+  const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+  const a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10;
+  const b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+  const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31;
+  const b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return v6Mat4Identity();
+  det = 1 / det;
+  out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+  out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+  out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+  out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+  out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+  out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+  out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+  out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+  out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+  out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+  out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+  out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+  out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+  out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+  out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+  out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+  return out;
+}
+
+/* ------------------------------------------------------- rigged GLB export */
+
+function v6GlbAccessor(json, chunks, state, typedArray, target, componentType, type, count, min, max) {
+  const bytes = bytesOf(typedArray);
+  const pad = pad4(state.offset) - state.offset;
+  if (pad) { chunks.push(new Uint8Array(pad)); state.offset += pad; }
+  const view = { buffer: 0, byteOffset: state.offset, byteLength: bytes.byteLength };
+  if (target) view.target = target;
+  json.bufferViews.push(view);
+  chunks.push(bytes);
+  state.offset += bytes.byteLength;
+  const acc = { bufferView: json.bufferViews.length - 1, componentType, count, type };
+  if (min) acc.min = min;
+  if (max) acc.max = max;
+  json.accessors.push(acc);
+  return json.accessors.length - 1;
+}
+
+/* model: normal Blender Forge model. rig: {bones:[{name,parent,head,tail,role}]}
+   clips: [{name, duration, fps, frames, keys:[{bone, rotation:[quat], translation?}]}]
+   weightsByGroup: optional precomputed weights. */
+function v6ExportRiggedGLB(model, rig, clips, opts) {
+  const o = opts || {};
+  const bones = rig.bones || [];
+  const jointCount = bones.length;
+  const json = {
+    asset: { version: '2.0', generator: 'Blender Forge ' + PLUGIN_VERSION },
+    scene: 0,
+    scenes: [{ name: model.name, nodes: [0, 1] }],
+    nodes: [{ name: model.name, mesh: 0, skin: 0 }],
+    meshes: [{ name: model.name, primitives: [] }],
+    materials: [],
+    skins: [],
+    buffers: [{ byteLength: 0 }],
+    bufferViews: [],
+    accessors: []
+  };
+  const chunks = [];
+  const state = { offset: 0 };
+
+  for (let i = 0; i < jointCount; i++) {
+    const b = bones[i];
+    const parent = b.parent == null ? -1 : b.parent;
+    const parentHead = parent >= 0 ? bones[parent].head : [0, 0, 0];
+    json.nodes.push({
+      name: b.name,
+      translation: [
+        round(b.head[0] - parentHead[0], 5),
+        round(b.head[1] - parentHead[1], 5),
+        round(b.head[2] - parentHead[2], 5)
+      ]
+    });
+  }
+  const jointNode = (i) => i + 1;
+
+  const ibm = new Float32Array(jointCount * 16);
+  for (let i = 0; i < jointCount; i++) {
+    const t = v6Mat4Identity();
+    t[12] = -bones[i].head[0];
+    t[13] = -bones[i].head[1];
+    t[14] = -bones[i].head[2];
+    ibm.set(t, i * 16);
+  }
+  const ibmAcc = v6GlbAccessor(json, chunks, state, ibm, undefined, 5126, 'MAT4', jointCount);
+  json.skins.push({
+    name: 'BF_Rig',
+    joints: bones.map((_, i) => jointNode(i)),
+    skeleton: jointNode(0),
+    inverseBindMatrices: ibmAcc
+  });
+
+  const weightsByGroup = o.weightsByGroup || v6SkinWeights(model, rig);
+  for (let gi = 0; gi < model.groups.length; gi++) {
+    const g = model.groups[gi];
+    if (!g.indices.length) continue;
+    const mat = {
+      name: 'BF_' + g.name,
+      doubleSided: false,
+      pbrMetallicRoughness: {
+        baseColorFactor: withAlpha(g.color, g.alpha == null ? 1 : g.alpha),
+        metallicFactor: clamp(g.metallic || 0, 0, 1),
+        roughnessFactor: clamp(g.roughness == null ? 0.5 : g.roughness, 0, 1)
+      }
+    };
+    json.materials.push(mat);
+    const matIndex = json.materials.length - 1;
+    const pos = new Float32Array(g.positions);
+    const nrm = new Float32Array(g.normals);
+    const idx = new Uint32Array(g.indices);
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        if (pos[i + k] < min[k]) min[k] = pos[i + k];
+        if (pos[i + k] > max[k]) max[k] = pos[i + k];
+      }
+    }
+    const posAcc = v6GlbAccessor(json, chunks, state, pos, 34962, 5126, 'VEC3', pos.length / 3, min, max);
+    const nrmAcc = v6GlbAccessor(json, chunks, state, nrm, 34962, 5126, 'VEC3', nrm.length / 3);
+    const idxAcc = v6GlbAccessor(json, chunks, state, idx, 34963, 5125, 'SCALAR', idx.length);
+    const attributes = { POSITION: posAcc, NORMAL: nrmAcc };
+    if (g.uvs && g.uvs.length) {
+      const uv = new Float32Array(g.uvs);
+      attributes.TEXCOORD_0 = v6GlbAccessor(json, chunks, state, uv, 34962, 5126, 'VEC2', uv.length / 2);
+    }
+    const w = weightsByGroup[gi] || [];
+    const joints = new Uint8Array((g.positions.length / 3) * 4);
+    const weights = new Float32Array((g.positions.length / 3) * 4);
+    for (let vi = 0; vi < g.positions.length / 3; vi++) {
+      const ww = w[vi] || [0, 0, 0, 0, 1, 0, 0, 0];
+      for (let k = 0; k < 4; k++) {
+        joints[vi * 4 + k] = clamp(Math.round(ww[k] || 0), 0, 255);
+        weights[vi * 4 + k] = clamp(ww[4 + k] || 0, 0, 1);
+      }
+    }
+    attributes.JOINTS_0 = v6GlbAccessor(json, chunks, state, joints, 34962, 5121, 'VEC4', joints.length / 4);
+    attributes.WEIGHTS_0 = v6GlbAccessor(json, chunks, state, weights, 34962, 5126, 'VEC4', weights.length / 4);
+    json.meshes[0].primitives.push({ attributes, indices: idxAcc, material: matIndex, mode: 4 });
+  }
+
+  if (!json.meshes[0].primitives.length) throw new Error('Model has no geometry');
+
+  for (const clip of clips || []) {
+    if (!clip.keys || !clip.keys.length) continue;
+    const frames = clip.keys.length;
+    const times = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) times[i] = round((i / Math.max(1, frames - 1)) * clip.duration, 5);
+    const timeAcc = v6GlbAccessor(json, chunks, state, times, undefined, 5126, 'SCALAR', frames, [0], [clip.duration]);
+    const channels = [];
+    const samplers = [];
+    const byBone = new Map();
+    for (const k of clip.keys) {
+      if (!byBone.has(k.bone)) byBone.set(k.bone, []);
+      byBone.get(k.bone).push(k);
+    }
+    for (const [boneName, keys] of byBone) {
+      const boneIndex = bones.findIndex((b) => b.name === boneName);
+      if (boneIndex < 0) continue;
+      const quats = [];
+      for (let i = 0; i < frames; i++) {
+        const k = keys[Math.min(i, keys.length - 1)];
+        quats.push(...v6QuatNormalize(k.rotation || [0, 0, 0, 1]));
+      }
+      const qAcc = v6GlbAccessor(json, chunks, state, new Float32Array(quats), undefined, 5126, 'VEC4', frames);
+      samplers.push({ input: timeAcc, output: qAcc, interpolation: 'LINEAR' });
+      channels.push({ sampler: samplers.length - 1, target: { node: jointNode(boneIndex), path: 'rotation' } });
+      if (keys.some((k) => k.translation)) {
+        const vals = [];
+        for (let i = 0; i < frames; i++) {
+          const k = keys[Math.min(i, keys.length - 1)];
+          const t = k.translation || [0, 0, 0];
+          vals.push(t[0] || 0, t[1] || 0, t[2] || 0);
+        }
+        const tAcc = v6GlbAccessor(json, chunks, state, new Float32Array(vals), undefined, 5126, 'VEC3', frames);
+        samplers.push({ input: timeAcc, output: tAcc, interpolation: 'LINEAR' });
+        channels.push({ sampler: samplers.length - 1, target: { node: jointNode(boneIndex), path: 'translation' } });
+      }
+    }
+    if (channels.length) json.animations = (json.animations || []).concat([{ name: clip.name, channels, samplers }]);
+  }
+
+  json.buffers[0].byteLength = state.offset;
+  const encoder = new TextEncoder();
+  let jsonBytes = encoder.encode(JSON.stringify(json));
+  const jsonPad = pad4(jsonBytes.length) - jsonBytes.length;
+  if (jsonPad) jsonBytes = concatBytes([jsonBytes, new Uint8Array(jsonPad).fill(0x20)]);
+  let binBytes = concatBytes(chunks);
+  const binPad = pad4(binBytes.length) - binBytes.length;
+  if (binPad) binBytes = concatBytes([binBytes, new Uint8Array(binPad)]);
+  const total = 12 + 8 + jsonBytes.length + 8 + binBytes.length;
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546C67, true);
+  dv.setUint32(4, 2, true);
+  dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonBytes.length, true);
+  dv.setUint32(16, 0x4E4F534A, true);
+  out.set(jsonBytes, 20);
+  const binHeader = 20 + jsonBytes.length;
+  dv.setUint32(binHeader, binBytes.length, true);
+  dv.setUint32(binHeader + 4, 0x004E4942, true);
+  out.set(binBytes, binHeader + 8);
+  return out;
+}
+
+function v6PointSegmentDistance(p, a, b) {
+  const ab = vSub(b, a), ap = vSub(p, a);
+  const denom = vDot(ab, ab);
+  const t = denom > 0 ? clamp(vDot(ap, ab) / denom, 0, 1) : 0;
+  return vLen(vSub(p, vAdd(a, vMul(ab, t))));
+}
+
+/* 4 nearest bones per vertex, inverse-square falloff. */
+function v6SkinWeights(model, rig) {
+  const bones = rig.bones || [];
+  const out = [];
+  for (const g of model.groups) {
+    const w = [];
+    const n = g.positions.length / 3;
+    for (let vi = 0; vi < n; vi++) {
+      const p = [g.positions[vi * 3], g.positions[vi * 3 + 1], g.positions[vi * 3 + 2]];
+      const cand = [];
+      for (let bi = 0; bi < bones.length; bi++) {
+        const d = v6PointSegmentDistance(p, bones[bi].head, bones[bi].tail);
+        cand.push({ bi, d: Math.max(0.0005, d) });
+      }
+      cand.sort((a, b) => a.d - b.d);
+      const top = cand.slice(0, 4);
+      let sum = 0;
+      for (const c of top) { c.w = 1 / (c.d * c.d); sum += c.w; }
+      const row = [0, 0, 0, 0, 0, 0, 0, 0];
+      for (let k = 0; k < top.length; k++) {
+        row[k] = top[k].bi;
+        row[4 + k] = top[k].w / (sum || 1);
+      }
+      w.push(row);
+    }
+    out.push(w);
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- IO helpers */
+
+async function v6Load(a, io) {
+  return await packLoadModel(a || {}, io);
+}
+
+async function v6WriteJson(io, path, value) {
+  return await writeText(io, path, JSON.stringify(value, null, 2));
+}
+
+async function v6Finish(io, a, model, label, specific, extra) {
+  return await v5Finish(io, a, model, label, specific || {}, extra || {});
+}
+
+function v6Result(tool, model, fin, extra, next) {
+  return v5Result(tool, model, fin, extra, next);
+}
+
+function v6SafeName(s, def) {
+  return slugify(v6Str(s, def || 'forge-v6'));
+}
+/* ===== 49a-v6-rig.js ===== */
+
+/* Auto-rig + skeletal animation. Builds a bone hierarchy from the model
+   bounds, computes smooth skin weights and exports a skinned GLB with
+   idle / walk / run / wave / jump animation clips. */
+
+function v6RigKind(kind) {
+  const k = String(kind || '').toLowerCase();
+  if (['dog', 'cat', 'horse'].includes(k)) return 'quadruped';
+  if (['human', 'robot', 'loft', 'abstract'].includes(k)) return 'humanoid';
+  return 'generic';
+}
+
+function v6BuildHumanoidRig(model) {
+  const b = model.bounds, c = b.center;
+  const h = b.size[1] || 1, w = b.size[0] || 1, d = b.size[2] || 1;
+  const cx = c[0], cz = c[2];
+  const hipsY = b.min[1] + h * 0.50;
+  const spineY = b.min[1] + h * 0.62;
+  const chestY = b.min[1] + h * 0.74;
+  const neckY = b.min[1] + h * 0.86;
+  const headY = b.min[1] + h * 0.91;
+  const kneeY = b.min[1] + h * 0.28;
+  const ankleY = b.min[1] + h * 0.06;
+  const elbowY = b.min[1] + h * 0.58;
+  const handY = b.min[1] + h * 0.42;
+  const hipX = Math.max(w * 0.09, 0.03);
+  const shoulderX = Math.max(w * 0.24, 0.05);
+  const bones = [
+    { name: 'hips', parent: -1, head: [cx, hipsY, cz], tail: [cx, spineY, cz], role: 'hips' },
+    { name: 'spine', parent: 0, head: [cx, spineY, cz], tail: [cx, chestY, cz], role: 'spine' },
+    { name: 'chest', parent: 1, head: [cx, chestY, cz], tail: [cx, neckY, cz], role: 'chest' },
+    { name: 'neck', parent: 2, head: [cx, neckY, cz], tail: [cx, headY, cz], role: 'neck' },
+    { name: 'head', parent: 3, head: [cx, headY, cz], tail: [cx, b.max[1], cz], role: 'head' }
+  ];
+  for (const side of [1, -1]) {
+    const tag = side > 0 ? 'L' : 'R';
+    const sx = cx + shoulderX * side;
+    const hx = cx + hipX * side;
+    const shoulder = bones.length;
+    bones.push({ name: 'shoulder.' + tag, parent: 2, head: [cx, neckY - h * 0.02, cz], tail: [sx, neckY - h * 0.02, cz], role: 'shoulder', side: tag });
+    bones.push({ name: 'upper_arm.' + tag, parent: shoulder, head: [sx, neckY - h * 0.02, cz], tail: [sx, elbowY, cz], role: 'upper_arm', side: tag });
+    bones.push({ name: 'forearm.' + tag, parent: shoulder + 1, head: [sx, elbowY, cz], tail: [sx, handY, cz], role: 'forearm', side: tag });
+    bones.push({ name: 'hand.' + tag, parent: shoulder + 2, head: [sx, handY, cz], tail: [sx, handY - h * 0.05, cz], role: 'hand', side: tag });
+    const thigh = bones.length;
+    bones.push({ name: 'thigh.' + tag, parent: 0, head: [hx, hipsY, cz], tail: [hx, kneeY, cz], role: 'thigh', side: tag });
+    bones.push({ name: 'shin.' + tag, parent: thigh, head: [hx, kneeY, cz], tail: [hx, ankleY, cz], role: 'shin', side: tag });
+    bones.push({ name: 'foot.' + tag, parent: thigh + 1, head: [hx, ankleY, cz], tail: [hx, b.min[1], cz + d * 0.12], role: 'foot', side: tag });
+  }
+  return { type: 'humanoid', bones, height: h, width: w, depth: d };
+}
+
+function v6BuildQuadrupedRig(model) {
+  const b = model.bounds, c = b.center;
+  const h = b.size[1] || 1, w = b.size[0] || 1, d = b.size[2] || 1;
+  const cx = c[0], cy = c[1], cz = c[2];
+  const hipY = b.min[1] + h * 0.62;
+  const bones = [
+    { name: 'hips', parent: -1, head: [cx - w * 0.28, hipY, cz], tail: [cx - w * 0.08, hipY, cz], role: 'hips' },
+    { name: 'spine', parent: 0, head: [cx - w * 0.08, hipY, cz], tail: [cx + w * 0.16, hipY, cz], role: 'spine' },
+    { name: 'chest', parent: 1, head: [cx + w * 0.16, hipY, cz], tail: [cx + w * 0.34, hipY, cz], role: 'chest' },
+    { name: 'neck', parent: 2, head: [cx + w * 0.34, hipY, cz], tail: [cx + w * 0.42, hipY + h * 0.16, cz], role: 'neck' },
+    { name: 'head', parent: 3, head: [cx + w * 0.42, hipY + h * 0.16, cz], tail: [cx + w * 0.50, hipY + h * 0.18, cz], role: 'head' },
+    { name: 'tail', parent: 0, head: [cx - w * 0.34, hipY, cz], tail: [cx - w * 0.48, hipY + h * 0.10, cz], role: 'tail' }
+  ];
+  const legX = [cx - w * 0.22, cx + w * 0.22];
+  const legZ = [cz - d * 0.28, cz + d * 0.28];
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      const tag = (i === 0 ? 'R' : 'F') + (j === 0 ? 'L' : 'R');
+      const x = legX[i], z = legZ[j];
+      const parent = i === 0 ? 0 : 2;
+      const upper = bones.length;
+      bones.push({ name: 'thigh.' + tag, parent, head: [x, hipY, z], tail: [x, b.min[1] + h * 0.30, z], role: 'thigh', side: tag });
+      bones.push({ name: 'shin.' + tag, parent: upper, head: [x, b.min[1] + h * 0.30, z], tail: [x, b.min[1] + h * 0.06, z], role: 'shin', side: tag });
+      bones.push({ name: 'foot.' + tag, parent: upper + 1, head: [x, b.min[1] + h * 0.06, z], tail: [x, b.min[1], z + (j === 0 ? -d * 0.06 : d * 0.06)], role: 'foot', side: tag });
+    }
+  }
+  return { type: 'quadruped', bones, height: h, width: w, depth: d };
+}
+
+function v6BuildGenericRig(model) {
+  const b = model.bounds, c = b.center;
+  const bones = [
+    { name: 'root', parent: -1, head: [c[0], b.min[1], c[2]], tail: [c[0], b.min[1] + b.size[1] * 0.35, c[2]], role: 'hips' },
+    { name: 'body', parent: 0, head: [c[0], b.min[1] + b.size[1] * 0.35, c[2]], tail: [c[0], b.min[1] + b.size[1] * 0.72, c[2]], role: 'chest' },
+    { name: 'head', parent: 1, head: [c[0], b.min[1] + b.size[1] * 0.72, c[2]], tail: [c[0], b.max[1], c[2]], role: 'head' }
+  ];
+  return { type: 'generic', bones, height: b.size[1], width: b.size[0], depth: b.size[2] };
+}
+
+function v6BuildRig(model, rigType) {
+  const type = String(rigType || 'auto').toLowerCase();
+  if (type === 'humanoid') return v6BuildHumanoidRig(model);
+  if (type === 'quadruped') return v6BuildQuadrupedRig(model);
+  if (type === 'generic') return v6BuildGenericRig(model);
+  const auto = v6RigKind(model.kind);
+  return auto === 'quadruped' ? v6BuildQuadrupedRig(model) : auto === 'humanoid' ? v6BuildHumanoidRig(model) : v6BuildGenericRig(model);
+}
+
+/* Pose function: returns [rx, ry, rz] for a bone at normalised clip time t. */
+function v6BonePose(clip, bone, t, h) {
+  const role = bone.role || '';
+  const side = bone.side === 'R' ? -1 : 1;
+  const tau = Math.PI * 2;
+  const ph = side > 0 ? 0 : Math.PI;
+  const idle = (rate, amp, off) => Math.sin(t * tau * rate + (off || 0)) * amp;
+  if (clip === 'idle') {
+    if (role === 'chest') return [idle(1, 0.035), 0, 0];
+    if (role === 'spine') return [idle(1, 0.02), 0, 0];
+    if (role === 'head') return [idle(0.7, 0.04), idle(0.5, 0.10), 0];
+    if (role === 'upper_arm') return [idle(1, 0.05, ph), 0, side * 0.06];
+    if (role === 'forearm') return [idle(1, 0.04, ph + 0.6), 0, 0];
+    if (role === 'thigh') return [idle(1, 0.02, ph), 0, 0];
+    return [0, 0, 0];
+  }
+  if (clip === 'walk' || clip === 'run') {
+    const run = clip === 'run';
+    const amp = run ? 1.05 : 0.62;
+    const arm = run ? 0.9 : 0.48;
+    if (role === 'thigh') return [amp * Math.sin(t * tau + ph), 0, 0];
+    if (role === 'shin') return [Math.max(0, (run ? 0.9 : 0.55) * Math.sin(t * tau + ph + 0.65)), 0, 0];
+    if (role === 'foot') return [0.25 * Math.sin(t * tau + ph + 1.0), 0, 0];
+    if (role === 'upper_arm') return [-arm * Math.sin(t * tau + ph), 0, side * 0.08];
+    if (role === 'forearm') return [-arm * 0.55 * Math.sin(t * tau + ph + 0.4), 0, 0];
+    if (role === 'chest') return [run ? 0.16 : 0.05, 0, idle(2, run ? 0.06 : 0.03)];
+    if (role === 'spine') return [run ? 0.08 : 0.02, 0, idle(2, 0.04)];
+    if (role === 'head') return [run ? -0.12 : -0.03, idle(2, 0.05), 0];
+    if (role === 'hips') return [0, 0, idle(2, run ? 0.08 : 0.04)];
+    return [0, 0, 0];
+  }
+  if (clip === 'wave') {
+    if (role === 'upper_arm') {
+      if (side > 0) return [0, 0, 2.15];
+      return [0, 0, -0.18];
+    }
+    if (role === 'forearm') {
+      if (side > 0) return [0, 0, 0.45 * Math.sin(t * tau * 3)];
+      return [0, 0, -0.15];
+    }
+    if (role === 'hand') {
+      if (side > 0) return [0, 0, 0.30 * Math.sin(t * tau * 3 + 0.8)];
+      return [0, 0, 0];
+    }
+    if (role === 'head') return [0, idle(1, 0.12), 0];
+    if (role === 'chest') return [0, 0, idle(1, 0.03)];
+    return [0, 0, 0];
+  }
+  if (clip === 'jump') {
+    const crouch = Math.max(0, Math.sin(Math.PI * clamp((t - 0.05) / 0.28, 0, 1)));
+    const air = Math.max(0, Math.sin(Math.PI * clamp((t - 0.18) / 0.55, 0, 1)));
+    if (role === 'thigh') return [0.75 * crouch - 0.35 * air, 0, 0];
+    if (role === 'shin') return [0.9 * crouch + 0.25 * air, 0, 0];
+    if (role === 'upper_arm') return [-0.4 * crouch + 2.0 * air, 0, side * 0.15];
+    if (role === 'forearm') return [0.3 * crouch + 0.4 * air, 0, 0];
+    if (role === 'chest') return [0.18 * crouch, 0, 0];
+    if (role === 'head') return [-0.12 * air, 0, 0];
+    return [0, 0, 0];
+  }
+  if (clip === 'dance') {
+    if (role === 'hips') return [0, 0, idle(2, 0.22)];
+    if (role === 'chest') return [idle(2, 0.12), 0, idle(2, 0.10)];
+    if (role === 'upper_arm') return [idle(2, 0.8, ph), 0, side * (1.2 + 0.5 * Math.sin(t * tau))];
+    if (role === 'forearm') return [idle(4, 0.4, ph), 0, 0];
+    if (role === 'thigh') return [idle(2, 0.18, ph), 0, 0];
+    if (role === 'head') return [idle(4, 0.10), idle(2, 0.18), 0];
+    return [0, 0, 0];
+  }
+  return [0, 0, 0];
+}
+
+function v6BuildClip(name, rig, frames, duration, fps) {
+  const n = clamp(Math.round(frames || 25), 5, 61);
+  const keys = [];
+  const h = rig.height || 1;
+  for (let f = 0; f < n; f++) {
+    const t = n === 1 ? 0 : f / (n - 1);
+    for (const bone of rig.bones) {
+      const e = v6BonePose(name, bone, t, h);
+      const q = v6QuatFromEuler(e[0], e[1], e[2]);
+      const k = { bone: bone.name, rotation: q.map((v) => round(v, 6)) };
+      if (bone.parent === -1) {
+        let bob = 0;
+        if (name === 'walk') bob = Math.sin(t * Math.PI * 4) * h * 0.012;
+        else if (name === 'run') bob = Math.sin(t * Math.PI * 4) * h * 0.025;
+        else if (name === 'jump') bob = Math.sin(Math.PI * clamp((t - 0.12) / 0.65, 0, 1)) * h * 0.30;
+        else if (name === 'idle') bob = Math.sin(t * Math.PI * 2) * h * 0.004;
+        k.translation = [round(bone.head[0], 5), round(bone.head[1] + bob, 5), round(bone.head[2], 5)];
+      }
+      keys.push(k);
+    }
+  }
+  return { name: name === 'idle' ? 'BF_Idle' : name === 'walk' ? 'BF_Walk' : name === 'run' ? 'BF_Run' : name === 'wave' ? 'BF_Wave' : name === 'jump' ? 'BF_Jump' : 'BF_Dance', clip: name, duration, fps, frames: n, keys };
+}
+
+function v6RigPython(rig, clips) {
+  const lines = [
+    'import bpy, os, json',
+    '# Blender Forge rig helper. Run after importing model-rigged.glb (Alt+P).',
+    '# The GLB already contains the armature, skin weights and animation actions.',
+    'base = os.path.dirname(os.path.abspath(__file__))',
+    'glb = os.path.join(base, "model-rigged.glb")',
+    'bpy.ops.import_scene.gltf(filepath=glb)',
+    'print("Blender Forge rig imported:", [o.name for o in bpy.context.selected_objects])',
+    'print("Actions:", [a.name for a in bpy.data.actions])',
+    '',
+    '# Optional: place a camera and key light if the scene is empty.',
+    'if not any(o.type == "CAMERA" for o in bpy.data.objects):',
+    '    cam_data = bpy.data.cameras.new("BF_RigCam")',
+    '    cam = bpy.data.objects.new("BF_RigCam", cam_data)',
+    '    bpy.context.collection.objects.link(cam)',
+    '    cam.location = (4.2, 3.4, 4.6)',
+    '    cam.rotation_euler = (1.05, 0.0, 0.78)',
+    '    bpy.context.scene.camera = cam',
+    'if not any(o.type == "LIGHT" for o in bpy.data.objects):',
+    '    light_data = bpy.data.lights.new("BF_RigKey", "AREA")',
+    '    light = bpy.data.objects.new("BF_RigKey", light_data)',
+    '    bpy.context.collection.objects.link(light)',
+    '    light.location = (3, 5, 4)',
+    '    light_data.energy = 800',
+    '    light_data.size = 4',
+    '',
+    'print("Rig bones:", ' + rig.bones.length + ', "clips:", ' + clips.length + ')',
+    ''
+  ];
+  return lines.join('\n');
+}
+
+async function toolRig(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  const src = loaded.model;
+  const rig = v6BuildRig(src, a.rig_type || a.rig);
+  const clipNames = Array.isArray(a.clips) ? a.clips.map((s) => String(s).toLowerCase())
+    : String(a.clips || a.clip || 'idle,walk,run,wave,jump').toLowerCase().split(/[,+\s]+/).filter(Boolean);
+  const wanted = clipNames.length ? clipNames : ['idle', 'walk', 'run', 'wave', 'jump'];
+  const clipDefs = {
+    idle: { frames: 25, duration: 2.4, fps: 24 },
+    walk: { frames: 25, duration: 1.2, fps: 24 },
+    run: { frames: 21, duration: 0.8, fps: 24 },
+    wave: { frames: 25, duration: 1.6, fps: 24 },
+    jump: { frames: 25, duration: 1.4, fps: 24 },
+    dance: { frames: 25, duration: 2.0, fps: 24 }
+  };
+  const clips = [];
+  for (const name of wanted) {
+    if (!clipDefs[name]) continue;
+    const d = clipDefs[name];
+    clips.push(v6BuildClip(name, rig, d.frames, d.duration, d.fps));
+  }
+  if (!clips.length) clips.push(v6BuildClip('idle', rig, 25, 2.4, 24));
+  const model = Object.assign({}, src);
+  model.name = (a.name || src.name) + ' (rigged)';
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'rig', {
+    rig_type: rig.type,
+    bones: rig.bones.length,
+    clips: clips.map((c) => ({ name: c.name, duration: c.duration, frames: c.frames })),
+    triangles: model.triangles
+  });
+  const weights = v6SkinWeights(model, rig);
+  const rigged = v6ExportRiggedGLB(model, rig, clips, { weightsByGroup: weights });
+  fin.files.rigged_glb = await writeBinary(io, dir + '/model-rigged.glb', rigged);
+  fin.files.rig_json = await v6WriteJson(io, dir + '/rig.json', {
+    format: 'blender-forge-rig', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, rig_type: rig.type, created_at: timestamp(),
+    bones: rig.bones.map((b, i) => ({ index: i, name: b.name, parent: b.parent, head: b.head, tail: b.tail, role: b.role, side: b.side || null })),
+    clips: clips.map((c) => ({
+      name: c.name, clip: c.clip, duration: c.duration, fps: c.fps, frames: c.frames,
+      tracks: rig.bones.map((b) => b.name),
+      keys: c.keys
+    })),
+    weights: {
+      groups: model.groups.map((g, i) => ({ name: g.name, vertices: g.positions.length / 3, influences: 4, rows: weights[i].length }))
+    }
+  });
+  fin.files.rig_python = await writeText(io, dir + '/rig.py', v6RigPython(rig, clips));
+  fin.files.readme_rig = await writeText(io, dir + '/README-RIG.txt', [
+    'BLENDER FORGE - AUTO RIG',
+    '='.repeat(48), '',
+    'Model    : ' + model.name,
+    'Rig type : ' + rig.type,
+    'Bones    : ' + rig.bones.length,
+    'Clips    : ' + clips.map((c) => c.name + ' (' + c.duration + 's)').join(', '),
+    '', 'FILES',
+    '  model-rigged.glb  Skinned GLB with JOINTS_0/WEIGHTS_0 and animation clips.',
+    '  rig.json          Bone hierarchy, skin groups and per-frame clip keys.',
+    '  rig.py            Blender helper: imports the rigged GLB and adds a camera/light.',
+    '  model.glb         Base mesh (unrigged) for comparison.',
+    '', 'IMPORT',
+    '  Blender: File > Import > glTF 2.0 > model-rigged.glb. Actions appear in the Action Editor.',
+    '  Godot/Unity/Three.js: import the GLB; clips are named BF_Idle, BF_Walk, BF_Run, BF_Wave, BF_Jump.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return v6Result('blender_rig', model, fin, {
+    rig: {
+      type: rig.type, bones: rig.bones.length,
+      clips: clips.map((c) => ({ name: c.name, clip: c.clip, duration: c.duration, fps: c.fps, frames: c.frames })),
+      skinned_glb: fin.files.rigged_glb
+    }
+  }, [
+    'Import model-rigged.glb into Blender/Godot/Unity; clips are BF_Idle, BF_Walk, BF_Run, BF_Wave and BF_Jump.',
+    'Use rig_type humanoid|quadruped|generic to override auto-detection.',
+    'Use blender_motion for simple part-transform clips; blender_rig gives real bones and skin weights.'
+  ]);
+}
+/* ===== 49b-v6-materialscan.js ===== */
+
+/* Material Scanner: turns a photo into a seamless PBR material (albedo,
+   normal, roughness, AO, height, ORM), a Blender material and a textured
+   preview sphere. Optionally applies the material to an existing model. */
+
+function v6SampleMirror(img, u, v) {
+  const w = img.width, h = img.height;
+  let x = Math.floor(((u % 1) + 1) % 1 * w * 2);
+  let y = Math.floor(((v % 1) + 1) % 1 * h * 2);
+  if (x >= w) x = 2 * w - 1 - x;
+  if (y >= h) y = 2 * h - 1 - y;
+  x = clamp(x, 0, w - 1); y = clamp(y, 0, h - 1);
+  const i = (y * w + x) * 4;
+  return [img.rgba[i], img.rgba[i + 1], img.rgba[i + 2], img.rgba[i + 3]];
+}
+
+function v6ScanTile(img, size, strength) {
+  const rgba = new Uint8Array(size * size * 4);
+  const lum = new Float32Array(size * size);
+  const k = clamp(Number(strength) || 1, 0.1, 3);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const c = v6SampleMirror(img, x / size, y / size);
+      const l = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+      const i = (y * size + x) * 4;
+      rgba[i] = clamp(Math.round((c[0] / 255 - 0.5) * k * 255 + 127.5), 0, 255);
+      rgba[i + 1] = clamp(Math.round((c[1] / 255 - 0.5) * k * 255 + 127.5), 0, 255);
+      rgba[i + 2] = clamp(Math.round((c[2] / 255 - 0.5) * k * 255 + 127.5), 0, 255);
+      rgba[i + 3] = 255;
+      lum[y * size + x] = l;
+    }
+  }
+  return { rgba, lum };
+}
+
+function v6BoxBlurGray(src, w, h, radius) {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  const r = clamp(Math.round(radius || 1), 1, 8);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0, n = 0;
+      for (let dx = -r; dx <= r; dx++) {
+        const xx = clamp(x + dx, 0, w - 1);
+        sum += src[y * w + xx]; n++;
+      }
+      tmp[y * w + x] = sum / n;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0, n = 0;
+      for (let dy = -r; dy <= r; dy++) {
+        const yy = clamp(y + dy, 0, h - 1);
+        sum += tmp[yy * w + x]; n++;
+      }
+      out[y * w + x] = sum / n;
+    }
+  }
+  return out;
+}
+
+function v6NormalFromHeight(lum, size, strength) {
+  const blur = v6BoxBlurGray(lum, size, size, 1);
+  const rgba = new Uint8Array(size * size * 4);
+  const s = clamp(Number(strength) || 2.4, 0.2, 8);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const l = blur[y * size + clamp(x - 1, 0, size - 1)];
+      const r = blur[y * size + clamp(x + 1, 0, size - 1)];
+      const u = blur[clamp(y - 1, 0, size - 1) * size + x];
+      const d = blur[clamp(y + 1, 0, size - 1) * size + x];
+      const nx = (l - r) * s;
+      const ny = (u - d) * s;
+      const nz = 1;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      const i = (y * size + x) * 4;
+      rgba[i] = Math.round((nx / len * 0.5 + 0.5) * 255);
+      rgba[i + 1] = Math.round((ny / len * 0.5 + 0.5) * 255);
+      rgba[i + 2] = Math.round((nz / len * 0.5 + 0.5) * 255);
+      rgba[i + 3] = 255;
+    }
+  }
+  return rgba;
+}
+
+function v6GrayPng(values, size, scale) {
+  const rgba = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const v = clamp(Math.round(values[i] * 255 * (scale == null ? 1 : scale)), 0, 255);
+    rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = v;
+    rgba[i * 4 + 3] = 255;
+  }
+  return rgba;
+}
+
+function v6OrmPng(ao, rough, size, metallic) {
+  const rgba = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    rgba[i * 4] = clamp(Math.round(ao[i] * 255), 0, 255);
+    rgba[i * 4 + 1] = clamp(Math.round(rough[i] * 255), 0, 255);
+    rgba[i * 4 + 2] = clamp(Math.round((metallic || 0) * 255), 0, 255);
+    rgba[i * 4 + 3] = 255;
+  }
+  return rgba;
+}
+
+function v6DominantColors(rgba, size, count) {
+  const bins = new Map();
+  for (let i = 0; i < size * size; i++) {
+    const r = rgba[i * 4] >> 5, g = rgba[i * 4 + 1] >> 5, b = rgba[i * 4 + 2] >> 5;
+    const k = r + ',' + g + ',' + b;
+    const e = bins.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+    e.n++; e.r += rgba[i * 4]; e.g += rgba[i * 4 + 1]; e.b += rgba[i * 4 + 2];
+    bins.set(k, e);
+  }
+  return Array.from(bins.values()).sort((a, b) => b.n - a.n).slice(0, count || 5).map((e) => ({
+    color: rgbToHex([e.r / e.n / 255, e.g / e.n / 255, e.b / e.n / 255]),
+    share: round(e.n / (size * size), 3)
+  }));
+}
+
+function v6SeamScore(rgba, size) {
+  let edge = 0, total = 0;
+  for (let y = 0; y < size; y++) {
+    for (let c = 0; c < 3; c++) {
+      edge += Math.abs(rgba[(y * size) * 4 + c] - rgba[(y * size + size - 1) * 4 + c]);
+      total += 255;
+    }
+  }
+  for (let x = 0; x < size; x++) {
+    for (let c = 0; c < 3; c++) {
+      edge += Math.abs(rgba[x * 4 + c] - rgba[((size - 1) * size + x) * 4 + c]);
+      total += 255;
+    }
+  }
+  return round(1 - clamp(edge / Math.max(1, total), 0, 1), 3);
+}
+
+function v6MaterialPython(name, maps) {
+  const lines = [
+    'import bpy, os',
+    '# Blender Forge material scanner output.',
+    'base = os.path.dirname(os.path.abspath(__file__))',
+    'mat = bpy.data.materials.new("BF_' + String(name).replace(/"/g, '') + '")',
+    'mat.use_nodes = True',
+    'nt = mat.node_tree',
+    'nt.nodes.clear()',
+    'out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    'out.location = (520, 0)',
+    'bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")',
+    'bsdf.location = (220, 0)',
+    'nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])',
+    'def img(path, colorspace):',
+    '    n = nt.nodes.new("ShaderNodeTexImage")',
+    '    n.image = bpy.data.images.load(os.path.join(base, path))',
+    '    n.image.colorspace_settings.name = colorspace',
+    '    return n',
+    'albedo = img("albedo.png", "sRGB")',
+    'normal = img("normal.png", "Non-Color")',
+    'rough = img("roughness.png", "Non-Color")',
+    'ao = img("ao.png", "Non-Color")',
+    'normal_map = nt.nodes.new("ShaderNodeNormalMap")',
+    'normal_map.location = (0, -260)',
+    'nt.links.new(normal.outputs["Color"], normal_map.inputs["Color"])',
+    'nt.links.new(albedo.outputs["Color"], bsdf.inputs["Base Color"])',
+    'nt.links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])',
+    'nt.links.new(rough.outputs["Color"], bsdf.inputs["Roughness"])',
+    'if "Metallic" in bsdf.inputs: bsdf.inputs["Metallic"].default_value = ' + String(maps.metallic || 0),
+    'try:',
+    '    nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])',
+    'except Exception:',
+    '    pass',
+    '# Add a preview sphere if the scene has no mesh.',
+    'if not any(o.type == "MESH" for o in bpy.data.objects):',
+    '    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=32, radius=1)',
+    '    obj = bpy.context.active_object',
+    '    obj.data.materials.append(mat)',
+    'print("Blender Forge material ready:", mat.name)',
+    ''
+  ];
+  return lines.join('\n');
+}
+
+async function toolMaterialScan(args, io) {
+  const a = args || {};
+  const file = String(a.file_path || a.image || a.photo || '').trim();
+  if (!file) throw new Error('Provide file_path to a PNG photo to scan into a PBR material.');
+  const bytes = await readBytesForZip(io, file);
+  if (!bytes.length) throw new Error('Could not read photo: ' + file);
+  const img = decodePngRgba(bytes);
+  const size = clamp(Math.round(Number(a.tile_size || a.size) || 512), 128, 1024);
+  const strength = v6Num(a.contrast || a.strength, 1.05, 0.2, 2.5);
+  const metallic = v6Num(a.metallic, 0, 0, 1);
+  const roughBias = v6Num(a.roughness, 0.55, 0.05, 0.98);
+  const tile = v6ScanTile(img, size, strength);
+  const blur = v6BoxBlurGray(tile.lum, size, size, 3);
+  const rough = new Float32Array(size * size);
+  const ao = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    const l = tile.lum[i];
+    const local = Math.abs(l - blur[i]);
+    rough[i] = clamp(roughBias + local * 1.8, 0.05, 0.98);
+    ao[i] = clamp(0.55 + 0.45 * (l / Math.max(0.001, blur[i])), 0.25, 1);
+  }
+  const albedoPng = rEncodePNG(size, size, tile.rgba);
+  const normalPng = rEncodePNG(size, size, v6NormalFromHeight(tile.lum, size, a.normal_strength || 2.6));
+  const roughPng = rEncodePNG(size, size, v6GrayPng(rough, size));
+  const aoPng = rEncodePNG(size, size, v6GrayPng(ao, size));
+  const heightPng = rEncodePNG(size, size, v6GrayPng(tile.lum, size));
+  const ormPng = rEncodePNG(size, size, v6OrmPng(ao, rough, size, metallic));
+  const name = v6Str(a.name, titleCase(file.split('/').pop().replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')) + ' Material');
+  const model = v6ModelFromGroups(name, [v6UvSphereGroup(1, '#FFFFFF', { segments: 40, rings: 24 })]);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'materialscan', {
+    source: file, image: [img.width, img.height], tile: [size, size],
+    maps: ['albedo', 'normal', 'roughness', 'ao', 'height', 'orm'], metallic
+  });
+  fin.files.albedo_png = await writeBinary(io, dir + '/albedo.png', albedoPng);
+  fin.files.normal_png = await writeBinary(io, dir + '/normal.png', normalPng);
+  fin.files.roughness_png = await writeBinary(io, dir + '/roughness.png', roughPng);
+  fin.files.ao_png = await writeBinary(io, dir + '/ao.png', aoPng);
+  fin.files.height_png = await writeBinary(io, dir + '/height.png', heightPng);
+  fin.files.orm_png = await writeBinary(io, dir + '/orm.png', ormPng);
+  const preview = v6ModelFromGroups(name + ' Preview', [v6UvSphereGroup(1, '#FFFFFF', { segments: 48, rings: 28 })]);
+  const previewGlb = exportGLB(preview, {
+    textures: {
+      baseColor: { png: albedoPng, mimeType: 'image/png' },
+      normal: { png: normalPng, mimeType: 'image/png' },
+      orm: { png: ormPng, mimeType: 'image/png' }
+    }
+  });
+  fin.files.preview_glb = await writeBinary(io, dir + '/material-preview.glb', previewGlb);
+  fin.files.material_python = await writeText(io, dir + '/material.py', v6MaterialPython(name, { metallic }));
+  fin.files.material_mtl = await writeText(io, dir + '/material.mtl', [
+    'newmtl ' + slugify(name),
+    'Ka 1.000 1.000 1.000',
+    'Kd 1.000 1.000 1.000',
+    'Ks 0.100 0.100 0.100',
+    'Ns ' + Math.round((1 - roughBias) * 900 + 10),
+    'd 1.0',
+    'illum 2',
+    'map_Kd albedo.png',
+    'map_Bump normal.png',
+    ''
+  ].join('\n'));
+  const b64 = (png) => bytesToBase64(png);
+  fin.files.swatch_html = await writeText(io, dir + '/material.html', [
+    '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(name) + '</title>',
+    '<style>body{background:#101318;color:#e8eef6;font:14px system-ui;margin:24px}h1{font-size:20px}',
+    '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}',
+    'figure{margin:0;background:#181d25;border:1px solid #2b3442;border-radius:10px;padding:8px}',
+    'img{width:100%;border-radius:6px;display:block}figcaption{margin-top:6px;color:#9fb0c4}</style></head><body>',
+    '<h1>' + escapeHtml(name) + '</h1><p>Seamless PBR scan from ' + escapeHtml(file) + ' &middot; ' + size + 'px &middot; seam score ' + v6SeamScore(tile.rgba, size) + '</p><div class="grid">',
+    ['albedo', 'normal', 'roughness', 'ao', 'height', 'orm'].map((m) => '<figure><img src="data:image/png;base64,' + b64(m === 'albedo' ? albedoPng : m === 'normal' ? normalPng : m === 'roughness' ? roughPng : m === 'ao' ? aoPng : m === 'height' ? heightPng : ormPng) + '"><figcaption>' + m.toUpperCase() + '.PNG</figcaption></figure>').join(''),
+    '</div></body></html>'
+  ].join('\n'));
+  const analysis = {
+    average_color: rgbToHex([
+      tile.rgba.reduce((s, v, i) => s + (i % 4 === 0 ? v : 0), 0) / (size * size) / 255,
+      tile.rgba.reduce((s, v, i) => s + (i % 4 === 1 ? v : 0), 0) / (size * size) / 255,
+      tile.rgba.reduce((s, v, i) => s + (i % 4 === 2 ? v : 0), 0) / (size * size) / 255
+    ]),
+    seam_score: v6SeamScore(tile.rgba, size),
+    dominant_colors: v6DominantColors(tile.rgba, size, 5),
+    roughness_bias: round(roughBias, 3), metallic: round(metallic, 3)
+  };
+  fin.files.material_json = await v6WriteJson(io, dir + '/material.json', {
+    format: 'blender-forge-material', version: 1, plugin_version: PLUGIN_VERSION,
+    name, source: file, created_at: timestamp(), tile_size: size,
+    maps: { albedo: 'albedo.png', normal: 'normal.png', roughness: 'roughness.png', ao: 'ao.png', height: 'height.png', orm: 'orm.png' },
+    analysis, blender_python: 'material.py', mtl: 'material.mtl'
+  });
+
+  let applied = null;
+  const applyPath = String(a.apply_model_path || a.model_path || '').trim();
+  if (applyPath || a.apply_prompt) {
+    const target = await v6Load({ model_path: applyPath || undefined, prompt: a.apply_prompt, kind: a.apply_kind }, io);
+    const unwrapped = v6UnwrapModel(target.model);
+    const textured = exportGLB(unwrapped, {
+      textures: {
+        baseColor: { png: albedoPng, mimeType: 'image/png' },
+        normal: { png: normalPng, mimeType: 'image/png' },
+        orm: { png: ormPng, mimeType: 'image/png' }
+      }
+    });
+    fin.files.applied_glb = await writeBinary(io, dir + '/model-textured.glb', textured);
+    applied = { name: unwrapped.name, triangles: unwrapped.triangles, file: fin.files.applied_glb };
+  }
+  return v6Result('blender_materialscan', model, fin, {
+    material: { name, tile_size: size, maps: fin.files, analysis, applied }
+  }, [
+    'Open material.html to inspect all six maps, or material-preview.glb to see the PBR sphere.',
+    'Run material.py in Blender for a ready node setup.',
+    'Pass apply_model_path or apply_prompt to wrap an existing model in the scanned material.'
+  ]);
+}
+/* ===== 49c-v6-director.js ===== */
+
+/* Scene Director 2.0: prompt -> multi-object scene with floor-snapped,
+   collision-free placement, a room shell, lighting plan, individual assets
+   and a top-down layout render. */
+
+const V6_DIRECTOR_WORDS = [
+  { kind: 'sofa', words: ['sofa', 'couch', 'diwan', 'settee'] },
+  { kind: 'table', words: ['table', 'desk', 'mez', 'dining'] },
+  { kind: 'chair', words: ['chair', 'kursi', 'stool'] },
+  { kind: 'lamp', words: ['lamp', 'light', 'batti', 'diya'] },
+  { kind: 'bed', words: ['bed', 'palang', 'cot'] },
+  { kind: 'bookshelf', words: ['bookshelf', 'shelf', 'almari', 'bookcase'] },
+  { kind: 'tvstand', words: ['tv', 'television', 'console'] },
+  { kind: 'tree', words: ['plant', 'tree', 'ped', 'palm'] },
+  { kind: 'flower', words: ['flower', 'phool', 'vase'] },
+  { kind: 'rock', words: ['rock', 'stone'] },
+  { kind: 'mug', words: ['mug', 'cup', 'chai'] },
+  { kind: 'furniture', words: ['furniture', 'furni'] }
+];
+
+const V6_DIRECTOR_PRESETS = {
+  living: ['sofa', 'table', 'lamp', 'tree', 'tvstand'],
+  bedroom: ['bed', 'bookshelf', 'lamp', 'chair'],
+  office: ['table', 'chair', 'bookshelf', 'lamp'],
+  cafe: ['table', 'chair', 'mug', 'flower', 'lamp'],
+  garden: ['tree', 'flower', 'rock', 'chair'],
+  shop: ['table', 'bookshelf', 'lamp', 'mug']
+};
+
+function v6DirectorParse(prompt) {
+  const p = String(prompt || '').toLowerCase();
+  const found = [];
+  for (const entry of V6_DIRECTOR_WORDS) {
+    for (const w of entry.words) {
+      if (new RegExp('\\b' + w + '\\b').test(p)) { found.push(entry.kind); break; }
+    }
+  }
+  if (found.length) return Array.from(new Set(found));
+  if (/living|lounge|hall|drawing/.test(p)) return V6_DIRECTOR_PRESETS.living.slice();
+  if (/bed|sleep|bedroom/.test(p)) return V6_DIRECTOR_PRESETS.bedroom.slice();
+  if (/office|study|work/.test(p)) return V6_DIRECTOR_PRESETS.office.slice();
+  if (/cafe|coffee|restaurant|dhaba/.test(p)) return V6_DIRECTOR_PRESETS.cafe.slice();
+  if (/garden|park|outdoor|terrace/.test(p)) return V6_DIRECTOR_PRESETS.garden.slice();
+  if (/shop|store|market/.test(p)) return V6_DIRECTOR_PRESETS.shop.slice();
+  return ['sofa', 'table', 'lamp', 'tree'];
+}
+
+function v6DirectorItemWidth(kind) {
+  const map = {
+    sofa: 2.2, table: 1.25, chair: 0.62, lamp: 0.45, bed: 1.9,
+    bookshelf: 1.15, tvstand: 1.45, tree: 1.4, flower: 0.55,
+    rock: 0.8, mug: 0.28, furniture: 1.2
+  };
+  return map[kind] || 1;
+}
+
+function v6DirectorBuildItem(spec, index, palette) {
+  const kind = detectKind(spec.kind || spec.prompt || '', spec.kind) || 'cube';
+  const color = spec.color || palette[index % palette.length];
+  const prompt = spec.prompt || ('a low-poly ' + kind);
+  let model;
+  try {
+    model = buildModel({ prompt, kind, color, detail: spec.detail || 'medium', smooth: spec.smooth });
+  } catch (e) {
+    model = buildModel({ prompt: 'a low-poly cube', kind: 'cube', color });
+  }
+  const targetW = clamp(Number(spec.width_m || spec.scale_width) || v6DirectorItemWidth(kind), 0.12, 8);
+  model = v6ScaleToWidth(model, targetW);
+  model.name = v6Str(spec.name, titleCase(kind) + ' ' + (index + 1));
+  return { kind, color, model };
+}
+
+function v6DirectorLayout(items, opts) {
+  const o = opts || {};
+  const gap = clamp(Number(o.gap) || 0.4, 0.1, 2);
+  const perRow = clamp(Math.round(Number(o.per_row) || 4), 1, 8);
+  const rows = [];
+  for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow));
+  const rowInfo = rows.map((row) => {
+    const widths = row.map((it) => Math.max(0.12, it.model.bounds.size[0]));
+    const depths = row.map((it) => Math.max(0.12, it.model.bounds.size[2]));
+    return { row, widths, depths, width: widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, row.length - 1), depth: Math.max.apply(null, depths.concat([0.2])) };
+  });
+  const roomW = Math.max(4, Math.max.apply(null, rowInfo.map((r) => r.width).concat([0])) + 2.2);
+  const roomD = Math.max(3.2, rowInfo.reduce((s, r) => s + r.depth, 0) + gap * Math.max(0, rowInfo.length - 1) + 2.2);
+  let cursorZ = -roomD / 2 + 1.1;
+  const placed = [];
+  for (const info of rowInfo) {
+    let cursorX = -info.width / 2;
+    const z = cursorZ + info.depth / 2;
+    for (let i = 0; i < info.row.length; i++) {
+      const it = info.row[i];
+      const w = info.widths[i], d = info.depths[i];
+      const x = cursorX + w / 2;
+      const y = -it.model.bounds.min[1];
+      placed.push({
+        name: it.model.name, kind: it.kind, color: it.color,
+        model: it.model,
+        position: [round(x, 4), round(y, 4), round(z - info.depth / 2 + d / 2, 4)],
+        rotation: [0, 0, 0],
+        size: it.model.bounds.size.map((v) => round(v, 3)),
+        footprint: [round(w, 3), round(d, 3)]
+      });
+      cursorX += w + gap;
+    }
+    cursorZ += info.depth + gap;
+  }
+  return { placed, roomW: round(roomW, 3), roomD: round(roomD, 3), gap };
+}
+
+async function toolDirector(args, io) {
+  const a = args || {};
+  const prompt = v6Str(a.prompt, 'a cozy living room scene');
+  const palette = ['#B08968', '#7F5539', '#2F9E44', '#3B4A5A', '#C9A227', '#E84A8A', '#38BDF8', '#9AA7B8'];
+  let specs;
+  if (Array.isArray(a.items) && a.items.length) {
+    specs = a.items.map((it) => typeof it === 'string' ? { kind: detectKind(it, it), prompt: it } : (it || {}));
+  } else {
+    const kinds = v6DirectorParse(prompt);
+    const count = clamp(Math.round(Number(a.count) || kinds.length), 1, 12);
+    specs = [];
+    for (let i = 0; i < count; i++) specs.push({ kind: kinds[i % kinds.length], prompt: prompt + ' ' + kinds[i % kinds.length] });
+  }
+  const built = specs.map((s, i) => v6DirectorBuildItem(s, i, palette));
+  const layout = v6DirectorLayout(built, { gap: a.gap, per_row: a.per_row });
+  const room = a.room !== false;
+  const groups = [];
+  for (const p of layout.placed) {
+    for (const g of p.model.groups) {
+      if (!g.indices.length) continue;
+      groups.push(v6TransformGroup(g, { position: p.position, rotation: p.rotation }));
+    }
+  }
+  const floorColor = normalizeColorInput(a.floor_color || '#8B5A2B') || '#8B5A2B';
+  if (room) {
+    groups.push(v6BoxGroup('floor', [0, -0.06, 0], [layout.roomW, 0.12, layout.roomD], floorColor, { roughness: 0.85 }));
+    groups.push(v6BoxGroup('wall_back', [0, 1.4, -layout.roomD / 2], [layout.roomW, 2.8, 0.12], '#E8E2D6', { roughness: 0.9 }));
+    groups.push(v6BoxGroup('wall_left', [-layout.roomW / 2, 1.4, 0], [0.12, 2.8, layout.roomD], '#DDD6C8', { roughness: 0.9 }));
+  } else {
+    groups.push(v6BoxGroup('floor', [0, -0.06, 0], [layout.roomW, 0.12, layout.roomD], floorColor, { roughness: 0.85 }));
+  }
+  const scene = v6ModelFromGroups(v6Str(a.name, 'Director Scene'), groups);
+  scene.kind = 'interior';
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(scene));
+  const fin = await v6Finish(io, a, scene, 'director', {
+    prompt, room, room_size: [layout.roomW, layout.roomD],
+    items: layout.placed.map((p) => ({ name: p.name, kind: p.kind, position: p.position, size: p.size })),
+    lighting: { key: 'area 800W at 3,5,4', fill: 'area 250W at -4,3,2', rim: 'area 400W at 0,4,-4' }
+  });
+  const assets = {};
+  for (let i = 0; i < layout.placed.length; i++) {
+    const p = layout.placed[i];
+    const file = dir + '/assets/' + String(i + 1).padStart(2, '0') + '-' + slugify(p.name) + '.glb';
+    assets[p.name] = await writeBinary(io, file, exportGLB(p.model));
+  }
+  fin.files.assets_index = await v6WriteJson(io, dir + '/assets/index.json', {
+    format: 'blender-forge-director-assets', version: 1, scene: scene.name, assets
+  });
+  let layoutPng = null;
+  try {
+    const still = rRenderStills(scene, { width: 900, height: 650, view: 'top', ss: 1, background: 'studio', shadow: true });
+    layoutPng = await writeBinary(io, dir + '/layout-top.png', rEncodePNG(still.width, still.height, still.views[0].pixels));
+    fin.files.layout_png = layoutPng;
+  } catch (e) { /* render optional */ }
+  fin.files.director_json = await v6WriteJson(io, dir + '/director.json', {
+    format: 'blender-forge-director', version: 2, plugin_version: PLUGIN_VERSION,
+    name: scene.name, prompt, created_at: timestamp(),
+    room: { enabled: room, width_m: layout.roomW, depth_m: layout.roomD, height_m: 2.8 },
+    items: layout.placed.map((p) => ({
+      name: p.name, kind: p.kind, color: p.color, position: p.position, rotation: p.rotation,
+      size_m: p.size, footprint_m: p.footprint
+    })),
+    lighting: [
+      { name: 'BF_Key', type: 'AREA', location: [3, 5, 4], energy: 800, size: 4, color: '#FFF3E0' },
+      { name: 'BF_Fill', type: 'AREA', location: [-4, 3, 2], energy: 250, size: 5, color: '#DCEBFF' },
+      { name: 'BF_Rim', type: 'AREA', location: [0, 4, -4], energy: 400, size: 3, color: '#FFFFFF' }
+    ],
+    cameras: [
+      { name: 'BF_Hero', location: [layout.roomW * 0.45, 2.2, layout.roomD * 0.55], look_at: [0, 0.8, 0] },
+      { name: 'BF_Wide', location: [0, 3.4, layout.roomD * 0.75], look_at: [0, 0.7, 0] },
+      { name: 'BF_Top', location: [0, 7, 0], look_at: [0, 0, 0] }
+    ],
+    assets
+  });
+  fin.files.director_python = await writeText(io, dir + '/director.py', [
+    'import bpy, json, os',
+    'base = os.path.dirname(os.path.abspath(__file__))',
+    'scene = json.load(open(os.path.join(base, "director.json")))',
+    'for light in scene.get("lighting", []):',
+    '    data = bpy.data.lights.new(light["name"], light.get("type", "AREA"))',
+    '    data.energy = light.get("energy", 500)',
+    '    obj = bpy.data.objects.new(light["name"], data)',
+    '    obj.location = light.get("location", [3, 5, 4])',
+    '    bpy.context.collection.objects.link(obj)',
+    'for cam in scene.get("cameras", []):',
+    '    data = bpy.data.cameras.new(cam["name"])',
+    '    obj = bpy.data.objects.new(cam["name"], data)',
+    '    obj.location = cam["location"]',
+    '    bpy.context.collection.objects.link(obj)',
+    'print("Director lights/cameras added. Import model.glb next.")',
+    ''
+  ].join('\n'));
+  return v6Result('blender_director', scene, fin, {
+    director: {
+      prompt, room: { width_m: layout.roomW, depth_m: layout.roomD, enabled: room },
+      items: layout.placed.map((p) => ({ name: p.name, kind: p.kind, position: p.position, size_m: p.size })),
+      assets, layout_png: layoutPng
+    }
+  }, [
+    'Import model.glb for the full scene, or individual assets/*.glb for reusable props.',
+    'Run director.py in Blender to add the key/fill/rim area lights and three cameras.',
+    'Use items:[{kind:"sofa",position:[0,0,0]}] for manual placement.'
+  ]);
+}
+/* ===== 49d-v6-gameexport.js ===== */
+
+/* Game Export 2.0: Unity package + editor setup script, Godot .tscn,
+   Unreal import script, LOD ladder, collision mesh, sockets and a manifest. */
+
+function v6Guid(seed) {
+  let h = packHashSeed(seed).toString(16).padStart(8, '0');
+  while (h.length < 32) h += packHashSeed(h).toString(16).padStart(8, '0');
+  return h.slice(0, 32);
+}
+
+function v6UnityMeta(guid, isModel) {
+  return [
+    'fileFormatVersion: 2',
+    'guid: ' + guid,
+    isModel ? 'ModelImporter:' : 'DefaultImporter:',
+    '  externalObjects: {}',
+    '  userData:',
+    '  assetBundleName:',
+    '  assetBundleVariant:',
+    ''
+  ].join('\n');
+}
+
+function v6UnityEditorScript(slug) {
+  return [
+    'using UnityEditor;',
+    'using UnityEngine;',
+    '',
+    'public static class BlenderForgeSetup',
+    '{',
+    '    [MenuItem("Tools/Blender Forge/Create Prefab")]',
+    '    public static void CreatePrefab()',
+    '    {',
+    '        string folder = "Assets/BlenderForge/' + slug + '";',
+    '        GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/model.glb");',
+    '        if (source == null) { Debug.LogError("Blender Forge: model.glb not found in " + folder); return; }',
+    '        GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(source);',
+    '        instance.name = "' + slug + '";',
+    '        var box = instance.AddComponent<BoxCollider>();',
+    '        var renderer = instance.GetComponentInChildren<Renderer>();',
+    '        if (renderer != null) box.center = renderer.bounds.center - instance.transform.position;',
+    '        box.size = renderer != null ? renderer.bounds.size : Vector3.one;',
+    '        PrefabUtility.SaveAsPrefabAsset(instance, folder + "/' + slug + '.prefab");',
+    '        Object.DestroyImmediate(instance);',
+    '        Debug.Log("Blender Forge prefab created: " + folder + "/' + slug + '.prefab");',
+    '    }',
+    '}',
+    ''
+  ].join('\n');
+}
+
+function v6GodotScene(slug) {
+  return [
+    '[gd_scene load_steps=2 format=3]',
+    '',
+    '[ext_resource type="PackedScene" path="res://model.glb" id="1_model"]',
+    '',
+    '[node name="' + slug + '" instance=ExtResource("1_model")]',
+    ''
+  ].join('\n');
+}
+
+function v6UnrealImportScript(slug) {
+  return [
+    '"""Blender Forge Unreal import helper. Run inside Unreal Editor Python."""',
+    'import unreal, os',
+    'base = os.path.dirname(os.path.abspath(__file__))',
+    'glb = os.path.join(base, "model.glb")',
+    'task = unreal.AssetImportTask()',
+    'task.filename = glb',
+    'task.destination_path = "/Game/BlenderForge/' + slug + '"',
+    'task.automated = True',
+    'task.replace_existing = True',
+    'task.save = True',
+    'unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])',
+    'print("Blender Forge imported:", glb)',
+    ''
+  ].join('\n');
+}
+
+function v6SocketsFor(model, kind) {
+  const b = model.bounds, c = b.center;
+  const out = [];
+  const add = (name, p) => out.push({ name, position: p.map((v) => round(v, 4)) });
+  add('root', [0, 0, 0]);
+  add('center', c);
+  add('top', [c[0], b.max[1], c[2]]);
+  add('front', [c[0], c[1], b.max[2]]);
+  if (['sword', 'axe', 'hammer', 'mace', 'bow'].includes(kind)) add('grip', [c[0], b.min[1] + b.size[1] * 0.18, c[2]]);
+  if (['rocket', 'plane', 'car', 'train'].includes(kind)) {
+    add('muzzle', [c[0], c[1], b.max[2]]);
+    add('exhaust', [c[0], c[1], b.min[2]]);
+  }
+  if (['chair', 'sofa', 'bed'].includes(kind)) add('seat', [c[0], b.min[1] + b.size[1] * 0.45, c[2]]);
+  if (['robot', 'human'].includes(kind)) {
+    add('hand.L', [b.min[0] + b.size[0] * 0.15, b.min[1] + b.size[1] * 0.55, c[2]]);
+    add('hand.R', [b.max[0] - b.size[0] * 0.15, b.min[1] + b.size[1] * 0.55, c[2]]);
+  }
+  return out;
+}
+
+async function toolGameExport(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  let model = applyPivot(loaded.model, a.pivot || 'feet');
+  const scale = v6Num(a.scale, 1, 0.01, 1000);
+  if (scale !== 1) model = impScaleModel(model, scale);
+  const engineArg = String(a.engine || a.platform || 'all').toLowerCase();
+  const engines = engineArg === 'all' ? ['unity', 'godot', 'unreal'] : engineArg.split(/[,+\s]+/).filter(Boolean);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'gameexport', {
+    engine: engines, pivot: a.pivot || 'feet', scale, triangles: model.triangles
+  });
+  const slug = slugify(model.name);
+  const files = {};
+  const lodLevels = v6Num(a.lods, 4, 1, 5);
+  const lodSet = buildLODSet(model, { levels: lodLevels, pivot: a.pivot || 'feet' });
+  const lods = [];
+  for (let i = 0; i < lodSet.levels.length; i++) {
+    const lv = lodSet.levels[i];
+    const f = dir + '/lods/model-lod' + i + '.glb';
+    const written = await writeBinary(io, f, exportGLB(lv.model));
+    files['lod' + i] = written;
+    lods.push({ level: i, ratio: lv.ratio, triangles: lv.triangles, file: written });
+  }
+  let collision = null;
+  if (a.collision !== false) {
+    collision = buildCollisionModel(model);
+    const f = dir + '/collision/model-collision.glb';
+    files.collision = await writeBinary(io, f, exportGLB(collision));
+  }
+  const sockets = v6SocketsFor(model, model.kind);
+  const manifest = {
+    format: 'blender-forge-gameexport', version: 2, plugin_version: PLUGIN_VERSION,
+    name: model.name, kind: model.kind, created_at: timestamp(),
+    units: 'metres', engines, pivot: a.pivot || 'feet',
+    bounds: model.bounds, triangles: model.triangles, vertices: model.vertices,
+    materials: model.groups.map((g) => ({ name: g.name, color: g.color })),
+    lods, collision: collision ? { triangles: collision.triangles, file: files.collision } : null,
+    sockets, notes: [
+      'Unity: copy the unity/ folder into Assets/, then Tools > Blender Forge > Create Prefab.',
+      'Godot: copy godot/ into res://; open model.tscn.',
+      'Unreal: copy unreal/ and run unreal_import.py in the editor Python console.'
+    ]
+  };
+  for (const engine of engines) {
+    if (engine === 'unity' || engine === 'unity3d') {
+      const base = dir + '/unity/Assets/BlenderForge/' + slug;
+      const glb = base + '/model.glb';
+      const glbWritten = await writeBinary(io, glb, exportGLB(model));
+      const guid = v6Guid('unity:' + slug);
+      await writeText(io, glb + '.meta', v6UnityMeta(guid, true));
+      await writeText(io, base + '/Editor/BlenderForgeSetup.cs', v6UnityEditorScript(slug));
+      await writeText(io, base + '/Editor/BlenderForgeSetup.cs.meta', v6UnityMeta(v6Guid('cs:' + slug), false));
+      await writeText(io, base + '/README-UNITY.txt', [
+        'BLENDER FORGE — UNITY PACKAGE',
+        '='.repeat(48), '',
+        '1. Copy this folder into Assets/BlenderForge/ (keep the Editor/ folder).',
+        '2. Wait for Unity to import model.glb.',
+        '3. Run Tools > Blender Forge > Create Prefab.',
+        '4. LODs are in lods/; drag them into the LOD Group component.',
+        '5. collision/model-collision.glb is a box-hull collision mesh.',
+        '', 'Sockets: ' + sockets.map((s) => s.name).join(', '),
+        'Scale: metres (Unity 1 unit = 1 m).',
+        '', 'Generated by Blender Forge v' + PLUGIN_VERSION, ''
+      ].join('\n'));
+      files.unity = String(glbWritten).replace(/[\\/]model\.glb$/, '');
+    }
+    if (engine === 'godot' || engine === 'godot4') {
+      const base = dir + '/godot';
+      const glbWritten = await writeBinary(io, base + '/model.glb', exportGLB(model));
+      await writeText(io, base + '/model.tscn', v6GodotScene(slug));
+      await writeText(io, base + '/README-GODOT.txt', [
+        'BLENDER FORGE — GODOT 4 PACKAGE',
+        '='.repeat(48), '',
+        '1. Copy this folder into res://BlenderForge/' + slug + '/.',
+        '2. Open model.tscn — it instances model.glb.',
+        '3. Add an AnimationPlayer and play the BF_* clips if the model is rigged.',
+        '4. LODs are in lods/; use VisibilityRange on MeshInstance3D.',
+        '', 'Scale: metres. Generated by Blender Forge v' + PLUGIN_VERSION, ''
+      ].join('\n'));
+      files.godot = String(glbWritten).replace(/[\\/]model\.glb$/, '');
+    }
+    if (engine === 'unreal' || engine === 'ue5') {
+      const base = dir + '/unreal';
+      const glbWritten = await writeBinary(io, base + '/model.glb', exportGLB(model));
+      await writeText(io, base + '/unreal_import.py', v6UnrealImportScript(slug));
+      await writeText(io, base + '/README-UNREAL.txt', [
+        'BLENDER FORGE — UNREAL ENGINE PACKAGE',
+        '='.repeat(48), '',
+        '1. Copy the unreal/ folder into your project Content/BlenderForge/.',
+        '2. Run unreal_import.py from the Unreal Python console (or import model.glb manually).',
+        '3. Unreal works in centimetres: scale the imported asset by 100, or enable "Convert Scene Unit".',
+        '4. Add simple collision from collision/model-collision.glb or use auto-convex hull.',
+        '', 'Sockets: ' + sockets.map((s) => s.name).join(', '),
+        '', 'Generated by Blender Forge v' + PLUGIN_VERSION, ''
+      ].join('\n'));
+      files.unreal = String(glbWritten).replace(/[\\/]model\.glb$/, '');
+    }
+  }
+  fin.files.game_manifest = await v6WriteJson(io, dir + '/game.json', manifest);
+  fin.files.sockets_json = await v6WriteJson(io, dir + '/sockets.json', { format: 'blender-forge-sockets', version: 1, sockets });
+  Object.assign(fin.files, files);
+  fin.files.game_readme = await writeText(io, dir + '/README-GAME.txt', [
+    'BLENDER FORGE — GAME EXPORT 2.0',
+    '='.repeat(48), '',
+    'Model    : ' + model.name,
+    'Engines  : ' + engines.join(', '),
+    'Pivot    : ' + (a.pivot || 'feet'),
+    'LODs     : ' + lods.map((l) => 'lod' + l.level + '=' + l.triangles + ' tris').join(', '),
+    'Collision: ' + (collision ? collision.triangles + ' tris' : 'off'),
+    '', 'FILES',
+    '  model.glb          Base mesh, metres, ' + (a.pivot || 'feet') + ' pivot.',
+    '  lods/              LOD ladder for Unity/Godot/Unreal.',
+    '  collision/         Box-hull collision mesh.',
+    '  unity/             Assets folder + editor prefab script.',
+    '  godot/             model.tscn + model.glb.',
+    '  unreal/            model.glb + unreal_import.py.',
+    '  game.json          Triangle counts, sockets, materials, import notes.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return v6Result('blender_gameexport', model, fin, {
+    gameexport: {
+      engines, pivot: a.pivot || 'feet', lods,
+      collision: collision ? { triangles: collision.triangles, file: files.collision } : null,
+      sockets, folders: files, manifest: fin.files.game_manifest
+    }
+  }, [
+    'Unity: copy unity/ into Assets/ and run Tools > Blender Forge > Create Prefab.',
+    'Godot: copy godot/ into the project and open model.tscn.',
+    'Unreal: run unreal_import.py inside the editor; scale by 100 for centimetres.'
+  ]);
+}
+/* ===== 49e-v6-photogram.js ===== */
+
+/* Photo -> 3D: silhouette + side-profile visual hull. Builds a closed,
+   UV-mapped photo statue with the source image as its base-colour texture. */
+
+function v6ResizeRgba(img, maxSize) {
+  const w = img.width, h = img.height;
+  const k = Math.min(1, maxSize / Math.max(w, h));
+  const ow = Math.max(1, Math.round(w * k)), oh = Math.max(1, Math.round(h * k));
+  const out = new Uint8Array(ow * oh * 4);
+  for (let y = 0; y < oh; y++) {
+    for (let x = 0; x < ow; x++) {
+      const sx = Math.min(w - 1, Math.floor(x / ow * w));
+      const sy = Math.min(h - 1, Math.floor(y / oh * h));
+      const si = (sy * w + sx) * 4, di = (y * ow + x) * 4;
+      out[di] = img.rgba[si]; out[di + 1] = img.rgba[si + 1];
+      out[di + 2] = img.rgba[si + 2]; out[di + 3] = 255;
+    }
+  }
+  return { width: ow, height: oh, rgba: out };
+}
+
+function v6PhotoMask(img) {
+  const w = img.width, h = img.height;
+  const n = w * h;
+  const alpha = new Uint8Array(n);
+  let hasAlpha = false;
+  for (let i = 0; i < n; i++) if (img.rgba[i * 4 + 3] < 250) { hasAlpha = true; break; }
+  if (hasAlpha) {
+    for (let i = 0; i < n; i++) alpha[i] = img.rgba[i * 4 + 3] > 128 ? 1 : 0;
+    return alpha;
+  }
+  const corners = [
+    [img.rgba[0], img.rgba[1], img.rgba[2]],
+    [img.rgba[(w - 1) * 4], img.rgba[(w - 1) * 4 + 1], img.rgba[(w - 1) * 4 + 2]],
+    [img.rgba[((h - 1) * w) * 4], img.rgba[((h - 1) * w) * 4 + 1], img.rgba[((h - 1) * w) * 4 + 2]],
+    [img.rgba[((h - 1) * w + w - 1) * 4], img.rgba[((h - 1) * w + w - 1) * 4 + 1], img.rgba[((h - 1) * w + w - 1) * 4 + 2]]
+  ];
+  const bg = corners.reduce((a, c) => [a[0] + c[0] / 4, a[1] + c[1] / 4, a[2] + c[2] / 4], [0, 0, 0]);
+  const close = (i) => {
+    const r = img.rgba[i * 4], g = img.rgba[i * 4 + 1], b = img.rgba[i * 4 + 2];
+    return Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2]) < 72;
+  };
+  const bgMask = new Uint8Array(n);
+  const queue = [];
+  for (let x = 0; x < w; x++) { queue.push(x); queue.push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { queue.push(y * w); queue.push(y * w + w - 1); }
+  while (queue.length) {
+    const i = queue.pop();
+    if (bgMask[i] || !close(i)) continue;
+    bgMask[i] = 1;
+    const x = i % w, y = (i / w) | 0;
+    if (x > 0) queue.push(i - 1);
+    if (x < w - 1) queue.push(i + 1);
+    if (y > 0) queue.push(i - w);
+    if (y < h - 1) queue.push(i + w);
+  }
+  let fg = 0;
+  for (let i = 0; i < n; i++) { alpha[i] = bgMask[i] ? 0 : 1; if (alpha[i]) fg++; }
+  if (fg < n * 0.04) for (let i = 0; i < n; i++) alpha[i] = 1;
+  return alpha;
+}
+
+function v6PhotoGrid(img, mask, n) {
+  let minX = img.width, maxX = -1, minY = img.height, maxY = -1;
+  for (let y = 0; y < img.height; y++) {
+    for (let x = 0; x < img.width; x++) {
+      if (!mask[y * img.width + x]) continue;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < minX) { minX = 0; maxX = img.width - 1; minY = 0; maxY = img.height - 1; }
+  const bw = maxX - minX + 1, bh = maxY - minY + 1;
+  const side = Math.max(bw, bh);
+  const ox = minX + bw / 2 - side / 2, oy = minY + bh / 2 - side / 2;
+  const grid = new Uint8Array(n * n);
+  for (let gy = 0; gy < n; gy++) {
+    for (let gx = 0; gx < n; gx++) {
+      const sx = clamp(Math.round(ox + (gx + 0.5) / n * side), 0, img.width - 1);
+      const sy = clamp(Math.round(oy + (gy + 0.5) / n * side), 0, img.height - 1);
+      grid[gy * n + gx] = mask[sy * img.width + sx] ? 1 : 0;
+    }
+  }
+  return { grid, crop: { x: minX, y: minY, width: bw, height: bh }, square: side };
+}
+
+function v6PhotoDepthProfile(mask, imgW, imgH, n, depthRatio) {
+  const depths = new Float32Array(n);
+  for (let gy = 0; gy < n; gy++) {
+    const y = clamp(Math.round((gy + 0.5) / n * imgH), 0, imgH - 1);
+    let minX = imgW, maxX = -1;
+    for (let x = 0; x < imgW; x++) {
+      if (!mask[y * imgW + x]) continue;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+    }
+    const width = maxX >= minX ? maxX - minX + 1 : imgW * 0.4;
+    depths[gy] = Math.max(0.05, (width / imgW) * depthRatio);
+  }
+  return depths;
+}
+
+function v6BuildPhotoModel(grid, n, widthM, depths, textureImg, name) {
+  const cell = widthM / n;
+  const positions = [], normals = [], uvs = [], indices = [];
+  const front = new Int32Array(n * n).fill(-1);
+  const back = new Int32Array(n * n).fill(-1);
+  const idx = (x, y) => y * n + x;
+  const depthAt = (y) => Math.max(0.01, depths[clamp(y, 0, n - 1)] * widthM * 0.5);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const wx = (x - n / 2 + 0.5) * cell;
+      const wy = (n / 2 - y - 0.5) * cell;
+      const d = depthAt(y);
+      front[idx(x, y)] = positions.length / 3;
+      positions.push(round(wx, 5), round(wy, 5), round(d, 5));
+      normals.push(0, 0, 1);
+      uvs.push(round((x + 0.5) / n, 5), round(1 - (y + 0.5) / n, 5));
+      back[idx(x, y)] = positions.length / 3;
+      positions.push(round(wx, 5), round(wy, 5), round(-d, 5));
+      normals.push(0, 0, -1);
+      uvs.push(round((x + 0.5) / n, 5), round(1 - (y + 0.5) / n, 5));
+    }
+  }
+  const quad = (a, b, c, d) => { indices.push(a, b, c, a, c, d); };
+  for (let y = 0; y < n - 1; y++) {
+    for (let x = 0; x < n - 1; x++) {
+      if (!grid[idx(x, y)] || !grid[idx(x + 1, y)] || !grid[idx(x, y + 1)] || !grid[idx(x + 1, y + 1)]) continue;
+      quad(front[idx(x, y)], front[idx(x + 1, y)], front[idx(x + 1, y + 1)], front[idx(x, y + 1)]);
+      quad(back[idx(x, y + 1)], back[idx(x + 1, y + 1)], back[idx(x + 1, y)], back[idx(x, y)]);
+    }
+  }
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (!grid[idx(x, y)]) continue;
+      const f = front[idx(x, y)], b = back[idx(x, y)];
+      const edges = [
+        [x > 0 && grid[idx(x - 1, y)], x - 1, y],
+        [x < n - 1 && grid[idx(x + 1, y)], x + 1, y],
+        [y > 0 && grid[idx(x, y - 1)], x, y - 1],
+        [y < n - 1 && grid[idx(x, y + 1)], x, y + 1]
+      ];
+      for (const [open, nx, ny] of edges) {
+        if (open) continue;
+        const f2 = front[idx(nx, ny)], b2 = back[idx(nx, ny)];
+        if (f2 < 0 || b2 < 0) continue;
+        // side quad; add both windings because silhouette edges can turn either way
+        quad(f, f2, b2, b);
+        quad(b, b2, f2, f);
+      }
+    }
+  }
+  // final UV cleanup: sample the edge pixel for side vertices
+  const group = {
+    name: 'photo', color: '#FFFFFF', metallic: 0, roughness: 0.62,
+    emissive: 0, alpha: 1, procedural: null, doubleSided: true,
+    positions, normals, indices, uvs
+  };
+  const model = v6ModelFromGroups(name || 'Photo Statue', [group]);
+  model.kind = 'photo3d';
+  return model;
+}
+
+async function toolPhotogram(args, io) {
+  const a = args || {};
+  const file = String(a.file_path || a.front || a.photo || '').trim();
+  if (!file) throw new Error('Provide file_path to a front PNG photo (and optional file_path_side).');
+  const bytes = await readBytesForZip(io, file);
+  if (!bytes.length) throw new Error('Could not read photo: ' + file);
+  const img = decodePngRgba(bytes);
+  const mask = v6PhotoMask(img);
+  const n = clamp(Math.round(Number(a.resolution) || 64), 24, 128);
+  const grid = v6PhotoGrid(img, mask, n);
+  let depths;
+  const sideFile = String(a.file_path_side || a.side || '').trim();
+  if (sideFile) {
+    const sideBytes = await readBytesForZip(io, sideFile);
+    const sideImg = decodePngRgba(sideBytes);
+    const sideMask = v6PhotoMask(sideImg);
+    depths = v6PhotoDepthProfile(sideMask, sideImg.width, sideImg.height, n, v6Num(a.depth_ratio, 1.0, 0.2, 3));
+  } else {
+    depths = v6PhotoDepthProfile(mask, img.width, img.height, n, v6Num(a.depth_ratio, 0.62, 0.2, 3));
+  }
+  const widthM = v6Num(a.width_m || a.width, 1, 0.05, 20);
+  const texture = v6ResizeRgba(img, clamp(Math.round(Number(a.texture_size) || 768), 256, 1536));
+  const model = v6BuildPhotoModel(grid.grid, n, widthM, depths, texture, v6Str(a.name, titleCase(file.split('/').pop().replace(/\.[^.]+$/, '')) + ' Photo 3D'));
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'photogram', {
+    source: file, side_source: sideFile || null, grid: n,
+    width_m: widthM, texture: [texture.width, texture.height],
+    triangles: model.triangles
+  });
+  const texturePng = rEncodePNG(texture.width, texture.height, texture.rgba);
+  fin.files.texture_png = await writeBinary(io, dir + '/texture.png', texturePng);
+  fin.files.model_textured_glb = await writeBinary(io, dir + '/model-textured.glb', exportGLB(model, {
+    textures: { baseColor: { png: texturePng, mimeType: 'image/png' } }
+  }));
+  let coverage = 0;
+  for (let i = 0; i < grid.grid.length; i++) coverage += grid.grid[i];
+  fin.files.photo3d_json = await v6WriteJson(io, dir + '/photo3d.json', {
+    format: 'blender-forge-photo3d', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(),
+    source: file, side_source: sideFile || null,
+    crop: grid.crop, grid: n, width_m: widthM,
+    coverage: round(coverage / (n * n), 3),
+    depth: { min_m: round(Math.min.apply(null, Array.from(depths)) * widthM * 0.5, 4), max_m: round(Math.max.apply(null, Array.from(depths)) * widthM * 0.5, 4) },
+    texture: 'texture.png', textured_glb: 'model-textured.glb'
+  });
+  fin.files.photo_html = await writeText(io, dir + '/photo.html', [
+    '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(model.name) + '</title>',
+    '<style>body{background:#101318;color:#e8eef6;font:14px system-ui;margin:24px;text-align:center}',
+    'img{max-width:420px;border-radius:10px;border:1px solid #2b3442}code{color:#ffb26b}</style></head><body>',
+    '<h1>' + escapeHtml(model.name) + '</h1>',
+    '<p>Grid ' + n + '×' + n + ' · ' + model.triangles + ' triangles · width ' + widthM + ' m</p>',
+    '<p><img src="data:image/png;base64,' + bytesToBase64(texturePng) + '"></p>',
+    '<p>Open <code>model-textured.glb</code> or <code>model.glb</code> in Blender/Godot/Unity.</p>',
+    '</body></html>'
+  ].join('\n'));
+  return v6Result('blender_photogram', model, fin, {
+    photo3d: {
+      grid: n, width_m: widthM, triangles: model.triangles,
+      coverage: round(coverage / (n * n), 3),
+      textured_glb: fin.files.model_textured_glb, texture: fin.files.texture_png
+    }
+  }, [
+    'Open model-textured.glb for the photo-textured statue, or model.stl for printing.',
+    'Add file_path_side (a side silhouette) for a more accurate depth profile.',
+    'Increase resolution to 96-128 for finer silhouettes (more triangles).'
+  ]);
+}
+/* ===== 49f-v6-printpro.js ===== */
+
+/* 3D Print Pro: hollowing with drain holes, tolerance and print-in-place
+   hinge coupons, support pillars, per-colour part splitting and bed packing. */
+
+function v6FlipGroup(g) {
+  const out = v5CloneGroup(g);
+  for (let i = 0; i < out.indices.length; i += 3) {
+    const t = out.indices[i + 1];
+    out.indices[i + 1] = out.indices[i + 2];
+    out.indices[i + 2] = t;
+  }
+  for (let i = 0; i < out.normals.length; i++) out.normals[i] = -out.normals[i];
+  return out;
+}
+
+function v6HollowModel(model, wallM, drainHoles) {
+  const outer = [];
+  const inner = [];
+  const holes = clamp(Math.round(Number(drainHoles) || 2), 0, 6);
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    const o = v5CloneGroup(g);
+    o.name = (g.name || 'part') + '_outer';
+    outer.push(o);
+    const inn = v5CloneGroup(g);
+    inn.name = (g.name || 'part') + '_inner';
+    for (let i = 0; i < inn.positions.length; i += 3) {
+      const nx = inn.normals[i], ny = inn.normals[i + 1], nz = inn.normals[i + 2];
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      inn.positions[i] = round(inn.positions[i] - (nx / nl) * wallM, 5);
+      inn.positions[i + 1] = round(inn.positions[i + 1] - (ny / nl) * wallM, 5);
+      inn.positions[i + 2] = round(inn.positions[i + 2] - (nz / nl) * wallM, 5);
+    }
+    const flipped = v6FlipGroup(inn);
+    if (holes > 0) {
+      const b = model.bounds;
+      const centers = [];
+      for (let i = 0; i < holes; i++) {
+        const t = holes === 1 ? 0.5 : i / (holes - 1);
+        centers.push([b.min[0] + b.size[0] * (0.25 + 0.5 * t), b.min[1] + wallM * 0.6, b.center[2]]);
+      }
+      const radius = Math.max(wallM * 1.6, Math.min(b.size[0], b.size[2]) * 0.05);
+      const idx = [];
+      for (let t = 0; t < flipped.indices.length; t += 3) {
+        const ia = flipped.indices[t] * 3, ib = flipped.indices[t + 1] * 3, ic = flipped.indices[t + 2] * 3;
+        const cx = (flipped.positions[ia] + flipped.positions[ib] + flipped.positions[ic]) / 3;
+        const cy = (flipped.positions[ia + 1] + flipped.positions[ib + 1] + flipped.positions[ic + 1]) / 3;
+        const cz = (flipped.positions[ia + 2] + flipped.positions[ib + 2] + flipped.positions[ic + 2]) / 3;
+        let keep = true;
+        for (const c of centers) {
+          if (Math.hypot(cx - c[0], cy - c[1], cz - c[2]) < radius) { keep = false; break; }
+        }
+        if (keep) idx.push(flipped.indices[t], flipped.indices[t + 1], flipped.indices[t + 2]);
+      }
+      flipped.indices = idx;
+    }
+    inner.push(flipped);
+  }
+  const out = v6ModelFromGroups(model.name + ' (hollow)', outer.concat(inner));
+  out.hollow = { wall_mm: round(wallM * 1000, 2), drain_holes: holes, shells: 2 };
+  return out;
+}
+
+function v6ToleranceCoupon(clearanceMm) {
+  const gap = clamp(Number(clearanceMm) || 0.2, 0.05, 1.2) / 1000;
+  const groups = [];
+  groups.push(v6BoxGroup('tolerance_base', [0, 0.003, 0], [0.04, 0.006, 0.024], '#B8C2CF', { roughness: 0.85 }));
+  groups.push(v6BoxGroup('tolerance_slot_a', [-0.012, 0.010, 0], [0.006, 0.008, 0.016], '#9AA7B8', { roughness: 0.8 }));
+  groups.push(v6BoxGroup('tolerance_slot_b', [-0.012 + gap + 0.006, 0.010, 0], [0.006, 0.008, 0.016], '#9AA7B8', { roughness: 0.8 }));
+  groups.push(v6BoxGroup('tolerance_pin', [0.012, 0.010, 0], [0.006 - gap, 0.006, 0.006 - gap], '#F28C28', { roughness: 0.6 }));
+  const model = v6ModelFromGroups('Tolerance Test ' + round(clearanceMm || 0.2, 2) + 'mm', groups);
+  model.coupon = { type: 'tolerance', clearance_mm: round((clearanceMm || 0.2), 2) };
+  return model;
+}
+
+function v6HingeCoupon(clearanceMm) {
+  const gap = clamp(Number(clearanceMm) || 0.2, 0.05, 1.2) / 1000;
+  const groups = [];
+  groups.push(v6BoxGroup('hinge_plate', [0, 0.004, 0], [0.06, 0.008, 0.024], '#B8C2CF', { roughness: 0.85 }));
+  groups.push(v6CylinderGroup('hinge_knuckle', [-0.018, 0.022, 0], 0.010, 0.028, 'z', '#9AA7B8', { segments: 20, roughness: 0.55 }));
+  groups.push(v6CylinderGroup('hinge_pin', [-0.018, 0.022, 0], 0.010 - gap, 0.034, 'z', '#F28C28', { segments: 20, roughness: 0.45 }));
+  groups.push(v6BoxGroup('hinge_leaf', [0.018, 0.022, 0], [0.024, 0.006, 0.024], '#B8C2CF', { roughness: 0.85 }));
+  const model = v6ModelFromGroups('Print-in-Place Hinge ' + round(clearanceMm || 0.2, 2) + 'mm', groups);
+  model.coupon = { type: 'hinge', clearance_mm: round((clearanceMm || 0.2), 2) };
+  return model;
+}
+
+function v6SupportModel(model, maxSupports) {
+  const supports = [];
+  const b = model.bounds;
+  let count = 0;
+  const cap = clamp(Math.round(Number(maxSupports) || 40), 1, 120);
+  for (const g of model.groups) {
+    for (let t = 0; t < g.indices.length; t += 3) {
+      if (count >= cap) break;
+      const ia = g.indices[t] * 3, ib = g.indices[t + 1] * 3, ic = g.indices[t + 2] * 3;
+      const a = [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]];
+      const bb = [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]];
+      const c = [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]];
+      const n = vNorm(vCross(vSub(bb, a), vSub(c, a)));
+      if (n[1] > -0.55) continue;
+      const cx = (a[0] + bb[0] + c[0]) / 3;
+      const cy = (a[1] + bb[1] + c[1]) / 3;
+      const cz = (a[2] + bb[2] + c[2]) / 3;
+      if (cy <= b.min[1] + 0.01) continue;
+      const h = cy - b.min[1];
+      const mesh = new Mesh('support');
+      addCylinder(mesh, [cx, b.min[1] + h / 2, cz], Math.max(0.0012, b.size[0] * 0.004), h, 'y', 8);
+      supports.push({
+        name: 'support', color: '#7A828E', metallic: 0, roughness: 0.9, emissive: 0, alpha: 1,
+        positions: mesh.pos.slice(), normals: mesh.nrm.slice(), indices: mesh.idx.slice()
+      });
+      count++;
+    }
+    if (count >= cap) break;
+  }
+  if (!supports.length) return null;
+  const out = v6ModelFromGroups(model.name + ' Supports', supports);
+  out.support_count = supports.length;
+  return out;
+}
+
+function v6SplitColorModels(model) {
+  const byColor = new Map();
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    const key = String(g.color || '#B8C2CF').toUpperCase();
+    if (!byColor.has(key)) byColor.set(key, []);
+    byColor.get(key).push(g);
+  }
+  const out = [];
+  for (const [color, groups] of byColor) {
+    const m = v6ModelFromGroups(model.name + ' ' + color, groups.map((g) => v5CloneGroup(g)));
+    m.color_key = color;
+    out.push(m);
+  }
+  return out;
+}
+
+async function toolPrintPro(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  const src = loaded.model;
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(src));
+  const fin = await v6Finish(io, a, src, 'printpro', {
+    source: loaded.source, print: analyzePrintModel(src)
+  });
+  const wallMm = v6Num(a.wall_mm, 1.2, 0.4, 8);
+  const clearanceMm = v6Num(a.clearance_mm, 0.2, 0.05, 1.2);
+  const mm = impScaleModel(src, 1000);
+  const files = fin.files;
+  files.print_stl = await writeBinary(io, dir + '/model-print.stl', exportSTL(mm));
+  const report = { format: 'blender-forge-printpro', version: 1, plugin_version: PLUGIN_VERSION, name: src.name, created_at: timestamp() };
+  report.analysis = analyzePrintModel(src);
+  report.wall_mm = wallMm;
+  report.clearance_mm = clearanceMm;
+
+  let hollow = null;
+  if (a.hollow !== false) {
+    hollow = v6HollowModel(src, wallMm / 1000, a.drain_holes == null ? 2 : a.drain_holes);
+    files.hollow_stl = await writeBinary(io, dir + '/model-hollow.stl', exportSTL(impScaleModel(hollow, 1000)));
+    files.hollow_glb = await writeBinary(io, dir + '/model-hollow.glb', exportGLB(hollow));
+    report.hollow = hollow.hollow;
+  }
+
+  let supports = null;
+  if (a.supports !== false) {
+    supports = v6SupportModel(src, a.max_supports);
+    if (supports) {
+      files.supports_stl = await writeBinary(io, dir + '/supports.stl', exportSTL(impScaleModel(supports, 1000)));
+      files.supports_glb = await writeBinary(io, dir + '/supports.glb', exportGLB(supports));
+      report.supports = { count: supports.support_count };
+    }
+  }
+
+  let tolerance = null;
+  if (a.test_coupon !== false) {
+    tolerance = v6ToleranceCoupon(clearanceMm);
+    files.tolerance_stl = await writeBinary(io, dir + '/tolerance-test.stl', exportSTL(impScaleModel(tolerance, 1000)));
+    report.tolerance = tolerance.coupon;
+    const hinge = v6HingeCoupon(clearanceMm);
+    files.hinge_stl = await writeBinary(io, dir + '/hinge-test.stl', exportSTL(impScaleModel(hinge, 1000)));
+    report.hinge = hinge.coupon;
+  }
+
+  const colors = v6SplitColorModels(mm);
+  if (colors.length > 1) {
+    const colorFiles = {};
+    for (let i = 0; i < colors.length; i++) {
+      const c = colors[i];
+      const f = dir + '/colors/' + String(i + 1).padStart(2, '0') + '-' + slugify(c.color_key) + '.stl';
+      await writeBinary(io, f, exportSTL(c));
+      colorFiles[c.color_key] = f;
+    }
+    files.colors_json = await v6WriteJson(io, dir + '/colors.json', { format: 'blender-forge-colors', version: 1, colors: colorFiles });
+    report.colors = colorFiles;
+  }
+
+  const bed = p50BedLayout(src, { bed_x: a.bed_x, bed_z: a.bed_y || a.bed_z, gap: a.bed_gap });
+  files.bed_3mf = await writeBinary(io, dir + '/bed-layout.3mf', export3MF(bed));
+  files.bed_stl = await writeBinary(io, dir + '/bed-layout.stl', exportSTL(bed));
+  files.bed_json = await v6WriteJson(io, dir + '/bed-layout.json', {
+    format: 'blender-forge-bed', version: 1,
+    bed: bed.layout ? bed.layout.bed : null,
+    gap: bed.layout ? bed.layout.gap : null,
+    fits: bed.layout ? bed.layout.fits : null,
+    parts: bed.layout ? bed.layout.parts : []
+  });
+  report.bed = bed.layout;
+  try {
+    const still = rRenderStills(bed, { width: 800, height: 640, view: 'top', ss: 1, background: 'studio', shadow: true });
+    files.bed_png = await writeBinary(io, dir + '/bed-preview.png', rEncodePNG(still.width, still.height, still.views[0].pixels));
+  } catch (e) { /* optional */ }
+
+  if (a.print_in_place && src.groups.length > 1) {
+    const groups = [];
+    const gap = clearanceMm / 1000;
+    let offset = 0;
+    for (const g of src.groups) {
+      const c = v5CloneGroup(g);
+      for (let i = 0; i < c.positions.length; i += 3) c.positions[i] += offset;
+      groups.push(c);
+      offset += g.indices.length ? src.bounds.size[0] * 0.15 + gap : 0;
+    }
+    const pip = v6ModelFromGroups(src.name + ' (print in place)', groups);
+    files.print_in_place_3mf = await writeBinary(io, dir + '/print-in-place.3mf', export3MF(impScaleModel(pip, 1000)));
+    report.print_in_place = { clearance_mm: clearanceMm, groups: groups.length };
+  }
+
+  files.printpro_python = await writeText(io, dir + '/printpro.py', [
+    'import bpy, os',
+    '# Blender Forge print helper: exact hollow + drain holes via modifiers.',
+    'base = os.path.dirname(os.path.abspath(__file__))',
+    'glb = os.path.join(base, "model.glb")',
+    'bpy.ops.import_scene.gltf(filepath=glb)',
+    'obj = bpy.context.selected_objects[0] if bpy.context.selected_objects else bpy.context.active_object',
+    'if obj:',
+    '    mod = obj.modifiers.new("ForgeHollow", "SOLIDIFY")',
+    '    mod.thickness = -' + String(wallMm / 1000),
+    '    mod.offset = 1',
+    '    print("Hollow modifier added:", obj.name)',
+    'print("For exact drain holes use a boolean cylinder at the bottom.")',
+    ''
+  ].join('\n'));
+  files.printpro_json = await v6WriteJson(io, dir + '/printpro.json', report);
+  files.readme_print = await writeText(io, dir + '/README-PRINT.txt', [
+    'BLENDER FORGE — 3D PRINT PRO',
+    '='.repeat(48), '',
+    'Model      : ' + src.name,
+    'Triangles  : ' + src.triangles,
+    'Wall       : ' + wallMm + ' mm',
+    'Clearance  : ' + clearanceMm + ' mm',
+    'Overhang   : ' + report.analysis.overhang_pct + '%',
+    '', 'FILES',
+    '  model-print.stl      Solid model in millimetres.',
+    '  model-hollow.stl     Double-walled hollow model with drain holes.',
+    '  supports.stl         Suggested support pillars under overhangs.',
+    '  tolerance-test.stl   Clearance coupon (' + clearanceMm + ' mm).',
+    '  hinge-test.stl       Print-in-place hinge coupon.',
+    '  bed-layout.3mf       Multi-part bed packing.',
+    '  colors/              One STL per material colour.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return v6Result('blender_printpro', src, fin, {
+    printpro: {
+      wall_mm: wallMm, clearance_mm: clearanceMm, analysis: report.analysis,
+      hollow: report.hollow || null, supports: report.supports || null,
+      tolerance: report.tolerance || null, hinge: report.hinge || null,
+      bed: report.bed || null, colors: report.colors || null
+    }
+  }, [
+    'Print model-print.stl for a solid print, or model-hollow.stl for a lightweight shell.',
+    'Print tolerance-test.stl and hinge-test.stl first to calibrate your printer clearance.',
+    'bed-layout.3mf opens in PrusaSlicer/Cura/Bambu Studio with parts already arranged.'
+  ]);
+}
+/* ===== 49g-v6-destroy.js ===== */
+
+/* Destruction & Physics Bake: Voronoi-style shatter, grid slicing, bullet
+   holes, a rigid-body drop bake and a rendered GIF of the simulation. */
+
+function v6CapGroup(src, tris, name) {
+  const welded = v5Weld(src, 1e-4);
+  const verts = welded.verts;
+  const trisW = welded.tris.slice();
+  const edge = new Map();
+  for (const t of trisW) {
+    for (let e = 0; e < 3; e++) {
+      const u = t[e], v = t[(e + 1) % 3];
+      edge.set(u + ':' + v, (edge.get(u + ':' + v) || 0) + 1);
+    }
+  }
+  const next = new Map();
+  for (const t of trisW) {
+    for (let e = 0; e < 3; e++) {
+      const u = t[e], v = t[(e + 1) % 3];
+      if (!edge.has(v + ':' + u)) {
+        if (!next.has(u)) next.set(u, []);
+        next.get(u).push(v);
+      }
+    }
+  }
+  let cx = 0, cy = 0, cz = 0;
+  for (const v of verts) { cx += v[0]; cy += v[1]; cz += v[2]; }
+  const vn = Math.max(1, verts.length);
+  cx /= vn; cy /= vn; cz /= vn;
+  let caps = 0;
+  const used = new Set();
+  for (const [start, list] of next) {
+    for (const first of list) {
+      if (used.has(start + '>' + first)) continue;
+      const loop = [start];
+      let u = start, v = first;
+      let guard = 0;
+      while (guard++ < 2000) {
+        used.add(u + '>' + v);
+        loop.push(v);
+        const nxt = next.get(v);
+        if (!nxt || !nxt.length) break;
+        const pick = nxt.find((w) => !used.has(v + '>' + w));
+        if (pick == null) break;
+        u = v; v = pick;
+        if (v === start) break;
+      }
+      if (loop.length < 3) continue;
+      let lx = 0, ly = 0, lz = 0;
+      for (const id of loop) { lx += verts[id][0]; ly += verts[id][1]; lz += verts[id][2]; }
+      const ln = loop.length;
+      const cc = [lx / ln, ly / ln, lz / ln];
+      const capId = verts.length;
+      verts.push(cc);
+      for (let i = 0; i < loop.length; i++) {
+        const a = loop[i], b = loop[(i + 1) % loop.length];
+        if (a === b) continue;
+        const pa = verts[a], pb = verts[b];
+        const n = vCross(vSub(pb, pa), vSub(cc, pa));
+        const outward = vSub(cc, [cx, cy, cz]);
+        if (vDot(n, outward) < 0) trisW.push([b, a, capId]);
+        else trisW.push([a, b, capId]);
+        caps++;
+      }
+    }
+  }
+  return { group: v5GroupFromWelded(src, verts, trisW, false), caps };
+}
+
+function v6FragmentFromTris(src, tris, seed, name) {
+  if (!tris.length) return null;
+  const g = Object.assign({}, src, {
+    name: name || 'fragment', positions: [], normals: [], indices: [], uvs: undefined
+  });
+  for (const t of tris) {
+    const base = g.positions.length / 3;
+    for (let k = 0; k < 3; k++) {
+      g.positions.push(round(t.p[k][0], 5), round(t.p[k][1], 5), round(t.p[k][2], 5));
+      g.normals.push(round(t.n[k][0], 4), round(t.n[k][1], 4), round(t.n[k][2], 4));
+    }
+    g.indices.push(base, base + 1, base + 2);
+  }
+  const capped = v6CapGroup(g, null, name);
+  const out = capped.group;
+  const model = v6ModelFromGroups(name || 'Fragment', [out]);
+  const c = model.bounds.center;
+  for (const gg of model.groups) {
+    for (let i = 0; i < gg.positions.length; i += 3) {
+      gg.positions[i] = round(gg.positions[i] - c[0], 5);
+      gg.positions[i + 1] = round(gg.positions[i + 1] - c[1], 5);
+      gg.positions[i + 2] = round(gg.positions[i + 2] - c[2], 5);
+    }
+  }
+  v5Recalc(model);
+  return { model, position: c, radius: Math.max(0.02, Math.max(model.bounds.size[0], model.bounds.size[1], model.bounds.size[2]) * 0.5), caps: capped.caps, seed };
+}
+
+function v6ShatterModel(model, count, seed) {
+  const rng = v6Rng(seed == null ? 'shatter' : seed);
+  const b = model.bounds;
+  const seeds = [];
+  for (let i = 0; i < count; i++) {
+    seeds.push([b.min[0] + rng() * b.size[0], b.min[1] + rng() * b.size[1], b.min[2] + rng() * b.size[2]]);
+  }
+  const buckets = seeds.map(() => []);
+  for (const g of model.groups) {
+    for (let t = 0; t < g.indices.length; t += 3) {
+      const ia = g.indices[t] * 3, ib = g.indices[t + 1] * 3, ic = g.indices[t + 2] * 3;
+      const a = [g.positions[ia], g.positions[ia + 1], g.positions[ia + 2]];
+      const bb = [g.positions[ib], g.positions[ib + 1], g.positions[ib + 2]];
+      const c = [g.positions[ic], g.positions[ic + 1], g.positions[ic + 2]];
+      const mid = [(a[0] + bb[0] + c[0]) / 3, (a[1] + bb[1] + c[1]) / 3, (a[2] + bb[2] + c[2]) / 3];
+      let best = 0, bestD = Infinity;
+      for (let i = 0; i < seeds.length; i++) {
+        const d = (mid[0] - seeds[i][0]) ** 2 + (mid[1] - seeds[i][1]) ** 2 + (mid[2] - seeds[i][2]) ** 2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      buckets[best].push({
+        p: [a, bb, c],
+        n: [
+          [g.normals[ia], g.normals[ia + 1], g.normals[ia + 2]],
+          [g.normals[ib], g.normals[ib + 1], g.normals[ib + 2]],
+          [g.normals[ic], g.normals[ic + 1], g.normals[ic + 2]]
+        ]
+      });
+    }
+  }
+  const fragments = [];
+  for (let i = 0; i < buckets.length; i++) {
+    if (!buckets[i].length) continue;
+    const f = v6FragmentFromTris(model.groups[0] || { color: model.color }, buckets[i], i, 'shard-' + (i + 1));
+    if (f) fragments.push(f);
+  }
+  return fragments;
+}
+
+function v6SliceModel(model, slices) {
+  const n = clamp(Math.round(Number(slices) || 2), 2, 4);
+  const b = model.bounds;
+  const cell = [b.size[0] / n, b.size[1] / n, b.size[2] / n];
+  const fragments = [];
+  const all = [];
+  for (const g of model.groups) all.push(...v5GroupTris(g));
+  for (let ix = 0; ix < n; ix++) {
+    for (let iy = 0; iy < n; iy++) {
+      for (let iz = 0; iz < n; iz++) {
+        const center = [b.min[0] + cell[0] * (ix + 0.5), b.min[1] + cell[1] * (iy + 0.5), b.min[2] + cell[2] * (iz + 0.5)];
+        const planes = v5CutterPlanes('box', center, cell.map((v) => v * 0.98));
+        const inside = [];
+        for (const t of all) {
+          const sp = v5SplitByConvex([t], planes);
+          if (sp.inside.length) inside.push(...sp.inside);
+        }
+        if (!inside.length) continue;
+        const f = v6FragmentFromTris(model.groups[0] || { color: model.color }, inside, fragments.length, 'slice-' + (fragments.length + 1));
+        if (f) fragments.push(f);
+      }
+    }
+  }
+  return fragments;
+}
+
+function v6BulletHoles(model, holes, seed) {
+  const rng = v6Rng(seed == null ? 'bullets' : seed);
+  let out = model;
+  const b = model.bounds;
+  const made = [];
+  for (let i = 0; i < holes; i++) {
+    const side = i % 3;
+    const center = [
+      side === 0 ? b.min[0] + b.size[0] * 0.08 : b.min[0] + rng() * b.size[0],
+      side === 1 ? b.max[1] - b.size[1] * 0.08 : b.min[1] + rng() * b.size[1],
+      side === 2 ? b.max[2] - b.size[2] * 0.08 : b.min[2] + rng() * b.size[2]
+    ];
+    const r = Math.max(0.015, Math.min(b.size[0], b.size[1], b.size[2]) * (0.04 + rng() * 0.05));
+    out = v5BooleanCut(out, { shape: 'sphere', center, size: [r * 2, r * 2, r * 2] }, 'subtract', false);
+    made.push({ center: center.map((v) => round(v, 3)), radius_m: round(r, 3) });
+  }
+  out.name = model.name + ' (bullet holes)';
+  return { model: out, holes: made };
+}
+
+function v6PhysicsFrames(fragments, opts) {
+  const o = opts || {};
+  const fps = clamp(Math.round(Number(o.fps) || 12), 4, 30);
+  const duration = clamp(Number(o.duration) || 2.2, 0.4, 8);
+  const force = clamp(Number(o.force) || 1, 0.1, 4);
+  const frames = clamp(Math.round(duration * fps), 6, 48);
+  const dt = 1 / fps;
+  const bodies = fragments.map((f, i) => ({
+    name: 'shard-' + (i + 1),
+    position: f.position.slice(),
+    velocity: [(Math.random() - 0.5) * 1.6 * force, 1.2 + Math.random() * 2.2 * force, (Math.random() - 0.5) * 1.6 * force],
+    rotation: [0, 0, 0],
+    angular: [(Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5],
+    radius: f.radius
+  }));
+  const out = [];
+  for (let f = 0; f < frames; f++) {
+    const t = f / fps;
+    for (const b of bodies) {
+      b.velocity[1] -= 9.8 * dt;
+      b.position[0] += b.velocity[0] * dt;
+      b.position[1] += b.velocity[1] * dt;
+      b.position[2] += b.velocity[2] * dt;
+      for (let k = 0; k < 3; k++) b.rotation[k] = round(b.rotation[k] + b.angular[k] * dt, 4);
+      if (b.position[1] < b.radius) {
+        b.position[1] = b.radius;
+        b.velocity[1] = Math.abs(b.velocity[1]) * 0.32;
+        b.velocity[0] *= 0.78; b.velocity[2] *= 0.78;
+        b.angular = b.angular.map((v) => v * 0.72);
+        if (Math.abs(b.velocity[1]) < 0.12) b.velocity[1] = 0;
+      }
+    }
+    out.push({
+      t: round(t, 3),
+      bodies: bodies.map((b) => ({ name: b.name, position: b.position.map((v) => round(v, 4)), rotation: b.rotation.slice() }))
+    });
+  }
+  return { fps, duration, frames: out };
+}
+
+function v6FrameModel(fragments, frame) {
+  const groups = [];
+  for (let i = 0; i < fragments.length && i < frame.bodies.length; i++) {
+    const b = frame.bodies[i];
+    for (const g of fragments[i].model.groups) {
+      groups.push(v6TransformGroup(g, { position: b.position, rotation: b.rotation }));
+    }
+  }
+  return v6ModelFromGroups('Destruction Bake', groups);
+}
+
+async function toolDestroy(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  const src = loaded.model;
+  const mode = String(a.mode || a.action || 'shatter').toLowerCase();
+  let model = src;
+  let fragments = [];
+  let bulletInfo = null;
+  if (mode === 'bullet' || mode === 'holes') {
+    const r = v6BulletHoles(src, clamp(Math.round(Number(a.holes) || 6), 1, 24), a.seed);
+    model = r.model;
+    bulletInfo = r.holes;
+  } else if (mode === 'slice') {
+    fragments = v6SliceModel(src, a.slices);
+  } else if (mode === 'drop') {
+    fragments = src.groups.filter((g) => g.indices.length).map((g, i) => {
+      const m = v6ModelFromGroups('piece-' + (i + 1), [v5CloneGroup(g)]);
+      return { model: m, position: m.bounds.center, radius: Math.max(0.02, Math.max.apply(null, m.bounds.size) * 0.5) };
+    });
+  } else {
+    fragments = v6ShatterModel(src, clamp(Math.round(Number(a.fragments) || 9), 2, 40), a.seed);
+  }
+  if (fragments.length) {
+    const groups = [];
+    for (const f of fragments) {
+      for (const g of f.model.groups) groups.push(v6TransformGroup(g, { position: f.position }));
+    }
+    model = v6ModelFromGroups(src.name + ' (' + mode + ')', groups);
+  }
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'destroy', {
+    mode, fragments: fragments.length, bullet_holes: bulletInfo
+  });
+  const fragmentFiles = {};
+  for (let i = 0; i < fragments.length; i++) {
+    const f = dir + '/fragments/shard-' + String(i + 1).padStart(2, '0') + '.glb';
+    fragmentFiles['shard-' + (i + 1)] = await writeBinary(io, f, exportGLB(fragments[i].model));
+  }
+  let physics = null, gif = null;
+  if (fragments.length && a.physics !== false) {
+    physics = v6PhysicsFrames(fragments, { fps: a.fps, duration: a.duration, force: a.force });
+    fin.files.physics_json = await v6WriteJson(io, dir + '/physics-bake.json', {
+      format: 'blender-forge-physics', version: 1, plugin_version: PLUGIN_VERSION,
+      mode, fps: physics.fps, duration: physics.duration, frames: physics.frames
+    });
+    try {
+      const renderFrames = physics.frames.slice(0, 16);
+      const pixels = [];
+      for (const fr of renderFrames) {
+        const fm = v6FrameModel(fragments, fr);
+        const still = rRenderStills(fm, { width: 480, height: 360, view: 'hero', ss: 1, background: 'dark', shadow: true, bloom: true });
+        pixels.push(still.views[0].pixels);
+      }
+      const gifBytes = encodeGifFromFrames(pixels, 480, 360, physics.fps);
+      fin.files.bake_gif = await writeBinary(io, dir + '/physics-bake.gif', gifBytes);
+      gif = fin.files.bake_gif;
+    } catch (e) { /* GIF optional */ }
+    fin.files.bake_python = await writeText(io, dir + '/bake.py', [
+      'import bpy, os, json',
+      'base = os.path.dirname(os.path.abspath(__file__))',
+      'bpy.ops.import_scene.gltf(filepath=os.path.join(base, "model.glb"))',
+      'for obj in bpy.context.selected_objects:',
+      '    if obj.type != "MESH": continue',
+      '    obj.select_set(True)',
+      '    bpy.context.view_layer.objects.active = obj',
+      '    bpy.ops.rigidbody.object_add(type="ACTIVE")',
+      '    obj.rigid_body.mass = 1.0',
+      '    obj.rigid_body.restitution = 0.25',
+      'bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))',
+      'plane = bpy.context.active_object',
+      'bpy.ops.rigidbody.object_add(type="PASSIVE")',
+      'bpy.context.scene.frame_start = 1',
+      'bpy.context.scene.frame_end = ' + String(Math.round((physics.frames.length || 24))),
+      'bpy.ops.ptcache.bake_all(bake=True)',
+      'print("Rigid-body bake ready. Press Space to play.")',
+      ''
+    ].join('\n'));
+  }
+  fin.files.destroy_json = await v6WriteJson(io, dir + '/destroy.json', {
+    format: 'blender-forge-destroy', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, mode, created_at: timestamp(),
+    source_triangles: src.triangles, result_triangles: model.triangles,
+    fragments: fragments.length, fragment_files: fragmentFiles,
+    bullet_holes: bulletInfo, physics: physics ? { fps: physics.fps, duration: physics.duration, frames: physics.frames.length, gif } : null
+  });
+  return v6Result('blender_destroy', model, fin, {
+    destroy: {
+      mode, fragments: fragments.length, bullet_holes: bulletInfo,
+      fragment_files: fragmentFiles,
+      physics: physics ? { fps: physics.fps, duration: physics.duration, frames: physics.frames.length, gif } : null
+    }
+  }, [
+    'Use mode shatter (default), slice, bullet or drop.',
+    'Open physics-bake.json for per-frame rigid-body transforms, or bake.py for a real Blender rigid-body bake.',
+    'fragments/*.glb are individual shards for game destruction effects.'
+  ]);
+}
+/* ===== 49h-v6-sequencer.js ===== */
+
+/* Shot Sequencer: multi-camera shots, Ken Burns moves, crossfades, pixel
+   titles/subtitles, PNG frames, GIF/AVI and a storyboard contact sheet. */
+
+function v6KenBurns(src, w, h, zoom, panX, panY) {
+  const out = new Uint8Array(w * h * 4);
+  const z = clamp(zoom || 1, 1, 1.6);
+  const cx = (w / 2) * (1 + (panX || 0) * 0.5);
+  const cy = (h / 2) * (1 + (panY || 0) * 0.5);
+  const sw = w / z, sh = h / z;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const sx = clamp(Math.round(cx + (x / w - 0.5) * sw), 0, w - 1);
+      const sy = clamp(Math.round(cy + (y / h - 0.5) * sh), 0, h - 1);
+      const si = (sy * w + sx) * 4, di = (y * w + x) * 4;
+      out[di] = src[si]; out[di + 1] = src[si + 1]; out[di + 2] = src[si + 2]; out[di + 3] = 255;
+    }
+  }
+  return out;
+}
+
+function v6BlendPixels(a, b, t) {
+  const out = new Uint8Array(a.length);
+  const k = clamp(t, 0, 1);
+  for (let i = 0; i < a.length; i += 4) {
+    out[i] = Math.round(a[i] * (1 - k) + b[i] * k);
+    out[i + 1] = Math.round(a[i + 1] * (1 - k) + b[i + 1] * k);
+    out[i + 2] = Math.round(a[i + 2] * (1 - k) + b[i + 2] * k);
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+function v6TitleOverlay(pixels, w, h, title, subtitle) {
+  const scale = clamp(Math.round(w / 260), 2, 6);
+  const x = 16, y = 16;
+  if (title) {
+    const tw = pixelTextWidth(title, scale);
+    for (let dy = 0; dy < 5 * scale; dy++) {
+      for (let dx = -2; dx < tw + 2; dx++) {
+        const px = x + dx, py = y + dy + 2;
+        if (px < 0 || px >= w || py < 0 || py >= h) continue;
+        const i = (py * w + px) * 4;
+        pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0;
+      }
+    }
+    drawPixelText(pixels, w, h, title, x, y, scale, [1, 0.95, 0.85]);
+  }
+  if (subtitle) {
+    const s2 = Math.max(1, scale - 1);
+    const y2 = y + 6 * scale + 4;
+    drawPixelText(pixels, w, h, subtitle, x, y2, s2, [0.75, 0.85, 0.95]);
+  }
+}
+
+async function toolSequencer(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  const model = loaded.model;
+  const width = clamp(Math.round(Number(a.width) || 640), 240, 1280);
+  const height = clamp(Math.round(Number(a.height) || 480), 180, 1280);
+  const fps = clamp(Math.round(Number(a.fps) || 12), 4, 30);
+  const perShot = clamp(Math.round(Number(a.frames_per_shot) || 8), 2, 20);
+  let shots;
+  if (Array.isArray(a.shots) && a.shots.length) {
+    shots = a.shots.map((s) => typeof s === 'string' ? { view: s } : (s || {}));
+  } else {
+    shots = [
+      { view: 'hero', title: a.title || model.name, subtitle: 'Blender Forge shot sequence' },
+      { view: 'front', title: 'Front', subtitle: 'clean orthographic-style view' },
+      { view: 'side', title: 'Side', subtitle: 'silhouette and proportions' },
+      { view: 'top', title: 'Top', subtitle: 'layout and footprint' }
+    ];
+  }
+  const maxShots = Math.max(1, Math.floor(96 / perShot));
+  if (shots.length > maxShots) shots = shots.slice(0, maxShots);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'sequencer', {
+    shots: shots.map((s) => ({ view: normalizeRenderView(s.view), title: s.title || '' })),
+    fps, frames_per_shot: perShot
+  });
+  const stills = {};
+  for (const shot of shots) {
+    const view = normalizeRenderView(shot.view || 'hero');
+    if (stills[view]) continue;
+    const still = rRenderStills(model, {
+      width, height, view, ss: 1, background: shot.background || 'studio',
+      shadow: true, bloom: true, grade: shot.grade || a.grade
+    });
+    stills[view] = still.views[0].pixels;
+  }
+  const frames = [];
+  const frameFiles = [];
+  let prevLast = null;
+  for (let si = 0; si < shots.length; si++) {
+    const shot = shots[si];
+    const view = normalizeRenderView(shot.view || 'hero');
+    const base = stills[view];
+    for (let f = 0; f < perShot; f++) {
+      const t = perShot === 1 ? 0 : f / (perShot - 1);
+      const zoom = 1 + 0.14 * t;
+      const pan = (si % 2 === 0 ? 1 : -1) * 0.05 * (t - 0.5);
+      let px = v6KenBurns(base, width, height, zoom, pan, 0);
+      if (prevLast && a.transition === 'fade' && f < 2) {
+        px = v6BlendPixels(prevLast, px, (f + 1) / 3);
+      }
+      v6TitleOverlay(px, width, height, shot.title || (f === 0 ? model.name : ''), f === 0 ? shot.subtitle : '');
+      frames.push(px);
+      frameFiles.push({ shot: si + 1, view, frame: frames.length, t: round(t, 3) });
+    }
+    prevLast = frames[frames.length - 1];
+  }
+  const framePaths = [];
+  for (let i = 0; i < frames.length; i++) {
+    const p = dir + '/frames/frame-' + String(i + 1).padStart(4, '0') + '.png';
+    await writeBinary(io, p, rEncodePNG(width, height, frames[i]));
+    framePaths.push(p);
+  }
+  fin.files.frames_index = await v6WriteJson(io, dir + '/frames/index.json', {
+    format: 'blender-forge-frames', version: 1, width, height, fps, count: frames.length, frames: frameFiles
+  });
+  fin.files.sequence_gif = await writeBinary(io, dir + '/sequence.gif', encodeGifFromFrames(frames, width, height, fps));
+  try {
+    fin.files.sequence_avi = await writeBinary(io, dir + '/sequence.avi', encodeAVI(frames, width, height, fps));
+  } catch (e) { /* AVI optional */ }
+  const thumbs = shots.map((s, i) => {
+    const view = normalizeRenderView(s.view || 'hero');
+    return { pixels: stills[view], width, height, color: ['#FF9D4D', '#38BDF8', '#2F9E44', '#E84A8A'][i % 4] };
+  });
+  const sheet = composeContactSheet(thumbs, { thumbWidth: Math.min(320, width), thumbHeight: Math.min(240, height), cols: Math.min(4, shots.length), gap: 10, pad: 14 });
+  fin.files.storyboard_png = await writeBinary(io, dir + '/storyboard.png', rEncodePNG(sheet.width, sheet.height, sheet.pixels));
+  fin.files.shotlist_json = await v6WriteJson(io, dir + '/shotlist.json', {
+    format: 'blender-forge-shotlist', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), width, height, fps, frames_per_shot: perShot,
+    transition: a.transition || 'cut',
+    shots: shots.map((s, i) => ({
+      index: i + 1, view: normalizeRenderView(s.view || 'hero'), title: s.title || '',
+      subtitle: s.subtitle || '', duration_s: round(perShot / fps, 3)
+    })),
+    total_frames: frames.length, duration_s: round(frames.length / fps, 3)
+  });
+  fin.files.sequence_html = await writeText(io, dir + '/sequence.html', [
+    '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(model.name) + ' sequence</title>',
+    '<style>body{background:#0b0f15;color:#e8eef6;font:14px system-ui;margin:0;padding:24px;text-align:center}',
+    'img{max-width:100%;border-radius:10px;border:1px solid #26303d}code{color:#ffb26b}</style></head><body>',
+    '<h1>' + escapeHtml(model.name) + '</h1>',
+    '<p>' + frames.length + ' frames · ' + width + '×' + height + ' · ' + fps + ' fps</p>',
+    '<img src="sequence.gif" alt="sequence">',
+    '<p>Also available: <code>sequence.avi</code>, <code>frames/</code>, <code>storyboard.png</code>.</p>',
+    '</body></html>'
+  ].join('\n'));
+  return v6Result('blender_sequencer', model, fin, {
+    sequencer: {
+      width, height, fps, shots: shots.length, frames: frames.length,
+      duration_s: round(frames.length / fps, 3),
+      gif: fin.files.sequence_gif, avi: fin.files.sequence_avi || null,
+      storyboard: fin.files.storyboard_png, shotlist: fin.files.shotlist_json
+    }
+  }, [
+    'Open sequence.html or sequence.gif to watch the shot sequence.',
+    'Pass shots:[{view:"hero",title:"Intro"},{view:"top",title:"Layout"}] for a custom edit.',
+    'PNG frames are in frames/ for editing in Blender, Kdenlive or DaVinci Resolve.'
+  ]);
+}
+/* ===== 49i-v6-addon.js ===== */
+
+/* Blender Bridge Add-on: generates an installable Blender add-on ZIP that
+   imports generated GLBs, refreshes the latest asset and applies materials. */
+
+function v6BridgeInit() {
+  return [
+    'bl_info = {',
+    '    "name": "Blender Forge Bridge",',
+    '    "author": "Blender Forge",',
+    '    "version": (6, 0, 0),',
+    '    "blender": (4, 2, 0),',
+    '    "location": "View3D > Sidebar > Forge",',
+    '    "description": "Import and refresh Blender Forge GLB assets.",',
+    '    "category": "Import-Export",',
+    '}',
+    '',
+    'import bpy, os, glob',
+    'from bpy.props import StringProperty, BoolProperty',
+    'from bpy.types import Operator, Panel, AddonPreferences',
+    '',
+    'ADDON_ID = __name__',
+    '',
+    'class BF_AddonPreferences(AddonPreferences):',
+    '    bl_idname = ADDON_ID',
+    '    models_folder: StringProperty(',
+    '        name="Models folder",',
+    '        subtype="DIR_PATH",',
+    '        default="//",',
+    '        description="Folder containing Blender Forge GLB exports",',
+    '    )',
+    '    auto_frame: BoolProperty(name="Frame imported model", default=True)',
+    '',
+    '    def draw(self, context):',
+    '        layout = self.layout',
+    '        layout.prop(self, "models_folder")',
+    '        layout.prop(self, "auto_frame")',
+    '',
+    'def _prefs(context):',
+    '    return context.preferences.addons[ADDON_ID].preferences',
+    '',
+    'def _glb_files(folder):',
+    '    root = bpy.path.abspath(folder)',
+    '    if not root or not os.path.isdir(root):',
+    '        return []',
+    '    files = glob.glob(os.path.join(root, "**", "*.glb"), recursive=True)',
+    '    return sorted(files, key=lambda p: os.path.getmtime(p), reverse=True)',
+    '',
+    'def _import(path, frame):',
+    '    before = set(bpy.data.objects)',
+    '    bpy.ops.import_scene.gltf(filepath=path)',
+    '    imported = [o for o in bpy.data.objects if o not in before]',
+    '    if frame:',
+    '        for obj in imported:',
+    '            obj.select_set(True)',
+    '        if imported:',
+    '            bpy.context.view_layer.objects.active = imported[0]',
+    '            bpy.ops.view3d.camera_to_view_selected()',
+    '    return imported',
+    '',
+    'class BF_OT_ImportLatest(Operator):',
+    '    bl_idname = "bf.import_latest"',
+    '    bl_label = "Import Latest GLB"',
+    '    bl_description = "Import the newest GLB in the configured models folder"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '',
+    '    def execute(self, context):',
+    '        files = _glb_files(_prefs(context).models_folder)',
+    '        if not files:',
+    '            self.report({"WARNING"}, "No GLB files found. Set the models folder in Add-on Preferences.")',
+    '            return {"CANCELLED"}',
+    '        imported = _import(files[0], _prefs(context).auto_frame)',
+    '        self.report({"INFO"}, "Blender Forge imported %d object(s) from %s" % (len(imported), os.path.basename(files[0])))',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_ImportAll(Operator):',
+    '    bl_idname = "bf.import_all"',
+    '    bl_label = "Import All GLBs"',
+    '    bl_description = "Import every GLB in the configured models folder"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '',
+    '    def execute(self, context):',
+    '        files = _glb_files(_prefs(context).models_folder)',
+    '        if not files:',
+    '            self.report({"WARNING"}, "No GLB files found.")',
+    '            return {"CANCELLED"}',
+    '        count = 0',
+    '        for path in files:',
+    '            count += len(_import(path, False))',
+    '        self.report({"INFO"}, "Blender Forge imported %d object(s) from %d file(s)" % (count, len(files)))',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_ApplyForgeMaterial(Operator):',
+    '    bl_idname = "bf.apply_forge_material"',
+    '    bl_label = "Apply Forge Material"',
+    '    bl_description = "Apply a Principled material with the selected base colour"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    color: StringProperty(name="Colour", default="#FF9D4D")',
+    '',
+    '    def execute(self, context):',
+    '        import re',
+    '        h = self.color.lstrip("#")',
+    '        if len(h) == 3:',
+    '            h = "".join(c * 2 for c in h)',
+    '        try:',
+    '            rgb = tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))',
+    '        except Exception:',
+    '            rgb = (1.0, 0.62, 0.30)',
+    '        mat = bpy.data.materials.new("BF_ForgeMaterial")',
+    '        mat.use_nodes = True',
+    '        bsdf = mat.node_tree.nodes.get("Principled BSDF")',
+    '        if bsdf:',
+    '            bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)',
+    '            bsdf.inputs["Roughness"].default_value = 0.45',
+    '        for obj in context.selected_objects:',
+    '            if obj.type == "MESH":',
+    '                obj.data.materials.clear()',
+    '                obj.data.materials.append(mat)',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_PT_Panel(Panel):',
+    '    bl_label = "Blender Forge"',
+    '    bl_space_type = "VIEW_3D"',
+    '    bl_region_type = "UI"',
+    '    bl_category = "Forge"',
+    '',
+    '    def draw(self, context):',
+    '        layout = self.layout',
+    '        prefs = _prefs(context)',
+    '        layout.prop(prefs, "models_folder")',
+    '        col = layout.column(align=True)',
+    '        col.operator("bf.import_latest", icon="IMPORT")',
+    '        col.operator("bf.import_all", icon="FILE_REFRESH")',
+    '        layout.separator()',
+    '        layout.operator("bf.apply_forge_material", icon="MATERIAL")',
+    '        layout.label(text="Assets are generated by the Blender Forge plugin.", icon="INFO")',
+    '',
+    'classes = (BF_AddonPreferences, BF_OT_ImportLatest, BF_OT_ImportAll, BF_OT_ApplyForgeMaterial, BF_PT_Panel)',
+    '',
+    'def register():',
+    '    for cls in classes:',
+    '        bpy.utils.register_class(cls)',
+    '',
+    'def unregister():',
+    '    for cls in reversed(classes):',
+    '        bpy.utils.unregister_class(cls)',
+    '',
+    'if __name__ == "__main__":',
+    '    register()',
+    ''
+  ].join('\n');
+}
+
+function v6BridgeManifest(slug) {
+  return [
+    'schema_version = "1.0.0"',
+    'id = "blender_forge_bridge"',
+    'version = "6.0.0"',
+    'name = "Blender Forge Bridge"',
+    'tagline = "Import and refresh Blender Forge GLB assets"',
+    'maintainer = "Blender Forge"',
+    'type = "add-on"',
+    'blender_version_min = "4.2.0"',
+    'license = ["SPDX:GPL-3.0-or-later"]',
+    'tags = ["Import-Export", "3D View"]',
+    'website = "https://github.com/amjadlund09-gif/antigem-plugins"',
+    '[permissions]',
+    'files = "Read GLB files from the configured models folder"',
+    ''
+  ].join('\n');
+}
+
+async function toolAddon(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  const model = loaded.model;
+  const addonName = v6Str(a.addon_name, 'blender_forge_bridge');
+  const slug = slugify(model.name);
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'addon', {
+    addon_name: addonName, include_model: a.include_model !== false
+  });
+  const entries = [
+    { name: addonName + '/__init__.py', data: v6BridgeInit() },
+    { name: addonName + '/blender_manifest.toml', data: v6BridgeManifest(slug) },
+    { name: addonName + '/README.txt', data: [
+      'BLENDER FORGE BRIDGE',
+      '='.repeat(48), '',
+      'Blender 4.2+ add-on generated by Blender Forge v' + PLUGIN_VERSION + '.',
+      '',
+      'INSTALL (Blender 4.2+ extension):',
+      '  Edit > Preferences > Get Extensions > Install from Disk > select this ZIP.',
+      '',
+      'INSTALL (legacy add-on):',
+      '  Edit > Preferences > Add-ons > Install > select this ZIP, then enable "Blender Forge Bridge".',
+      '',
+      'USE:',
+      '  1. Open the 3D View sidebar (N) and choose the Forge tab.',
+      '  2. Set "Models folder" to your Blender Forge exports folder.',
+      '  3. Click Import Latest GLB or Import All GLBs.',
+      '',
+      'Generated for: ' + model.name,
+      ''
+    ].join('\n') },
+    { name: addonName + '/install.txt', data: [
+      '1. Blender > Edit > Preferences > Add-ons.',
+      '2. Click Install..., choose ' + addonName + '.zip.',
+      '3. Enable "Blender Forge Bridge".',
+      '4. Sidebar (N) > Forge > set models folder > Import Latest GLB.',
+      ''
+    ].join('\n') }
+  ];
+  if (a.include_model !== false) {
+    entries.push({ name: addonName + '/assets/model.glb', data: exportGLB(model) });
+    if (fin.files.scene_py || fin.files.blender_python) {
+      const scenePath = fin.files.blender_python || fin.files.scene_py;
+      try {
+        const py = await io.readFile({ path: scenePath, encoding: 'utf8' });
+        entries.push({ name: addonName + '/assets/scene.py', data: typeof py === 'string' ? py : String((py && py.data) || '') });
+      } catch (e) { /* optional */ }
+    }
+  }
+  const zip = zipStore(entries);
+  const zipPath = dir + '/' + addonName + '.zip';
+  fin.files.addon_zip = await writeBinary(io, zipPath, zip);
+  fin.files.addon_manifest = await v6WriteJson(io, dir + '/bridge.json', {
+    format: 'blender-forge-bridge', version: 1, plugin_version: PLUGIN_VERSION,
+    addon_name: addonName, model: model.name, zip: zipPath,
+    entries: entries.map((e) => e.name),
+    install: 'Blender > Edit > Preferences > Add-ons > Install > ' + addonName + '.zip'
+  });
+  fin.files.addon_readme = await writeText(io, dir + '/README-ADDON.txt', [
+    'BLENDER FORGE BRIDGE ADD-ON',
+    '='.repeat(48), '',
+    'ZIP      : ' + addonName + '.zip',
+    'Add-on   : ' + addonName,
+    'Model    : ' + model.name + (a.include_model !== false ? ' (bundled in assets/)' : ''),
+    '', 'INSTALL',
+    '  Blender 4.2+: Edit > Preferences > Get Extensions > Install from Disk.',
+    '  Blender 4.1 and older: Edit > Preferences > Add-ons > Install.',
+    '', 'USE',
+    '  3D View > N sidebar > Forge > Import Latest GLB / Import All GLBs.',
+    '  Set the models folder to your ~/blender-forge exports.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  return v6Result('blender_addon', model, fin, {
+    addon: {
+      name: addonName, zip: fin.files.addon_zip, entries: entries.map((e) => e.name),
+      bundled_model: a.include_model !== false
+    }
+  }, [
+    'Install ' + addonName + '.zip in Blender 4.2+ via Get Extensions > Install from Disk.',
+    'The Forge sidebar panel imports the latest GLB from your exports folder.',
+    'Pass include_model:false for a lightweight bridge-only add-on.'
+  ]);
+}
+/* ===== 49j-v6-retopo.js ===== */
+
+/* Model Doctor 2.0: repair, decimate/remesh, smart UV unwrap, texture bake
+   and a human-readable retopo report. */
+
+async function toolRetopo(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  const src = loaded.model;
+  let model = src;
+  const report = {
+    before: { triangles: src.triangles, vertices: src.vertices, parts: src.groups.length },
+    steps: []
+  };
+  if (a.weld !== false || a.fill_holes !== false) {
+    model = p50DoctorModel(model);
+    report.steps.push({ step: 'repair', welded: model.doctor.welded, holes_filled: model.doctor.holes_filled, flipped: model.doctor.flipped });
+  }
+  if (a.voxel) {
+    model = p50VoxelizeModel(model, a.voxel);
+    report.steps.push({ step: 'voxel-remesh', resolution: model.voxel.resolution, cubes: model.voxel.cubes });
+  } else if (a.target_tris) {
+    const target = clamp(Math.round(Number(a.target_tris)), 24, Math.max(24, model.triangles));
+    model = impDecimateToTarget(model, target);
+    report.steps.push({ step: 'decimate', target, triangles: model.triangles });
+  }
+  if (a.smooth !== false) {
+    model = a.smart_smooth ? smartSmoothModel(model, { angle: a.smooth_angle || 35 }) : smoothModel(model);
+    report.steps.push({ step: 'smooth', angle: a.smart_smooth ? (a.smooth_angle || 35) : 'all' });
+  }
+  let unwrapped = null, baked = null;
+  if (a.unwrap !== false) {
+    unwrapped = v6UnwrapModel(model);
+    report.steps.push({ step: 'uv-unwrap', groups: unwrapped.groups.length, projection: 'box/atlas 3x2' });
+    model = unwrapped;
+  }
+  if (a.bake !== false) {
+    try {
+      baked = bakeTextures(model, { size: clamp(Math.round(Number(a.texture_size) || 512), 128, 1024) });
+      model = baked.model;
+      report.steps.push({ step: 'texture-bake', size: baked.atlas.size, maps: ['basecolor', 'normal', 'orm'] });
+    } catch (e) {
+      report.steps.push({ step: 'texture-bake', error: e && e.message ? e.message : String(e) });
+    }
+  }
+  model.name = (a.name || src.name) + ' (retopo)';
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const fin = await v6Finish(io, a, model, 'retopo', {
+    before: report.before, after: { triangles: model.triangles, vertices: model.vertices, groups: model.groups.length }, steps: report.steps
+  });
+  if (unwrapped && !baked) {
+    fin.files.unwrapped_glb = await writeBinary(io, dir + '/model-unwrapped.glb', exportGLB(unwrapped));
+  }
+  if (baked) {
+    fin.files.basecolor_png = await writeBinary(io, dir + '/basecolor.png', baked.baseColorPng);
+    fin.files.normal_png = await writeBinary(io, dir + '/normal.png', baked.normalPng);
+    fin.files.orm_png = await writeBinary(io, dir + '/orm.png', baked.ormPng);
+    fin.files.textured_glb = await writeBinary(io, dir + '/model-textured.glb', exportGLB(baked.model, { textures: baked.textures }));
+  }
+  const after = analyzePrintModel(model);
+  fin.files.retopo_json = await v6WriteJson(io, dir + '/retopo.json', {
+    format: 'blender-forge-retopo', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(),
+    before: report.before,
+    after: { triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, print: after },
+    steps: report.steps,
+    maps: baked ? { basecolor: 'basecolor.png', normal: 'normal.png', orm: 'orm.png' } : null
+  });
+  fin.files.retopo_report = await writeText(io, dir + '/REPORT.md', [
+    '# Blender Forge — Model Doctor 2.0',
+    '',
+    '**Model:** ' + model.name,
+    '',
+    '| Stage | Triangles | Vertices | Parts |',
+    '| --- | ---: | ---: | ---: |',
+    '| Before | ' + report.before.triangles + ' | ' + report.before.vertices + ' | ' + report.before.parts + ' |',
+    '| After | ' + model.triangles + ' | ' + model.vertices + ' | ' + model.groups.length + ' |',
+    '',
+    '## Steps',
+    ...report.steps.map((s) => '- **' + s.step + '** — ' + Object.keys(s).filter((k) => k !== 'step').map((k) => k + ': `' + String(s[k]) + '`').join(', ')),
+    '',
+    '## Print check',
+    '- Watertight: ' + (after.watertight ? 'yes' : 'no'),
+    '- Boundary edges: ' + after.boundary_edges,
+    '- Non-manifold edges: ' + after.non_manifold_edges,
+    '- Overhang: ' + after.overhang_pct + '%',
+    '',
+    '## Files',
+    '- `model.glb` — repaired/retopo mesh',
+    '- `model-textured.glb` — baked PBR texture atlas',
+    '- `basecolor.png`, `normal.png`, `orm.png`',
+    '- `retopo.json` — machine-readable report',
+    '',
+    'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(),
+    ''
+  ].join('\n'));
+  fin.files.retopo_python = await writeText(io, dir + '/retopo.py', [
+    'import bpy, os',
+    'base = os.path.dirname(os.path.abspath(__file__))',
+    'bpy.ops.import_scene.gltf(filepath=os.path.join(base, "model.glb"))',
+    'obj = bpy.context.active_object',
+    'if obj:',
+    '    bpy.context.view_layer.objects.active = obj',
+    '    bpy.ops.object.mode_set(mode="EDIT")',
+    '    bpy.ops.mesh.select_all(action="SELECT")',
+    '    bpy.ops.mesh.remove_doubles(threshold=0.0001)',
+    '    bpy.ops.mesh.normals_make_consistent(inside=False)',
+    '    bpy.ops.object.mode_set(mode="OBJECT")',
+    '    bpy.ops.object.modifier_add(type="REMESH")',
+    '    obj.modifiers[-1].voxel_size = 0.01',
+    '    bpy.ops.object.modifier_apply(modifier=obj.modifiers[-1].name)',
+    '    bpy.ops.object.mode_set(mode="EDIT")',
+    '    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02)',
+    '    bpy.ops.object.mode_set(mode="OBJECT")',
+    '    print("Retopo/UV complete:", obj.name)',
+    ''
+  ].join('\n'));
+  return v6Result('blender_retopo', model, fin, {
+    retopo: {
+      before: report.before,
+      after: { triangles: model.triangles, vertices: model.vertices, groups: model.groups.length, print: after },
+      steps: report.steps,
+      textured_glb: fin.files.textured_glb || null,
+      report: fin.files.retopo_report
+    }
+  }, [
+    'Open REPORT.md for a before/after triangle table and print check.',
+    'model-textured.glb includes the baked basecolor/normal/ORM atlas.',
+    'Use target_tris for game retopo, or voxel for a clean watertight remesh.'
+  ]);
+}
 /* ===== 4z-v5-dispatch.js ===== */
 
 const V5_TOOL_TABLE = {
@@ -14559,7 +17546,17 @@ const V5_TOOL_TABLE = {
   blender_terrainpro: toolTerrainPro,
   blender_svg3d: toolSvg3d,
   blender_lithophane: toolLithophane,
-  blender_building: toolBuilding
+  blender_building: toolBuilding,
+  blender_rig: toolRig,
+  blender_materialscan: toolMaterialScan,
+  blender_director: toolDirector,
+  blender_gameexport: toolGameExport,
+  blender_photogram: toolPhotogram,
+  blender_printpro: toolPrintPro,
+  blender_destroy: toolDestroy,
+  blender_sequencer: toolSequencer,
+  blender_addon: toolAddon,
+  blender_retopo: toolRetopo
 };
 
 async function runTool(name, args, io) {

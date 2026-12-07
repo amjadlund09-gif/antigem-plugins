@@ -31,8 +31,20 @@ src/42-pack50b.js    v3 exporters (USD/USDZ/3MF/Minecraft/AVI), print/mesh/passp
 src/46-v5-core.js    v5 helpers (subdivision, mirror, CSG, terrain, SVG, lithophane, building)
 src/47-v5-kinds.js   v5 model kinds (ladder, bridge, tower, boat, train)
 src/48-v5-geom.js    v5 geometry tools and parametric building
-src/4z-v5-dispatch.js v5 tool dispatch table
+src/49-v6-core.js    v6 shared helpers (transforms, primitives, UV unwrap, quaternions, rigged GLB)
+src/49a-v6-rig.js    auto-rig, skin weights and skeletal clips
+src/49b-v6-materialscan.js  photo-to-PBR material scanner
+src/49c-v6-director.js      Scene Director 2.0
+src/49d-v6-gameexport.js    Game Export 2.0 (Unity/Godot/Unreal)
+src/49e-v6-photogram.js     photo-to-3D silhouette statue
+src/49f-v6-printpro.js      3D Print Pro (hollow, supports, coupons, bed)
+src/49g-v6-destroy.js       destruction and physics bake
+src/49h-v6-sequencer.js     shot sequencer
+src/49i-v6-addon.js         Blender bridge add-on generator
+src/49j-v6-retopo.js        Model Doctor 2.0 retopo/texture bake
+src/4z-v5-dispatch.js v5/v6 tool dispatch table
 tools-v5.js          v5 MCP schemas merged into ../blender-forge/manifest.json
+tools-v6.js          v6 MCP schemas merged into ../blender-forge/manifest.json
 src/50-tools.js      tool handlers, file output, Android knowledge base
 src/90-entry.js      MCP listener
 build.js             concatenates src/*.js -> worker.js (node build.js)
@@ -56,6 +68,7 @@ test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/v29.js          v5.0.0-beta tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
+test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
 test/smoke50.js      quick v3 smoke run (all new kinds and tools)
 test/render.js       CPU rasterizer for visual checks
 ```
@@ -85,6 +98,7 @@ node test/v26.js
 node test/v27.js
 node test/v28.js
 node test/v29.js
+node test/v6.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
 

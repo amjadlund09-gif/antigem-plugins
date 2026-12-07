@@ -1,6 +1,34 @@
 # Changelog
 
 
+## 6.0.0 (2026-12-07)
+
+**The rigging, scanning, directing and finishing update.** 10 new MCP tools, 85 tools total,
+13 skills.
+
+1. **`blender_rig`** — auto-rig humanoid/quadruped/generic skeletons, four-influence skin weights,
+   skinned GLB (`JOINTS_0`/`WEIGHTS_0`) and `BF_Idle`, `BF_Walk`, `BF_Run`, `BF_Wave`, `BF_Jump`,
+   `BF_Dance` clips, plus `rig.json` and `rig.py`.
+2. **`blender_materialscan`** — photo to seamless PBR material: albedo, normal, roughness, AO,
+   height and ORM maps, Blender node script, MTL, swatch page and textured preview sphere.
+3. **`blender_director`** — Scene Director 2.0 multi-object room layouts with individual assets,
+   lights, cameras and a top-down render.
+4. **`blender_gameexport`** — Game Export 2.0: Unity Assets folder + prefab editor script, Godot
+   `model.tscn`, Unreal import script, LOD ladder, collision mesh and sockets.
+5. **`blender_photogram`** — photo-to-3D silhouette visual hull with optional side profile and a
+   photo-textured GLB.
+6. **`blender_printpro`** — hollowing with drain holes, support pillars, tolerance and
+   print-in-place hinge coupons, per-colour STLs and bed packing.
+7. **`blender_destroy`** — Voronoi-style shatter, grid slice, bullet holes, drop mode, capped
+   fragments, `physics-bake.json`, `bake.py` and a rendered physics GIF.
+8. **`blender_sequencer`** — multi-shot sequence with Ken Burns moves, crossfades, pixel titles,
+   PNG frames, GIF/AVI, storyboard and `shotlist.json`.
+9. **`blender_addon`** — generated Blender 4.2+ bridge add-on ZIP with a Forge sidebar panel.
+10. **`blender_retopo`** — Model Doctor 2.0 repair, decimate/voxel remesh, smart UV unwrap, PBR
+    texture bake and a before/after report.
+
+New skill: `blender-v6-studio` (13 skills total).
+
 ## 5.0.0-beta (2026-12-07)
 
 - manifest.json minified (484 KB -> ~285 KB)
