@@ -96,7 +96,7 @@
   "manifest_version": 3,
   "mcp_tools": [
     {
-      "description": "REAL 3D MODEL GENERATOR. Call this whenever the user asks to make/create/generate a 3D model, prop, vehicle, character, animal, food, furniture, weapon, building, world, tree, robot, mug or product shot (for example 'make me a car model'). It generates actual geometry with real vertices and faces and writes model.glb, model.obj+model.mtl, model.stl, USD/USDZ/3MF/Minecraft files, scene.py (Blender 4.x/5.x), preview.html (offline WebGL with 9 camera presets), scene.json and README.txt to disk. Never only describe a model: call this tool and report the saved files. Kind and style are inferred from the prompt; colour words and #RRGGBB are understood. Supports 40 model families, 5 car styles and the v3 geometry/mood/export options. Pass smooth:true for smooth shading, smart_smooth:true for angle-based smoothing, format:'usdz' for AR, or video:true for an AVI turntable.",
+      "description": "REAL 3D MODEL GENERATOR. Call this whenever the user asks to make/create/generate a 3D model, prop, vehicle, character, animal, food, furniture, weapon, building, world, tree, robot, mug or product shot (for example 'make me a car model'). It generates actual geometry with real vertices and faces and writes model.glb, model.obj+model.mtl, model.stl, USD/USDZ/3MF/Minecraft files, scene.py (Blender 4.x/5.x), preview.html (offline WebGL with 9 camera presets), scene.json and README.txt to disk. Never only describe a model: call this tool and report the saved files. Kind and style are inferred from the prompt; colour words and #RRGGBB are understood. Supports 51 model families, 5 car styles and the v3 geometry/mood/export options. Pass smooth:true for smooth shading, smart_smooth:true for angle-based smoothing, format:'usdz' for AR, or video:true for an AVI turntable.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1566,7 +1566,7 @@
       "name": "blender_android"
     },
     {
-      "description": "List everything Blender Forge can generate: 40 model families with example prompts, 5 car styles, 9 camera presets with descriptions, supported mesh formats (GLB/OBJ/STL/USD/USDZ/3MF/Minecraft/AVI), animation clips, materials, v3 options and ready-to-copy tool workflows. Call when the user asks what the plugin can make or which camera moves exist.",
+      "description": "List everything Blender Forge can generate: 51 model families with example prompts, 5 car styles, 9 camera presets with descriptions, supported mesh formats (GLB/OBJ/STL/USD/USDZ/3MF/Minecraft/AVI), animation clips, materials, v3 options and ready-to-copy tool workflows. Call when the user asks what the plugin can make or which camera moves exist.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
