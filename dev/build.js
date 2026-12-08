@@ -20,11 +20,12 @@ for (const t of specs) {
   const i = mf.mcp_tools.findIndex((x) => x.name === t.name);
   if (i >= 0) mf.mcp_tools[i] = entry; else mf.mcp_tools.push(entry);
 }
-mf.version = '7.1.1';
+const pj = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8'));
+mf.version = '7.1.2';
+mf.description = pj.description;
 mf.tool_count = mf.mcp_tools.length;
 fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify(mf));
-const pj = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8'));
-pj.version = '7.1.1';
+pj.version = '7.1.2';
 fs.writeFileSync(path.join(root, 'plugin.json'), JSON.stringify(pj, null, 2));
 console.log('manifest.json: ' + mf.mcp_tools.length + ' tools, ' + fs.statSync(path.join(root, 'manifest.json')).size + ' bytes');
 

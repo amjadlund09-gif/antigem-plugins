@@ -1,6 +1,16 @@
 # Changelog
 
 
+## 7.1.2 (2026-12-08)
+
+**Plugin-card description fixed.** 90 tools, 16 skills.
+
+- `manifest.json` still carried the v6.0.0 description ending "85 MCP tools, 14 skills", while
+  `plugin.json` and the actual tool/skill counts were current. The manifest description is now
+  synced from `plugin.json` during `node build.js`.
+- Rewrote the store description as a current summary ending "90 MCP tools, 16 skills".
+- No MCP tool, skill or engine changes.
+
 ## 7.1.1 (2026-12-08)
 
 **Upstream anime-scenes bundle completed.** 90 tools, 16 skills.

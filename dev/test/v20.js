@@ -202,7 +202,7 @@ function glbBounds(buf) {
   assert(catalog.composer.layouts.includes('circle'));
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.version, '7.1.1');
+  assert.equal(manifest.version, '7.1.2');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_cutaway', 'blender_array', 'blender_brand', 'blender_measure', 'blender_sceneComposer']) {
     assert(names.includes(name), name);

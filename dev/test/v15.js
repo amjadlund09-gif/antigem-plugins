@@ -237,7 +237,7 @@ function checkZip(file) {
   assert(catalog.prompt && catalog.prompt.languages.length === 3);
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.version, '7.1.1');
+  assert.equal(manifest.version, '7.1.2');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_lod', 'blender_bake', 'blender_share', 'blender_prompt']) assert(names.includes(name), name);
   console.log('OK catalog + manifest ->', catalog.lod.levels.length, 'LODs,', catalog.bake.maps.length, 'maps, 47 tools');
