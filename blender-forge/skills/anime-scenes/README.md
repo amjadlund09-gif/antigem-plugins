@@ -6,6 +6,8 @@ detail files with `get_skill_file` using paths relative to this folder.
 
 ## What is here
 
+- `SKILL.md` — the original upstream Code Frames guide, kept verbatim; the plugin entry point is
+  [`../anime-scenes.md`](../anime-scenes.md).
 - `anime-trees/`, `anime-grass/`, `anime-bushes/`, `anime-clouds/`, `anime-poles/` — one guide
   per part of the scene.
 - `engine/anime/` — the drawing and layered-wind code (TypeScript; needs only `react` and

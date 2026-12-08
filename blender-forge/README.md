@@ -1,10 +1,10 @@
-- **Version:** 7.1.0
+- **Version:** 7.1.1
 
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 7.1.0
+- **Version:** 7.1.1
 - **Tools:** 90
 - **Skills:** 16 top-level skills + upstream reference material
 - **Licence:** GPL-3.0-or-later
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-7.1.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-7.1.1.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -43,6 +43,13 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and hex (`#7C3AED`).
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
+
+## What's new in 7.1.1
+
+The upstream **anime-scenes** bundle is now complete: the original Code Frames `SKILL.md` ships
+inside `skills/anime-scenes/`, next to the 22 engine and sub-skill files already bundled. All were
+verified byte-identical to the attached `codeframes-anime-scenes-main.zip`. No MCP tool or
+skill-count changes — **90 tools, 16 skills**.
 
 ## What's new in 7.1.0
 
@@ -84,6 +91,8 @@ environment update. Every feature below writes real files — no mock-ups.
 
 ## Previous releases
 
+- **v7.1.0** (2026-12-08) — bundled the Code Frames anime-rain skill with its full Remotion
+  engine. **90 MCP tools.**
 - **v7.0.0** (2026-12-08) — anime and environment update: anime 3D pack, Live Blender Bridge 2.0,
   Toon & Outline Studio, multi-view Photo 3D, Asset Library 2.0 and Environment Scatter.
   **90 MCP tools.**

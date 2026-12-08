@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "7.1.0"
+VERSION = "7.1.1"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -49,7 +49,7 @@ assert "ANDROID_AI_GUIDE.md" in reference, reference
 
 anime = skills / "anime-scenes"
 anime_files = [
-    "README.md", "LICENSE",
+    "README.md", "LICENSE", "SKILL.md",
     "anime-trees/SKILL.md", "anime-grass/SKILL.md", "anime-bushes/SKILL.md",
     "anime-clouds/SKILL.md", "anime-poles/SKILL.md",
     "engine/Root.example.tsx",
@@ -60,6 +60,7 @@ anime_files = [
 ]
 for rel in anime_files:
     assert (anime / rel).is_file(), f"anime-scenes/{rel}"
+assert (anime / "SKILL.md").read_text().startswith("---\nname: anime-scenes")
 for rel in ["anime-trees", "anime-grass", "anime-bushes", "anime-clouds", "anime-poles"]:
     text = (anime / rel / "SKILL.md").read_text()
     assert text.startswith("---\nname: "), f"frontmatter {rel}"

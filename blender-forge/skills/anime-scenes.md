@@ -84,6 +84,7 @@ The full package sits next to this skill in `anime-scenes/`:
 
 | Path | What |
 |---|---|
+| `SKILL.md` | the original upstream Code Frames guide, kept verbatim |
 | `anime-trees/SKILL.md` and the other four sub-skill folders | the part-by-part guides in the table above |
 | `engine/anime/` | the drawing and layered-wind engine (TypeScript) |
 | `engine/Root.example.tsx` | the ready-made Remotion compositions |

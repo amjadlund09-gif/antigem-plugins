@@ -1,6 +1,16 @@
 # Changelog
 
 
+## 7.1.1 (2026-12-08)
+
+**Upstream anime-scenes bundle completed.** 90 tools, 16 skills.
+
+- Added the original Code Frames `SKILL.md` to `skills/anime-scenes/`, completing the 23-file
+  upstream bundle. Every engine and sub-skill file was verified byte-identical to the attached
+  `codeframes-anime-scenes-main.zip`; only the plugin README and top-level guide are adapted for
+  AntiGem paths.
+- No MCP tool, engine or skill-count changes.
+
 ## 7.1.0 (2026-12-08)
 
 **Bundled anime-rain skill.** 90 tools, 16 skills.
