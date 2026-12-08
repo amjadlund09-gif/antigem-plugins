@@ -34,7 +34,7 @@ species"), check it on a species sheet, then use it.
 1. **A Remotion project.** If the folder has no `remotion` in `package.json`, ask before creating one:
    `npx create-video@latest --blank` (needs Node 18+). Tested with Remotion 4.0 and React 19.
 2. **Copy the engine.** Copy the bundled `engine/anime/` folder (in this plugin:
-   `anime-scenes/engine/anime/`) to the project's `src/anime/`.
+   `skills/anime-scenes/engine/anime/`) to the project's `src/anime/`.
 3. **Register the compositions.** Merge `engine/Root.example.tsx` into `src/Root.tsx` (in a blank project it can
    replace it; fix the import paths from `./anime/...` if Root lives elsewhere).
 4. **Check it.** `npx remotion still Hillside-still out/hillside.png` must give a sunny hillside with trees,
@@ -84,11 +84,11 @@ The full package sits next to this skill in `anime-scenes/`:
 
 | Path | What |
 |---|---|
-| `anime-scenes/anime-trees/SKILL.md` and the other four sub-skill folders | the part-by-part guides in the table above |
-| `anime-scenes/engine/anime/` | the drawing and layered-wind engine (TypeScript) |
-| `anime-scenes/engine/Root.example.tsx` | the ready-made Remotion compositions |
-| `anime-scenes/LICENSE` | MIT licence, Code Frames |
+| `anime-trees/SKILL.md` and the other four sub-skill folders | the part-by-part guides in the table above |
+| `engine/anime/` | the drawing and layered-wind engine (TypeScript) |
+| `engine/Root.example.tsx` | the ready-made Remotion compositions |
+| `LICENSE` | MIT licence, Code Frames |
 
-Open these with `get_skill_file` using paths relative to `anime-scenes/`. The engine is not Blender
+Open these with `get_skill_file` using paths relative to the `anime-scenes/` detail folder. The engine is not Blender
 Python: it renders anime landscapes in a Remotion/React project. Source: the free Code Frames
 "anime scenes" skill (<https://www.youtube.com/@codeframes>), MIT.
