@@ -1,8 +1,8 @@
 {
   "name": "blender-forge",
   "displayName": "Blender Forge · AI 3D Model & Camera Studio",
-  "version": "7.0.0",
-  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL, STL, USD/USDZ, 3MF and Minecraft models; a ready-to-run Blender 4.x/5.x scene with PBR materials, lights and an animated camera; offline WebGL preview; CPU-rendered PNG stills, 360-degree turntable GIFs and AVI video; keyframe animations with per-part motion; 17 procedural material presets and per-part colours; 51 model families; batch asset packs, game-ready LODs and collision meshes; baked PBR texture atlases; WhatsApp-ready share bundles; smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings; papercraft nets, print checks, mesh repair, model passports, prompt gallery, history/remix, 3D text and render queue; geometry passes, mood grading, toon bands, fake AO and camera waypoints; Hinglish/Hindi prompt parsing; GLB/OBJ/STL import & optimize; one-click game-ready packs with Unity/Godot/Unreal/Three.js presets; plus bundled skills for 3D modelling and building/debugging Blender for Android. v6.0.0 added ten studio tools: auto-rig with skeletal animation, photo-to-PBR material scanner, Scene Director 2.0, Game Export 2.0, photo-to-3D, 3D Print Pro, destruction/physics bake, shot sequencer, a generated Blender bridge and Model Doctor 2.0. v7.0.0 adds the anime 3D pack (15 tree species, four seasons, toon outlines and wind keyframes), Live Blender Bridge 2.0 with a watched auto-import/render queue, a Toon & Outline Studio with six cel-shading presets and speed lines, multi-view photo-to-3D with front/side/back depth, hole filling, texture atlas and auto-scale, Asset Library 2.0 with tags/favourites/collections/duplicate detection/remix/pack, and one-call Environment Scatter with nine biomes. 90 MCP tools, 15 skills.",
+  "version": "7.1.0",
+  "description": "Blender Forge turns a sentence into real 3D assets: low-poly GLB, OBJ+MTL, STL, USD/USDZ, 3MF and Minecraft models; a ready-to-run Blender 4.x/5.x scene with PBR materials, lights and an animated camera; offline WebGL preview; CPU-rendered PNG stills, 360-degree turntable GIFs and AVI video; keyframe animations with per-part motion; 17 procedural material presets and per-part colours; 51 model families; batch asset packs, game-ready LODs and collision meshes; baked PBR texture atlases; WhatsApp-ready share bundles; smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings; papercraft nets, print checks, mesh repair, model passports, prompt gallery, history/remix, 3D text and render queue; geometry passes, mood grading, toon bands, fake AO and camera waypoints; Hinglish/Hindi prompt parsing; GLB/OBJ/STL import & optimize; one-click game-ready packs with Unity/Godot/Unreal/Three.js presets; plus bundled skills for 3D modelling and building/debugging Blender for Android. v6.0.0 added ten studio tools: auto-rig with skeletal animation, photo-to-PBR material scanner, Scene Director 2.0, Game Export 2.0, photo-to-3D, 3D Print Pro, destruction/physics bake, shot sequencer, a generated Blender bridge and Model Doctor 2.0. v7.0.0 adds the anime 3D pack (15 tree species, four seasons, toon outlines and wind keyframes), Live Blender Bridge 2.0 with a watched auto-import/render queue, a Toon & Outline Studio with six cel-shading presets and speed lines, multi-view photo-to-3D with front/side/back depth, hole filling, texture atlas and auto-scale, Asset Library 2.0 with tags/favourites/collections/duplicate detection/remix/pack, and one-call Environment Scatter with nine biomes. v7.1.0 bundles the Code Frames anime-rain skill: depth-layered rain, splash crowns, rings that bend a live mirror reflection, leaf and eave drips, koi, lantern light and a shared gust, with the full Remotion engine. 90 MCP tools, 16 skills.",
   "logo": "icon.png",
   "author": {
     "name": "amjadlund09-gif",
@@ -117,7 +117,15 @@
     "scatter",
     "environment",
     "biome",
-    "wind"
+    "wind",
+    "anime-rain",
+    "rain",
+    "rain-scene",
+    "remotion",
+    "splash",
+    "reflection",
+    "koi",
+    "weather"
   ],
   "suggestedPrompts": [
     "Make me a red sports car with an orbit camera and export the GLB",
@@ -149,7 +157,9 @@
     "Make 3D text that says FORGE in gold",
     "Show me today's daily 3D challenge",
     "Remix my last car model in blue",
-    "Render 6 ideas in one contact sheet"
+    "Render 6 ideas in one contact sheet",
+    "Make a rainy forest pond anime scene with koi and a stone lantern",
+    "Change the rain to a night downpour with warm lantern light"
   ],
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",

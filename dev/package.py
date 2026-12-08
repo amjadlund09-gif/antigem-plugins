@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "7.0.0"
+VERSION = "7.1.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -33,6 +33,7 @@ for required_tool in ["blender_animation", "blender_paint", "blender_batch", "bl
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))
 expected_skills = [
+    "anime-rain",
     "anime-scenes",
     "blender-3d-model-animation", "blender-android", "blender-cameras",
     "blender-files-and-paths", "blender-forge", "blender-game-tools",
@@ -62,6 +63,21 @@ for rel in anime_files:
 for rel in ["anime-trees", "anime-grass", "anime-bushes", "anime-clouds", "anime-poles"]:
     text = (anime / rel / "SKILL.md").read_text()
     assert text.startswith("---\nname: "), f"frontmatter {rel}"
+
+rain = skills / "anime-rain"
+rain_files = [
+    "README.md", "LICENSE", "SKILL.md",
+    "engine/Root.example.tsx",
+    "engine/anime/rain/PondScene.tsx", "engine/anime/rain/RainScene.tsx",
+    "engine/anime/rain/cam.ts", "engine/anime/rain/rain.ts",
+    "engine/anime/rain/pond/pond.ts", "engine/anime/rain/cozy/paintCozy.ts",
+    "engine/anime/rain/cozy/compositeCozy.ts",
+    "engine/anime/tree/paintTree2.ts", "engine/anime/tree/species.ts",
+    "engine/anime/hillside/wind.ts", "engine/anime/hillside/trees.ts",
+]
+for rel in rain_files:
+    assert (rain / rel).is_file(), f"anime-rain/{rel}"
+assert (rain / "SKILL.md").read_text().startswith("---\nname: anime-rain")
 
 for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
     assert (PLUGIN / required).is_file(), required
@@ -101,6 +117,8 @@ with zipfile.ZipFile(ZIP) as zf:
     assert "skills/blender-forge/reference/README.md" in names_in_zip
     for rel in anime_files:
         assert f"skills/anime-scenes/{rel}" in names_in_zip, f"anime-scenes/{rel}"
+    for rel in rain_files:
+        assert f"skills/anime-rain/{rel}" in names_in_zip, f"anime-rain/{rel}"
     assert not any(n.startswith("/") or ".." in n.split("/") for n in names_in_zip)
 
 size = ZIP.stat().st_size

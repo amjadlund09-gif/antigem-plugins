@@ -1,6 +1,6 @@
 'use strict';
-/* v7.0.0 tests: anime 3D pack, Bridge 2.0, Toon Studio, multi-view photogram,
-   Asset Library 2.0 and Environment Scatter. */
+/* v7.x tests: anime 3D pack, Bridge 2.0, Toon Studio, multi-view photogram,
+   Asset Library 2.0, Environment Scatter and the bundled anime-rain skill. */
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -72,11 +72,11 @@ function photoPng(w, h, painter) {
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
 
-  // ---- 1 metadata: 7.0.0, 90 tools, 15 skills
-  assert.equal(manifest.version, '7.0.0');
+  // ---- 1 metadata: 7.1.0, 90 tools, 16 skills
+  assert.equal(manifest.version, '7.1.0');
   assert.equal(manifest.tool_count, 90);
   assert.equal(manifest.mcp_tools.length, 90);
-  assert.equal(meta.version, '7.0.0');
+  assert.equal(meta.version, '7.1.0');
   assert.equal(meta.toolCount, 90);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
   assert.equal(new Set(toolNames).size, 90);
@@ -85,11 +85,17 @@ function photoPng(w, h, painter) {
   }
   const skillsDir = path.join(PLUGIN, 'skills');
   const skills = fs.readdirSync(skillsDir).filter((f) => f.endsWith('.md'));
-  assert.equal(skills.length, 15, '15 skills: ' + skills.join(', '));
-  for (const f of ['anime-scenes.md', 'blender-v6-studio.md', 'blender-v7-studio.md']) {
+  assert.equal(skills.length, 16, '16 skills: ' + skills.join(', '));
+  for (const f of ['anime-scenes.md', 'anime-rain.md', 'blender-v6-studio.md', 'blender-v7-studio.md']) {
     assert(skills.includes(f), 'skill ' + f);
   }
-  console.log('OK metadata -> 7.0.0, 90 tools, 15 skills');
+  const rainDir = path.join(skillsDir, 'anime-rain');
+  for (const rel of ['engine/anime/rain/pond/pond.ts', 'engine/anime/rain/cozy/paintCozy.ts', 'engine/anime/tree/species.ts']) {
+    assert(fs.existsSync(path.join(rainDir, rel)), 'anime-rain/' + rel);
+  }
+  const rainGuide = fs.readFileSync(path.join(skillsDir, 'anime-rain.md'), 'utf8');
+  assert(rainGuide.includes('name: anime-rain') && rainGuide.includes('skills/anime-rain/engine/anime/'), 'anime-rain guide');
+  console.log('OK metadata -> 7.1.0, 90 tools, 16 skills, anime-rain engine bundled');
 
   // ---- 2 anime 3D pack
   const anime = await forge.runTool('blender_anime', {
@@ -97,7 +103,7 @@ function photoPng(w, h, painter) {
     out_dir: '~/anime', width: 480, height: 360, preview: false, export_downloads: false
   }, io);
   assert(anime.success);
-  assert.equal(anime.version, '7.0.0');
+  assert.equal(anime.version, '7.1.0');
   assert.equal(anime.anime.asset, 'tree');
   assert.equal(anime.anime.species, 'sakura');
   assert.equal(anime.anime.season, 'spring');
@@ -164,7 +170,7 @@ function photoPng(w, h, painter) {
     quality: 'high', decimate: 0.25, out_dir: '~/photo3d', format: 'glb', export_downloads: false
   }, io);
   assert(photo.success);
-  assert.equal(photo.version, '7.0.0');
+  assert.equal(photo.version, '7.1.0');
   assert.equal(photo.photo3d.views, 3);
   assert.equal(photo.photo3d.depth_source, 'front+side+back');
   assert(photo.photo3d.holes_filled > 0, 'silhouette hole filled');

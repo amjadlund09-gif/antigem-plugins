@@ -3,13 +3,13 @@
 **A skills + tools plugin for AntiGem that turns a sentence into real 3D assets on disk** — a
 low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camera move already set up,
 keyframe animation, procedural materials, batch asset packs, game-ready LODs, baked PBR textures and
-share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look — or `smart_smooth:true` (angle-based, sharp edges stay crisp). Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases. **v3.0.0 adds a 50-item studio pack:** 24 new model families, a full world builder, papercraft nets, print checks, mesh repair, model passports, accessibility checks, prompt gallery, model history/remix, 3D text, render queue, USD/USDZ/Minecraft/3MF/AVI export, toon bands, fake AO, voxel/bevel/outline passes, moods, camera waypoints and per-part sub-animations. **v4.0.0 adds the next-gen studio expansion:** parametric architecture, procedural kits, character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe tools, plus six new model families. **v6.0.0 adds the Blender 5.0 engine update:** smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings, plus ladder, bridge, tower, boat and train model families. **v6.0.0 adds ten studio tools:** auto-rig with real skeletal animation and skinned GLB, photo-to-PBR material scanner, Scene Director 2.0 multi-object rooms, Game Export 2.0 for Unity/Godot/Unreal, photo-to-3D statues, 3D Print Pro hollowing/supports/coupons/bed packing, destruction and rigid-body bake, a multi-shot sequencer with titles, a generated Blender bridge add-on and Model Doctor 2.0 retopo/texture bake. **v7.0.0 adds the anime and environment update:** a 15-species anime 3D pack with four seasons, toon outlines and wind keyframes; Live Blender Bridge 2.0 with a watched auto-import/render queue; a Toon & Outline Studio with six cel-shading presets and speed lines; multi-view photo-to-3D with front/side/back depth, hole filling, a front/back texture atlas and auto-scale; Asset Library 2.0 with tags, favourites, collections, duplicate detection, remix and portable packs; and one-call Environment Scatter with nine biomes.
+share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look — or `smart_smooth:true` (angle-based, sharp edges stay crisp). Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases. **v3.0.0 adds a 50-item studio pack:** 24 new model families, a full world builder, papercraft nets, print checks, mesh repair, model passports, accessibility checks, prompt gallery, model history/remix, 3D text, render queue, USD/USDZ/Minecraft/3MF/AVI export, toon bands, fake AO, voxel/bevel/outline passes, moods, camera waypoints and per-part sub-animations. **v4.0.0 adds the next-gen studio expansion:** parametric architecture, procedural kits, character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe tools, plus six new model families. **v6.0.0 adds the Blender 5.0 engine update:** smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings, plus ladder, bridge, tower, boat and train model families. **v6.0.0 adds ten studio tools:** auto-rig with real skeletal animation and skinned GLB, photo-to-PBR material scanner, Scene Director 2.0 multi-object rooms, Game Export 2.0 for Unity/Godot/Unreal, photo-to-3D statues, 3D Print Pro hollowing/supports/coupons/bed packing, destruction and rigid-body bake, a multi-shot sequencer with titles, a generated Blender bridge add-on and Model Doctor 2.0 retopo/texture bake. **v7.0.0 adds the anime and environment update:** a 15-species anime 3D pack with four seasons, toon outlines and wind keyframes; Live Blender Bridge 2.0 with a watched auto-import/render queue; a Toon & Outline Studio with six cel-shading presets and speed lines; multi-view photo-to-3D with front/side/back depth, hole filling, a front/back texture atlas and auto-scale; Asset Library 2.0 with tags, favourites, collections, duplicate detection, remix and portable packs; and one-call Environment Scatter with nine biomes. **v7.1.0 bundles the Code Frames anime-rain skill:** depth-layered rain, splash crowns, rings that bend a live mirror reflection, leaf and eave drips, koi, lantern light and a shared gust, with the full Remotion engine.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-7.0.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-7.1.0-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
 [![Tools](https://img.shields.io/badge/MCP%20tools-90-purple)](./blender-forge/manifest.json)
-[![Skills](https://img.shields.io/badge/skills-15-teal)](./blender-forge/skills)
+[![Skills](https://img.shields.io/badge/skills-16-teal)](./blender-forge/skills)
 
 ![A red sports car generated by Blender Forge](docs/blender-forge-car.png)
 
@@ -18,10 +18,15 @@ share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-
 
 ---
 
-## What's new in 7.0.0
+## What's new in 7.1.0
 
-Blender Forge 7.0.0 is the anime, lighting and environment update. Every feature below writes
-real files — no mock-ups.
+Blender Forge 7.1.0 bundles the Code Frames anime-rain skill on top of the 7.0.0 anime, lighting and
+environment update. Every feature below writes real files — no mock-ups.
+
+- **Anime rain skill** (`anime-rain`): rain as a 3D volume of streaks in depth layers, splash crowns,
+  spreading rings that bend a live mirror reflection, drips from leaves and eaves, koi under the surface,
+  lantern light on wet ground, mist, and one gust shared by rain, trees and reeds. Two ready scenes
+  (forest pond, engawa) plus the full Remotion engine and rain/wind/ring/warp knobs.
 
 - **Anime 3D pack** (`blender_anime`): low-poly anime trees in 15 species (sakura, pine, cedar,
   birch, maple, oak, willow, palm, bamboo, cypress, poplar, acacia, baobab, dead, bonsai), plus
@@ -49,10 +54,13 @@ real files — no mock-ups.
   clouds and fireflies — in nine biomes (`meadow`, `forest`, `autumn`, `winter`, `desert`,
   `tropical`, `night`, `mountain`, `cherry`). Writes GLB, preview render, top-down map,
   `scatter.py` and `scatter.json`.
-- **90 MCP tools**, **51 model families** and **15 skills** (was 85 / 51 / 14).
+- **90 MCP tools**, **51 model families** and **16 skills**.
 
 ## Previous releases
 
+- **v7.0.0** (2026-12-08) — anime and environment update: anime 3D pack, Live Blender Bridge 2.0,
+  Toon & Outline Studio, multi-view Photo 3D, Asset Library 2.0 and Environment Scatter.
+  **90 MCP tools.**
 - **v6.0.0** (2026-12-07) — rigging, scanning, directing and finishing update plus the Blender 5.0
   engine update: auto-rig, material scanner, Scene Director 2.0, Game Export 2.0, photo-to-3D,
   3D Print Pro, destruction bake, shot sequencer, bridge add-on, Model Doctor 2.0, smooth
@@ -83,7 +91,7 @@ real files — no mock-ups.
 
 ### From the release ZIP
 
-1. Download [`blender-forge-7.0.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v7.0.0/blender-forge-7.0.0.zip).
+1. Download [`blender-forge-7.1.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v7.1.0/blender-forge-7.1.0.zip).
 2. AntiGem → **Settings → Custom AntiGem Plugins → Install ZIP**.
 3. Choose a folder name, enable the plugin, and add its MCP connection if it is not added automatically.
 
@@ -424,6 +432,7 @@ untouched because a camera change does not change the mesh.
 | `v3-studio` | v3 pack: new kinds, geometry passes, mood, worlds, papercraft, print, repair, passport, accessibility, prompts, history, 3D text, queue, USD/USDZ/3MF/Minecraft/AVI, waypoints, sub-animations |
 | `files-and-paths` | Output layout, `scene.json`, sharing and cleanup |
 | `anime-scenes` | Code-drawn anime landscapes in Remotion: 15 tree species, grass, bushes, clouds, poles/fences, layered wind, with the full engine bundled |
+| `anime-rain` | Code-drawn anime rain in Remotion: depth-layered rain, splash rings, mirror reflections, koi, lantern light and a shared gust, with the full engine bundled |
 
 The full upstream **Blender for Android** guides are bundled under
 `blender-forge/skills/blender-forge/reference/` with attribution and the GPL notice.
@@ -526,7 +535,7 @@ dev/test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new too
 dev/test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 dev/test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 dev/test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
-dev/test/v7.js           v7.0.0 tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter)
+dev/test/v7.js           v7.x tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter, anime-rain engine)
 dev/test/render.js       CPU rasterizer for visual checks
 dev/package.py           validates the plugin and builds the release ZIP
 ```
@@ -569,8 +578,9 @@ See [`dev/README.md`](./dev/README.md) for the build notes.
   `blender-forge/skills/blender-forge/reference/`.
 - **Blender** © Blender Foundation, GPL-3.0-or-later — <https://www.blender.org>.
 - The `3d-model-animation` skill is adapted from the author's OpenCode skill collection.
-- The `anime-scenes` skill and engine are from **Code Frames** (<https://www.youtube.com/@codeframes>),
-  MIT licensed; see `blender-forge/skills/anime-scenes/LICENSE`.
+- The `anime-scenes` and `anime-rain` skills and engines are from **Code Frames**
+  (<https://www.youtube.com/@codeframes>), MIT licensed; see
+  `blender-forge/skills/anime-scenes/LICENSE` and `blender-forge/skills/anime-rain/LICENSE`.
 - Blender Forge is an independent project, not affiliated with or endorsed by the Blender
   Foundation.
 

@@ -1,12 +1,12 @@
-- **Version:** 7.0.0
+- **Version:** 7.1.0
 
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 7.0.0
+- **Version:** 7.1.0
 - **Tools:** 90
-- **Skills:** 15 top-level skills + upstream reference material
+- **Skills:** 16 top-level skills + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-7.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-7.1.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -44,10 +44,15 @@ Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and h
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
 
-## What's new in 7.0.0
+## What's new in 7.1.0
 
-Blender Forge 7.0.0 is the anime, lighting and environment update. Every feature below writes
-real files — no mock-ups.
+Blender Forge 7.1.0 bundles the Code Frames anime-rain skill on top of the 7.0.0 anime, lighting and
+environment update. Every feature below writes real files — no mock-ups.
+
+- **Anime rain skill** (`anime-rain`): rain as a 3D volume of streaks in depth layers, splash crowns,
+  spreading rings that bend a live mirror reflection, drips from leaves and eaves, koi under the surface,
+  lantern light on wet ground, mist, and one gust shared by rain, trees and reeds. Two ready scenes
+  (forest pond, engawa) plus the full Remotion engine and rain/wind/ring/warp knobs.
 
 - **Anime 3D pack** (`blender_anime`): low-poly anime trees in 15 species (sakura, pine, cedar,
   birch, maple, oak, willow, palm, bamboo, cypress, poplar, acacia, baobab, dead, bonsai), plus
@@ -75,10 +80,13 @@ real files — no mock-ups.
   clouds and fireflies — in nine biomes (`meadow`, `forest`, `autumn`, `winter`, `desert`,
   `tropical`, `night`, `mountain`, `cherry`). Writes GLB, preview render, top-down map,
   `scatter.py` and `scatter.json`.
-- **90 MCP tools**, **51 model families** and **15 skills** (was 85 / 51 / 14).
+- **90 MCP tools**, **51 model families** and **16 skills**.
 
 ## Previous releases
 
+- **v7.0.0** (2026-12-08) — anime and environment update: anime 3D pack, Live Blender Bridge 2.0,
+  Toon & Outline Studio, multi-view Photo 3D, Asset Library 2.0 and Environment Scatter.
+  **90 MCP tools.**
 - **v6.0.0** — rigging, scanning, directing and finishing update plus the Blender 5.0 engine
   update: auto-rig, material scanner, Scene Director 2.0, Game Export 2.0, photo-to-3D, 3D Print
   Pro, destruction bake, shot sequencer, bridge add-on, Model Doctor 2.0, smooth subdivision,
@@ -294,6 +302,7 @@ render setup. The preview plays the same moves in real time.
 - `3d-model-animation` — low-poly, GLB, engine and animation conventions
 - `blender-files-and-paths` — output layout, `scene.json`, sharing and cleanup
 - `anime-scenes` — code-drawn anime landscapes in Remotion: 15 tree species, grass, bushes, clouds, poles/fences and layered wind (engine + 5 sub-guides bundled)
+- `anime-rain` — code-drawn anime rain in Remotion: depth-layered rain, splash rings, mirror reflections, koi, lantern light and a shared gust (engine + two worked scenes bundled)
 - `reference/` — the upstream Blender for Android guides (GPL, attribution inside)
 
 ## Requirements
@@ -369,7 +378,7 @@ test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
-test/v7.js           v7.0.0 tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter)
+test/v7.js           v7.x tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter, anime-rain engine)
 test/render.js       CPU rasterizer for visual checks
 ```
 
@@ -392,7 +401,7 @@ you give an explicit `out_dir`.
   Source guides are bundled under `skills/blender-forge/reference/` with attribution.
 - **Blender** © Blender Foundation, GPL-3.0-or-later — <https://www.blender.org>.
 - The `3d-model-animation` guide is adapted from the user's own OpenCode skill collection.
-- The `anime-scenes` skill and engine are from **Code Frames** (<https://www.youtube.com/@codeframes>), MIT licensed.
+- The `anime-scenes` and `anime-rain` skills and engines are from **Code Frames** (<https://www.youtube.com/@codeframes>), MIT licensed.
 - Blender Forge is an independent project, not affiliated with or endorsed by the Blender
   Foundation.
 

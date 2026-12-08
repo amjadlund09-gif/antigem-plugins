@@ -1,6 +1,19 @@
 # Changelog
 
 
+## 7.1.0 (2026-12-08)
+
+**Bundled anime-rain skill.** 90 tools, 16 skills.
+
+- Added the free Code Frames **`anime-rain`** skill with its full Remotion engine: rain as a 3D volume of
+  streaks in depth layers, splash crowns, spreading rings that bend a live mirror reflection, leaf and eave
+  drips, koi under the surface, lantern light on wet ground, mist and one gust shared by rain, trees and
+  reeds. Includes the rainy forest pond and engawa scenes, camera/projection code, the tree and hillside
+  engine it reuses, plus `SKILL.md`, `README.md` and the MIT licence.
+- New top-level guide `skills/anime-rain.md` (paths adapted to the bundled engine).
+- No MCP tool changes. `blender_anime` remains the native 3D counterpart; `anime-scenes` remains the
+  2D landscape skill.
+
 ## 7.0.0 (2026-12-08)
 
 **The anime, lighting and environment update.** 5 new MCP tools, `blender_photogram`

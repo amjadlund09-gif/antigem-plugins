@@ -126,3 +126,10 @@ sun, camera and wind keyframes on canopy/grass groups.
   `blender_retopo` / `blender_printcheck`.
 - Hinglish prompts work: “sakura ka ped banao”, “sundar forest environment”,
   “photo se 3D statue banao”.
+
+## Bonus: 2D anime rain
+
+For a code-drawn rain scene (Remotion, not Blender), use the bundled `anime-rain` skill.
+It ships the full Code Frames rain engine: depth-layered rain, splash crowns, rings that
+bend a live mirror reflection, leaf/eave drips, koi, lantern light and a shared gust.
+Two ready scenes are included — rainy forest pond and rainy engawa.

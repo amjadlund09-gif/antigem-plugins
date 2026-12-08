@@ -85,8 +85,8 @@ function jsonFile(file) {
   }
   const skillsDir = path.join(PLUGIN, 'skills');
   const skills = fs.readdirSync(skillsDir).filter((f) => f.endsWith('.md'));
-  assert.equal(skills.length, 15, '15 skills: ' + skills.join(', '));
-  for (const f of ['anime-scenes.md', 'blender-v6-studio.md', 'blender-v7-studio.md']) {
+  assert.equal(skills.length, 16, '16 skills: ' + skills.join(', '));
+  for (const f of ['anime-scenes.md', 'anime-rain.md', 'blender-v6-studio.md', 'blender-v7-studio.md']) {
     assert(skills.includes(f), 'skill ' + f);
   }
   const frontmatter = (file) => {
