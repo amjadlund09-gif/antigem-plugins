@@ -33,6 +33,7 @@ for required_tool in ["blender_animation", "blender_paint", "blender_batch", "bl
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))
 expected_skills = [
+    "anime-scenes",
     "blender-3d-model-animation", "blender-android", "blender-cameras",
     "blender-files-and-paths", "blender-forge", "blender-game-tools",
     "blender-import-tools", "blender-modeling", "blender-pack-tools",
@@ -44,6 +45,23 @@ assert (skills / "blender-forge").is_dir()
 reference = sorted(p.name for p in (skills / "blender-forge" / "reference").glob("*.md"))
 assert "README.md" in reference, reference
 assert "ANDROID_AI_GUIDE.md" in reference, reference
+
+anime = skills / "anime-scenes"
+anime_files = [
+    "README.md", "LICENSE",
+    "anime-trees/SKILL.md", "anime-grass/SKILL.md", "anime-bushes/SKILL.md",
+    "anime-clouds/SKILL.md", "anime-poles/SKILL.md",
+    "engine/Root.example.tsx",
+    "engine/anime/WindScene.tsx",
+    "engine/anime/tree/paintTree2.ts", "engine/anime/tree/species.ts",
+    "engine/anime/hillside/paintHillside.ts", "engine/anime/hillside/wind.ts",
+    "engine/anime/forest/paintForest.ts",
+]
+for rel in anime_files:
+    assert (anime / rel).is_file(), f"anime-scenes/{rel}"
+for rel in ["anime-trees", "anime-grass", "anime-bushes", "anime-clouds", "anime-poles"]:
+    text = (anime / rel / "SKILL.md").read_text()
+    assert text.startswith("---\nname: "), f"frontmatter {rel}"
 
 for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
     assert (PLUGIN / required).is_file(), required
@@ -81,6 +99,8 @@ with zipfile.ZipFile(ZIP) as zf:
     for skill in expected_skills:
         assert f"skills/{skill}.md" in names_in_zip, skill
     assert "skills/blender-forge/reference/README.md" in names_in_zip
+    for rel in anime_files:
+        assert f"skills/anime-scenes/{rel}" in names_in_zip, f"anime-scenes/{rel}"
     assert not any(n.startswith("/") or ".." in n.split("/") for n in names_in_zip)
 
 size = ZIP.stat().st_size

@@ -6,7 +6,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 - **Plugin id:** `blender-forge`
 - **Version:** 6.0.0
 - **Tools:** 85
-- **Skills:** 13 (1 main + 12 focused guides) + upstream reference material
+- **Skills:** 14 top-level skills + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -74,7 +74,7 @@ v6.0.0. Every feature below writes real files — no mock-ups.
   with a Forge sidebar panel, Import Latest/All GLB operators and a Forge material operator.
 - **Model Doctor 2.0** (`blender_retopo`): repair, decimate or voxel remesh, smart UV unwrap,
   PBR texture bake and a before/after `REPORT.md`.
-- **85 MCP tools**, **51 model families** and **13 skills** (was 75 / 51 / 12).
+- **85 MCP tools**, **51 model families** and **14 skills** (was 75 / 51 / 12).
 
 ## Previous releases
 
@@ -285,6 +285,7 @@ render setup. The preview plays the same moves in real time.
 - `blender-android` — build, package, deploy and crash-debug the Blender for Android port
 - `3d-model-animation` — low-poly, GLB, engine and animation conventions
 - `blender-files-and-paths` — output layout, `scene.json`, sharing and cleanup
+- `anime-scenes` — code-drawn anime landscapes in Remotion: 15 tree species, grass, bushes, clouds, poles/fences and layered wind (engine + 5 sub-guides bundled)
 - `reference/` — the upstream Blender for Android guides (GPL, attribution inside)
 
 ## Requirements
@@ -382,6 +383,7 @@ you give an explicit `out_dir`.
   Source guides are bundled under `skills/blender-forge/reference/` with attribution.
 - **Blender** © Blender Foundation, GPL-3.0-or-later — <https://www.blender.org>.
 - The `3d-model-animation` guide is adapted from the user's own OpenCode skill collection.
+- The `anime-scenes` skill and engine are from **Code Frames** (<https://www.youtube.com/@codeframes>), MIT licensed.
 - Blender Forge is an independent project, not affiliated with or endorsed by the Blender
   Foundation.
 

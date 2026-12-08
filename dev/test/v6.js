@@ -69,7 +69,7 @@ function jsonFile(file) {
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
 
-  // ---- 1 metadata: 6.0.0, 85 tools, 13 skills
+  // ---- 1 metadata: 6.0.0, 85 tools, 14 skills
   assert.equal(manifest.version, '6.0.0');
   assert.equal(manifest.tool_count, 85);
   assert.equal(manifest.mcp_tools.length, 85);
@@ -82,10 +82,39 @@ function jsonFile(file) {
     'blender_addon', 'blender_retopo']) {
     assert(toolNames.includes(name), 'manifest tool ' + name);
   }
-  const skills = fs.readdirSync(path.join(PLUGIN, 'skills')).filter((f) => f.endsWith('.md'));
-  assert.equal(skills.length, 13, '13 skills: ' + skills.join(', '));
-  assert(skills.includes('blender-v6-studio.md'));
-  console.log('OK metadata -> v6.0.0, 85 tools, 13 skills');
+  const skillsDir = path.join(PLUGIN, 'skills');
+  const skills = fs.readdirSync(skillsDir).filter((f) => f.endsWith('.md'));
+  assert.equal(skills.length, 14, '14 skills: ' + skills.join(', '));
+  for (const f of ['anime-scenes.md', 'blender-v6-studio.md']) {
+    assert(skills.includes(f), 'skill ' + f);
+  }
+  const frontmatter = (file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    const m = text.match(/^---\n([\s\S]*?)\n---\n/);
+    assert(m, 'frontmatter ' + file);
+    const fields = {};
+    for (const line of m[1].split('\n')) {
+      const at = line.indexOf(':');
+      if (at > 0) fields[line.slice(0, at)] = line.slice(at + 1).trim();
+    }
+    assert(fields.name, 'frontmatter name ' + file);
+    assert(fields.description, 'frontmatter description ' + file);
+    return fields;
+  };
+  const anime = frontmatter(path.join(skillsDir, 'anime-scenes.md'));
+  assert.equal(anime.name, 'anime-scenes');
+  const animeDir = path.join(skillsDir, 'anime-scenes');
+  for (const sub of ['anime-trees', 'anime-grass', 'anime-bushes', 'anime-clouds', 'anime-poles']) {
+    const fm = frontmatter(path.join(animeDir, sub, 'SKILL.md'));
+    assert.equal(fm.name, sub);
+    assert(fm.description.length > 40, 'description ' + sub);
+  }
+  for (const rel of ['README.md', 'LICENSE', 'engine/Root.example.tsx', 'engine/anime/WindScene.tsx',
+    'engine/anime/tree/paintTree2.ts', 'engine/anime/hillside/paintHillside.ts',
+    'engine/anime/forest/paintForest.ts']) {
+    assert(fs.statSync(path.join(animeDir, rel)).isFile(), 'anime file ' + rel);
+  }
+  console.log('OK metadata -> v6.0.0, 85 tools, 14 skills, anime engine bundled');
 
   // ---- 2 build a base model
   const base = await forge.runTool('blender_model', {
@@ -140,7 +169,16 @@ function jsonFile(file) {
   const preview = glbJson(mat.files.preview_glb);
   assert(preview.images && preview.images.length === 3, 'three embedded maps');
   assert(fs.readFileSync(mat.files.swatch_html, 'utf8').includes('data:image/png;base64'));
-  console.log('OK materialscan -> 6 maps, seam', matJson.analysis.seam_score);
+  const jpgPath = resolve('~/photo.jpg');
+  fs.writeFileSync(jpgPath, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]));
+  let jpgError = null;
+  try {
+    await forge.runTool('blender_materialscan', {
+      file_path: jpgPath, out_dir: '~/mat-jpg', export_downloads: false
+    }, io);
+  } catch (err) { jpgError = err; }
+  assert(jpgError && /PNG/i.test(jpgError.message), 'materialscan rejects JPG with a PNG error');
+  console.log('OK materialscan -> 6 maps, seam', matJson.analysis.seam_score, 'JPG rejected');
 
   // ---- 5 Scene Director 2.0
   const director = await forge.runTool('blender_director', {
@@ -201,7 +239,15 @@ function jsonFile(file) {
   assert(photoGlb.materials && photoGlb.materials.length >= 1);
   const photoJson = jsonFile(photo.files.photo3d_json);
   assert(photoJson.depth.max_m >= photoJson.depth.min_m);
-  console.log('OK photogram ->', photo.photo3d.triangles, 'tris, coverage', photo.photo3d.coverage);
+  let photoJpgError = null;
+  try {
+    await forge.runTool('blender_photogram', {
+      file_path: jpgPath, out_dir: '~/photo3d-jpg', export_downloads: false
+    }, io);
+  } catch (err) { photoJpgError = err; }
+  assert(photoJpgError && /PNG/i.test(photoJpgError.message), 'photogram rejects JPG with a PNG error');
+  console.log('OK photogram ->', photo.photo3d.triangles, 'tris, coverage', photo.photo3d.coverage,
+    'JPG rejected');
 
   // ---- 8 3D Print Pro
   const print = await forge.runTool('blender_printpro', {

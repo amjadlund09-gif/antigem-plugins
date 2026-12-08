@@ -4,7 +4,7 @@
 ## 6.0.0 (2026-12-07)
 
 **The rigging, scanning, directing and finishing update.** 10 new MCP tools, 85 tools total,
-13 skills.
+14 skills.
 
 1. **`blender_rig`** — auto-rig humanoid/quadruped/generic skeletons, four-influence skin weights,
    skinned GLB (`JOINTS_0`/`WEIGHTS_0`) and `BF_Idle`, `BF_Walk`, `BF_Run`, `BF_Wave`, `BF_Jump`,
@@ -27,7 +27,15 @@
 10. **`blender_retopo`** — Model Doctor 2.0 repair, decimate/voxel remesh, smart UV unwrap, PBR
     texture bake and a before/after report.
 
-New skill: `blender-v6-studio` (13 skills total).
+New skill: `blender-v6-studio` (13 Blender guides).
+
+The 14th skill is **`anime-scenes`** — the free Code Frames anime-landscape skill, bundled with
+its five sub-guides and the full Remotion engine (`skills/anime-scenes/`, MIT). One sentence
+becomes a code-drawn anime scene: 15 tree species, grass, cloth-like bushes, cumulus clouds,
+poles and fences, all in a layered wind.
+
+Fixes: `blender_materialscan` and `blender_photogram` now accept **PNG only** and return a clear
+error for JPG/JPEG input.
 
 ## 5.0.0-beta (2026-12-07)
 

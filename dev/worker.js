@@ -15589,6 +15589,7 @@ async function toolMaterialScan(args, io) {
   const a = args || {};
   const file = String(a.file_path || a.image || a.photo || '').trim();
   if (!file) throw new Error('Provide file_path to a PNG photo to scan into a PBR material.');
+  if (!/\.png$/i.test(file)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + file);
   const bytes = await readBytesForZip(io, file);
   if (!bytes.length) throw new Error('Could not read photo: ' + file);
   const img = decodePngRgba(bytes);
@@ -16314,6 +16315,7 @@ async function toolPhotogram(args, io) {
   const a = args || {};
   const file = String(a.file_path || a.front || a.photo || '').trim();
   if (!file) throw new Error('Provide file_path to a front PNG photo (and optional file_path_side).');
+  if (!/\.png$/i.test(file)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + file);
   const bytes = await readBytesForZip(io, file);
   if (!bytes.length) throw new Error('Could not read photo: ' + file);
   const img = decodePngRgba(bytes);
