@@ -1,12 +1,12 @@
-- **Version:** 6.0.0
+- **Version:** 7.0.0
 
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 6.0.0
-- **Tools:** 85
-- **Skills:** 14 top-level skills + upstream reference material
+- **Version:** 7.0.0
+- **Tools:** 90
+- **Skills:** 15 top-level skills + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
 ## Install
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-6.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-7.0.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -44,43 +44,46 @@ Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and h
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
 
-## What's new in 6.0.0
+## What's new in 7.0.0
 
-Blender Forge 6.0.0 is the rigging, scanning, directing and finishing update on top of
-v6.0.0. Every feature below writes real files — no mock-ups.
+Blender Forge 7.0.0 is the anime, lighting and environment update. Every feature below writes
+real files — no mock-ups.
 
-- **Auto-rig + skeletal animation** (`blender_rig`): humanoid, quadruped or generic bone
-  hierarchies, four-influence skin weights, a real skinned GLB with `JOINTS_0`/`WEIGHTS_0`, and
-  `BF_Idle`, `BF_Walk`, `BF_Run`, `BF_Wave`, `BF_Jump` and `BF_Dance` clips plus `rig.json` and
-  `rig.py`.
-- **Material Scanner** (`blender_materialscan`): turns a PNG photo into a seamless PBR material —
-  albedo, normal, roughness, AO, height and ORM maps, a Blender node script, an MTL, a swatch page
-  and a textured preview sphere.
-- **Scene Director 2.0** (`blender_director`): parses a room prompt into furniture and props,
-  floor-snaps them into a collision-free layout, adds floor/walls, writes individual
-  `assets/*.glb`, a top-down layout render, lights, cameras and `director.json`.
-- **Game Export 2.0** (`blender_gameexport`): Unity Assets folder with editor prefab script,
-  Godot `model.tscn`, Unreal import script, LOD ladder, collision mesh, sockets and `game.json`.
-- **Photo → 3D** (`blender_photogram`): silhouette + optional side-profile visual hull, a closed
-  UV-mapped statue with the source photo as texture, plus STL for printing.
-- **3D Print Pro** (`blender_printpro`): hollowing with drain holes, support pillars, tolerance
-  and print-in-place hinge coupons, per-colour STLs, and multi-part bed packing in 3MF/STL/PNG.
-- **Destruction & Physics Bake** (`blender_destroy`): Voronoi-style shatter, grid slice, bullet
-  holes or drop mode with capped fragments, shard GLBs, `physics-bake.json`, a Blender rigid-body
-  `bake.py` and a rendered GIF.
-- **Shot Sequencer** (`blender_sequencer`): multi-camera shots with Ken Burns moves, crossfades,
-  pixel titles/subtitles, PNG frames, GIF/AVI, a storyboard sheet and `shotlist.json`.
-- **Blender Bridge Add-on** (`blender_addon`): generates an installable Blender 4.2+ add-on ZIP
-  with a Forge sidebar panel, Import Latest/All GLB operators and a Forge material operator.
-- **Model Doctor 2.0** (`blender_retopo`): repair, decimate or voxel remesh, smart UV unwrap,
-  PBR texture bake and a before/after `REPORT.md`.
-- **85 MCP tools**, **51 model families** and **14 skills** (was 75 / 51 / 12).
+- **Anime 3D pack** (`blender_anime`): low-poly anime trees in 15 species (sakura, pine, cedar,
+  birch, maple, oak, willow, palm, bamboo, cypress, poplar, acacia, baobab, dead, bonsai), plus
+  grass, bushes, clouds, poles, fences, groves and mixed packs. Four season palettes, spring
+  blossoms, snow, inverted-hull outlines, toon bands, wind metadata and a `wind.py` that rebuilds
+  the cel materials, outline and looping wind keyframes in Blender.
+- **Live Blender Bridge 2.0** (`blender_bridge`): an installable Blender 4.2+ add-on that watches
+  `~/blender-forge/.forge-bridge/queue` every two seconds, auto-imports GLBs, frames them, adds
+  camera/sun/ground, optionally applies toon materials, renders a PNG and writes
+  `status/<id>.json`. `action:"send"` queues a model; `action:"status"` reads the result.
+- **Toon & Outline Studio** (`blender_toon`): six presets (`anime`, `ghibli`, `shonen`,
+  `cyberpunk`, `pastel`, `manga`) with 2–8 cel bands, inverted-hull outlines, anime sky gradients,
+  speed lines, bloom, ink edges and rim light. Writes `model-toon.glb`, `render-toon.png`,
+  `toon.py` and `toon.json`.
+- **Multi-view Photo → 3D** (`blender_photogram`): front, optional side and optional back PNGs
+  build an asymmetric visual hull. Silhouette hole filling, tiny-island cleanup, a front/back
+  texture atlas, auto-scale from `target_height_m`, decimating quality presets
+  (`draft`/`fast`/`standard`/`high`/`ultra`) and PNG-only guards that reject JPG with a clear error.
+- **Asset Library 2.0** (`blender_library`): a persistent registry at
+  `~/blender-forge/.forge-library/index.json` with mesh-hash duplicate detection, tags,
+  favourites, collections, notes, search, stats, remix/variants, removal and a portable library
+  ZIP. Every generated model is auto-registered best-effort.
+- **Environment Scatter** (`blender_scatter`): one call builds a complete environment — terrain
+  bands, scattered trees/grass/bushes/rocks, a winding path, fence, pond, background hills,
+  clouds and fireflies — in nine biomes (`meadow`, `forest`, `autumn`, `winter`, `desert`,
+  `tropical`, `night`, `mountain`, `cherry`). Writes GLB, preview render, top-down map,
+  `scatter.py` and `scatter.json`.
+- **90 MCP tools**, **51 model families** and **15 skills** (was 85 / 51 / 14).
 
 ## Previous releases
 
-- **v6.0.0** — Blender 5.0 engine update: smooth subdivision, symmetry/mirror, boolean CSG,
-  terrain pro, SVG-to-3D, lithophane, parametric buildings and five model families.
-  **85 MCP tools.**
+- **v6.0.0** — rigging, scanning, directing and finishing update plus the Blender 5.0 engine
+  update: auto-rig, material scanner, Scene Director 2.0, Game Export 2.0, photo-to-3D, 3D Print
+  Pro, destruction bake, shot sequencer, bridge add-on, Model Doctor 2.0, smooth subdivision,
+  symmetry/mirror, boolean CSG, terrain pro, SVG-to-3D, lithophane, parametric buildings and five
+  model families. **85 MCP tools.**
 - **v4.0.0** — next-gen studio expansion: parametric architecture, procedural kits, character and
   vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe
   tools, plus six model families. **68 MCP tools.**
@@ -156,6 +159,11 @@ v6.0.0. Every feature below writes real files — no mock-ups.
 | `blender_sequencer` | Multi-shot camera sequence with titles, PNG frames, GIF/AVI and storyboard. |
 | `blender_addon` | Generate an installable Blender 4.2+ bridge add-on ZIP with a Forge sidebar panel. |
 | `blender_retopo` | Model Doctor 2.0: repair, decimate/remesh, UV unwrap, texture bake and report. |
+| `blender_anime` | Anime 3D pack: 15 tree species, four seasons, grass/bushes/clouds/poles/fences, outlines, wind keyframes and an anime render. |
+| `blender_bridge` | Live Bridge 2.0: watched Blender add-on queue with auto-import, toon pass, render status, `send` and `status` actions. |
+| `blender_toon` | Toon & Outline Studio: six presets, 2–8 cel bands, hull outlines, anime skies, speed lines, bloom and `toon.py`. |
+| `blender_library` | Asset Library 2.0: persistent registry with tags, favourites, collections, duplicate detection, remix, stats and portable ZIP packs. |
+| `blender_scatter` | Environment Scatter: terrain, trees, grass, rocks, path, fence, pond, hills and clouds in nine biomes. |
 | `blender_architecture` | Parametric buildings/interiors/stairs/fences. Actions: building, interior, stairs, fence. |
 | `blender_procedural` | Boolean cutters, ropes/chains, gears, kitbash snaps, caves. Actions: boolean, rope, gear, kitbash, cave. |
 | `blender_character` | Poses, expressions, wardrobe and creature parts. |
@@ -361,6 +369,7 @@ test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
+test/v7.js           v7.0.0 tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter)
 test/render.js       CPU rasterizer for visual checks
 ```
 

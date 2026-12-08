@@ -340,6 +340,9 @@ async function writeModelOutputs(io, model, opts) {
   if (o.export_downloads !== false) {
     downloads = await exportDownloads(io, files, model);
   }
+  if (o.register_library !== false && typeof v7LibraryAutoRegister === 'function') {
+    try { await v7LibraryAutoRegister(io, model, files, dir); } catch (e) { /* library optional */ }
+  }
   return { dir, files, scene, downloads };
 }
 

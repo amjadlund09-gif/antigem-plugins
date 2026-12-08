@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '6.0.0';
+const PLUGIN_VERSION = '7.0.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 

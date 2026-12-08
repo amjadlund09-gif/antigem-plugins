@@ -3,13 +3,13 @@
 **A skills + tools plugin for AntiGem that turns a sentence into real 3D assets on disk** — a
 low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camera move already set up,
 keyframe animation, procedural materials, batch asset packs, game-ready LODs, baked PBR textures and
-share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look — or `smart_smooth:true` (angle-based, sharp edges stay crisp). Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases. **v3.0.0 adds a 50-item studio pack:** 24 new model families, a full world builder, papercraft nets, print checks, mesh repair, model passports, accessibility checks, prompt gallery, model history/remix, 3D text, render queue, USD/USDZ/Minecraft/3MF/AVI export, toon bands, fake AO, voxel/bevel/outline passes, moods, camera waypoints and per-part sub-animations. **v4.0.0 adds the next-gen studio expansion:** parametric architecture, procedural kits, character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe tools, plus six new model families. **v6.0.0 adds the Blender 5.0 engine update:** smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings, plus ladder, bridge, tower, boat and train model families. **v6.0.0 adds ten studio tools:** auto-rig with real skeletal animation and skinned GLB, photo-to-PBR material scanner, Scene Director 2.0 multi-object rooms, Game Export 2.0 for Unity/Godot/Unreal, photo-to-3D statues, 3D Print Pro hollowing/supports/coupons/bed packing, destruction and rigid-body bake, a multi-shot sequencer with titles, a generated Blender bridge add-on and Model Doctor 2.0 retopo/texture bake.
+share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look — or `smart_smooth:true` (angle-based, sharp edges stay crisp). Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases. **v3.0.0 adds a 50-item studio pack:** 24 new model families, a full world builder, papercraft nets, print checks, mesh repair, model passports, accessibility checks, prompt gallery, model history/remix, 3D text, render queue, USD/USDZ/Minecraft/3MF/AVI export, toon bands, fake AO, voxel/bevel/outline passes, moods, camera waypoints and per-part sub-animations. **v4.0.0 adds the next-gen studio expansion:** parametric architecture, procedural kits, character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe tools, plus six new model families. **v6.0.0 adds the Blender 5.0 engine update:** smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings, plus ladder, bridge, tower, boat and train model families. **v6.0.0 adds ten studio tools:** auto-rig with real skeletal animation and skinned GLB, photo-to-PBR material scanner, Scene Director 2.0 multi-object rooms, Game Export 2.0 for Unity/Godot/Unreal, photo-to-3D statues, 3D Print Pro hollowing/supports/coupons/bed packing, destruction and rigid-body bake, a multi-shot sequencer with titles, a generated Blender bridge add-on and Model Doctor 2.0 retopo/texture bake. **v7.0.0 adds the anime and environment update:** a 15-species anime 3D pack with four seasons, toon outlines and wind keyframes; Live Blender Bridge 2.0 with a watched auto-import/render queue; a Toon & Outline Studio with six cel-shading presets and speed lines; multi-view photo-to-3D with front/side/back depth, hole filling, a front/back texture atlas and auto-scale; Asset Library 2.0 with tags, favourites, collections, duplicate detection, remix and portable packs; and one-call Environment Scatter with nine biomes.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-6.0.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-7.0.0-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
-[![Tools](https://img.shields.io/badge/MCP%20tools-85-purple)](./blender-forge/manifest.json)
-[![Skills](https://img.shields.io/badge/skills-14-teal)](./blender-forge/skills)
+[![Tools](https://img.shields.io/badge/MCP%20tools-90-purple)](./blender-forge/manifest.json)
+[![Skills](https://img.shields.io/badge/skills-15-teal)](./blender-forge/skills)
 
 ![A red sports car generated by Blender Forge](docs/blender-forge-car.png)
 
@@ -18,43 +18,46 @@ share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-
 
 ---
 
-## What's new in 6.0.0
+## What's new in 7.0.0
 
-Blender Forge 6.0.0 is the rigging, scanning, directing and finishing update on top of
- v6.0.0 Every feature below writes real files — no mock-ups.
+Blender Forge 7.0.0 is the anime, lighting and environment update. Every feature below writes
+real files — no mock-ups.
 
-- **Auto-rig + skeletal animation** (`blender_rig`): humanoid, quadruped or generic bone
-  hierarchies, four-influence skin weights, a real skinned GLB with `JOINTS_0`/`WEIGHTS_0`, and
-  `BF_Idle`, `BF_Walk`, `BF_Run`, `BF_Wave`, `BF_Jump` and `BF_Dance` clips plus `rig.json` and
-  `rig.py`.
-- **Material Scanner** (`blender_materialscan`): turns a PNG photo into a seamless PBR material —
-  albedo, normal, roughness, AO, height and ORM maps, a Blender node script, an MTL, a swatch page
-  and a textured preview sphere.
-- **Scene Director 2.0** (`blender_director`): parses a room prompt into furniture and props,
-  floor-snaps them into a collision-free layout, adds floor/walls, writes individual
-  `assets/*.glb`, a top-down layout render, lights, cameras and `director.json`.
-- **Game Export 2.0** (`blender_gameexport`): Unity Assets folder with editor prefab script,
-  Godot `model.tscn`, Unreal import script, LOD ladder, collision mesh, sockets and `game.json`.
-- **Photo → 3D** (`blender_photogram`): silhouette + optional side-profile visual hull, a closed
-  UV-mapped statue with the source photo as texture, plus STL for printing.
-- **3D Print Pro** (`blender_printpro`): hollowing with drain holes, support pillars, tolerance
-  and print-in-place hinge coupons, per-colour STLs, and multi-part bed packing in 3MF/STL/PNG.
-- **Destruction & Physics Bake** (`blender_destroy`): Voronoi-style shatter, grid slice, bullet
-  holes or drop mode with capped fragments, shard GLBs, `physics-bake.json`, a Blender rigid-body
-  `bake.py` and a rendered GIF.
-- **Shot Sequencer** (`blender_sequencer`): multi-camera shots with Ken Burns moves, crossfades,
-  pixel titles/subtitles, PNG frames, GIF/AVI, a storyboard sheet and `shotlist.json`.
-- **Blender Bridge Add-on** (`blender_addon`): generates an installable Blender 4.2+ add-on ZIP
-  with a Forge sidebar panel, Import Latest/All GLB operators and a Forge material operator.
-- **Model Doctor 2.0** (`blender_retopo`): repair, decimate or voxel remesh, smart UV unwrap,
-  PBR texture bake and a before/after `REPORT.md`.
-- **85 MCP tools**, **51 model families** and **14 skills** (was 75 / 51 / 12).
+- **Anime 3D pack** (`blender_anime`): low-poly anime trees in 15 species (sakura, pine, cedar,
+  birch, maple, oak, willow, palm, bamboo, cypress, poplar, acacia, baobab, dead, bonsai), plus
+  grass, bushes, clouds, poles, fences, groves and mixed packs. Four season palettes, spring
+  blossoms, snow, inverted-hull outlines, toon bands, wind metadata and a `wind.py` that rebuilds
+  the cel materials, outline and looping wind keyframes in Blender.
+- **Live Blender Bridge 2.0** (`blender_bridge`): an installable Blender 4.2+ add-on that watches
+  `~/blender-forge/.forge-bridge/queue` every two seconds, auto-imports GLBs, frames them, adds
+  camera/sun/ground, optionally applies toon materials, renders a PNG and writes
+  `status/<id>.json`. `action:"send"` queues a model; `action:"status"` reads the result.
+- **Toon & Outline Studio** (`blender_toon`): six presets (`anime`, `ghibli`, `shonen`,
+  `cyberpunk`, `pastel`, `manga`) with 2–8 cel bands, inverted-hull outlines, anime sky gradients,
+  speed lines, bloom, ink edges and rim light. Writes `model-toon.glb`, `render-toon.png`,
+  `toon.py` and `toon.json`.
+- **Multi-view Photo → 3D** (`blender_photogram`): front, optional side and optional back PNGs
+  build an asymmetric visual hull. Silhouette hole filling, tiny-island cleanup, a front/back
+  texture atlas, auto-scale from `target_height_m`, decimating quality presets
+  (`draft`/`fast`/`standard`/`high`/`ultra`) and PNG-only guards that reject JPG with a clear error.
+- **Asset Library 2.0** (`blender_library`): a persistent registry at
+  `~/blender-forge/.forge-library/index.json` with mesh-hash duplicate detection, tags,
+  favourites, collections, notes, search, stats, remix/variants, removal and a portable library
+  ZIP. Every generated model is auto-registered best-effort.
+- **Environment Scatter** (`blender_scatter`): one call builds a complete environment — terrain
+  bands, scattered trees/grass/bushes/rocks, a winding path, fence, pond, background hills,
+  clouds and fireflies — in nine biomes (`meadow`, `forest`, `autumn`, `winter`, `desert`,
+  `tropical`, `night`, `mountain`, `cherry`). Writes GLB, preview render, top-down map,
+  `scatter.py` and `scatter.json`.
+- **90 MCP tools**, **51 model families** and **15 skills** (was 85 / 51 / 14).
 
 ## Previous releases
 
-- **v6.0.0** (2026-12-07) — Blender 5.0 engine update: smooth subdivision, symmetry/mirror,
-  boolean CSG, terrain pro, SVG-to-3D, lithophane, parametric buildings and five model families.
-  **85 MCP tools.**
+- **v6.0.0** (2026-12-07) — rigging, scanning, directing and finishing update plus the Blender 5.0
+  engine update: auto-rig, material scanner, Scene Director 2.0, Game Export 2.0, photo-to-3D,
+  3D Print Pro, destruction bake, shot sequencer, bridge add-on, Model Doctor 2.0, smooth
+  subdivision, symmetry/mirror, boolean CSG, terrain pro, SVG-to-3D, lithophane, parametric
+  buildings and five model families. **85 MCP tools.**
 - **v4.0.0** (2026-12-06) — next-gen studio expansion: parametric architecture, procedural kits,
   character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels,
   panel and recipe tools, plus six model families. **68 MCP tools.**
@@ -80,7 +83,7 @@ Blender Forge 6.0.0 is the rigging, scanning, directing and finishing update on 
 
 ### From the release ZIP
 
-1. Download [`blender-forge-6.0.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v6.0.0/blender-forge-6.0.0.zip).
+1. Download [`blender-forge-7.0.0.zip`](https://github.com/amjadlund09-gif/antigem-plugins/releases/download/v7.0.0/blender-forge-7.0.0.zip).
 2. AntiGem → **Settings → Custom AntiGem Plugins → Install ZIP**.
 3. Choose a folder name, enable the plugin, and add its MCP connection if it is not added automatically.
 
@@ -521,8 +524,9 @@ dev/test/v25.js          Deca Pack 2 tests (composite, panorama, wave, globe, co
 dev/test/v26.js          smart smooth tests
 dev/test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 dev/test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
-dev test v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
+dev/test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
 dev/test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
+dev/test/v7.js           v7.0.0 tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter)
 dev/test/render.js       CPU rasterizer for visual checks
 dev/package.py           validates the plugin and builds the release ZIP
 ```

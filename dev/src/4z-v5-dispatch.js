@@ -17,7 +17,12 @@ const V5_TOOL_TABLE = {
   blender_destroy: toolDestroy,
   blender_sequencer: toolSequencer,
   blender_addon: toolAddon,
-  blender_retopo: toolRetopo
+  blender_retopo: toolRetopo,
+  blender_anime: toolAnime,
+  blender_bridge: toolBridge,
+  blender_toon: toolToon,
+  blender_library: toolLibrary,
+  blender_scatter: toolScatter
 };
 
 async function runTool(name, args, io) {

@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '6.0.0';
+const PLUGIN_VERSION = '7.0.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -16250,26 +16250,32 @@ function v6PhotoDepthProfile(mask, imgW, imgH, n, depthRatio) {
   return depths;
 }
 
-function v6BuildPhotoModel(grid, n, widthM, depths, textureImg, name) {
+function v6BuildPhotoModel(grid, n, widthM, depths, textureImg, name, opts) {
+  const o = opts || {};
   const cell = widthM / n;
+  const atlas = !!o.atlas;
   const positions = [], normals = [], uvs = [], indices = [];
   const front = new Int32Array(n * n).fill(-1);
   const back = new Int32Array(n * n).fill(-1);
   const idx = (x, y) => y * n + x;
-  const depthAt = (y) => Math.max(0.01, depths[clamp(y, 0, n - 1)] * widthM * 0.5);
+  const frontDepthAt = (y) => Math.max(0.01, depths[clamp(y, 0, n - 1)] * widthM * 0.5);
+  const backDepthAt = (y) => Math.max(0.01, (o.backDepths ? o.backDepths[clamp(y, 0, n - 1)] : depths[clamp(y, 0, n - 1)]) * widthM * 0.5);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const wx = (x - n / 2 + 0.5) * cell;
       const wy = (n / 2 - y - 0.5) * cell;
-      const d = depthAt(y);
+      const d = frontDepthAt(y), db = backDepthAt(y);
+      const u = round((x + 0.5) / n, 5);
+      const vFront = atlas ? round(0.5 + (1 - (y + 0.5) / n) * 0.5, 5) : round(1 - (y + 0.5) / n, 5);
+      const vBack = atlas ? round((1 - (y + 0.5) / n) * 0.5, 5) : round(1 - (y + 0.5) / n, 5);
       front[idx(x, y)] = positions.length / 3;
       positions.push(round(wx, 5), round(wy, 5), round(d, 5));
       normals.push(0, 0, 1);
-      uvs.push(round((x + 0.5) / n, 5), round(1 - (y + 0.5) / n, 5));
+      uvs.push(u, vFront);
       back[idx(x, y)] = positions.length / 3;
-      positions.push(round(wx, 5), round(wy, 5), round(-d, 5));
+      positions.push(round(wx, 5), round(wy, 5), round(-db, 5));
       normals.push(0, 0, -1);
-      uvs.push(round((x + 0.5) / n, 5), round(1 - (y + 0.5) / n, 5));
+      uvs.push(u, vBack);
     }
   }
   const quad = (a, b, c, d) => { indices.push(a, b, c, a, c, d); };
@@ -16311,34 +16317,189 @@ function v6BuildPhotoModel(grid, n, widthM, depths, textureImg, name) {
   return model;
 }
 
+function v7PhotoFillHoles(mask, w, h) {
+  const n = w * h;
+  const outside = new Uint8Array(n);
+  const stack = [];
+  const push = (i) => { if (!outside[i] && !mask[i]) { outside[i] = 1; stack.push(i); } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (stack.length) {
+    const i = stack.pop();
+    const x = i % w, y = (i / w) | 0;
+    if (x > 0) push(i - 1);
+    if (x < w - 1) push(i + 1);
+    if (y > 0) push(i - w);
+    if (y < h - 1) push(i + w);
+  }
+  let filled = 0;
+  for (let i = 0; i < n; i++) {
+    if (!mask[i] && !outside[i]) { mask[i] = 1; filled++; }
+  }
+  return filled;
+}
+
+function v7PhotoCleanGrid(grid, n, minCells) {
+  const seen = new Uint8Array(n * n);
+  let removed = 0;
+  const limit = Math.max(3, Math.round(minCells || n * n * 0.002));
+  for (let start = 0; start < n * n; start++) {
+    if (!grid[start] || seen[start]) continue;
+    const cells = [];
+    const stack = [start];
+    seen[start] = 1;
+    while (stack.length) {
+      const i = stack.pop();
+      cells.push(i);
+      const x = i % n, y = (i / n) | 0;
+      if (x > 0 && grid[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; stack.push(i - 1); }
+      if (x < n - 1 && grid[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; stack.push(i + 1); }
+      if (y > 0 && grid[i - n] && !seen[i - n]) { seen[i - n] = 1; stack.push(i - n); }
+      if (y < n - 1 && grid[i + n] && !seen[i + n]) { seen[i + n] = 1; stack.push(i + n); }
+    }
+    if (cells.length < limit) {
+      for (const i of cells) grid[i] = 0;
+      removed += cells.length;
+    }
+  }
+  return removed;
+}
+
+function v7PhotoSquare(img, size) {
+  const out = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const sy = Math.min(img.height - 1, Math.floor(y / size * img.height));
+    for (let x = 0; x < size; x++) {
+      const sx = Math.min(img.width - 1, Math.floor(x / size * img.width));
+      const si = (sy * img.width + sx) * 4, di = (y * size + x) * 4;
+      out[di] = img.rgba[si]; out[di + 1] = img.rgba[si + 1];
+      out[di + 2] = img.rgba[si + 2]; out[di + 3] = 255;
+    }
+  }
+  return { width: size, height: size, rgba: out };
+}
+
+function v7PhotoAtlas(frontImg, backImg, size) {
+  const f = v7PhotoSquare(frontImg, size);
+  const b = v7PhotoSquare(backImg, size);
+  const w = size, h = size * 2;
+  const rgba = new Uint8Array(w * h * 4);
+  rgba.set(f.rgba, 0);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const si = (y * size + (size - 1 - x)) * 4;
+      const di = ((size + y) * size + x) * 4;
+      rgba[di] = b.rgba[si]; rgba[di + 1] = b.rgba[si + 1];
+      rgba[di + 2] = b.rgba[si + 2]; rgba[di + 3] = 255;
+    }
+  }
+  return { width: w, height: h, rgba };
+}
+
+function v7PhotoQuality(a) {
+  const q = String(a.quality || 'standard').toLowerCase();
+  const preset = {
+    draft: 40, fast: 48, standard: 64, high: 96, ultra: 128
+  }[q];
+  let n = clamp(Math.round(Number(a.resolution) || preset || 64), 24, 128);
+  const decimate = v6Num(a.decimate, 0, 0, 0.75);
+  if (decimate > 0) n = Math.max(24, Math.round(n * (1 - decimate)));
+  return { quality: q, n, decimate };
+}
+
 async function toolPhotogram(args, io) {
   const a = args || {};
   const file = String(a.file_path || a.front || a.photo || '').trim();
-  if (!file) throw new Error('Provide file_path to a front PNG photo (and optional file_path_side).');
+  if (!file) throw new Error('Provide file_path to a front PNG photo (and optional file_path_side / file_path_back).');
   if (!/\.png$/i.test(file)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + file);
+  const sideFile = String(a.file_path_side || a.side || '').trim();
+  const backFile = String(a.file_path_back || a.back || '').trim();
+  for (const p of [sideFile, backFile]) {
+    if (p && !/\.png$/i.test(p)) throw new Error('Photo must be a PNG file (JPEG decoding is not supported): ' + p);
+  }
   const bytes = await readBytesForZip(io, file);
   if (!bytes.length) throw new Error('Could not read photo: ' + file);
   const img = decodePngRgba(bytes);
-  const mask = v6PhotoMask(img);
-  const n = clamp(Math.round(Number(a.resolution) || 64), 24, 128);
-  const grid = v6PhotoGrid(img, mask, n);
-  let depths;
-  const sideFile = String(a.file_path_side || a.side || '').trim();
+  let sideImg = null, backImg = null;
   if (sideFile) {
     const sideBytes = await readBytesForZip(io, sideFile);
-    const sideImg = decodePngRgba(sideBytes);
-    const sideMask = v6PhotoMask(sideImg);
-    depths = v6PhotoDepthProfile(sideMask, sideImg.width, sideImg.height, n, v6Num(a.depth_ratio, 1.0, 0.2, 3));
-  } else {
-    depths = v6PhotoDepthProfile(mask, img.width, img.height, n, v6Num(a.depth_ratio, 0.62, 0.2, 3));
+    if (!sideBytes.length) throw new Error('Could not read side photo: ' + sideFile);
+    sideImg = decodePngRgba(sideBytes);
   }
-  const widthM = v6Num(a.width_m || a.width, 1, 0.05, 20);
-  const texture = v6ResizeRgba(img, clamp(Math.round(Number(a.texture_size) || 768), 256, 1536));
-  const model = v6BuildPhotoModel(grid.grid, n, widthM, depths, texture, v6Str(a.name, titleCase(file.split('/').pop().replace(/\.[^.]+$/, '')) + ' Photo 3D'));
+  if (backFile) {
+    const backBytes = await readBytesForZip(io, backFile);
+    if (!backBytes.length) throw new Error('Could not read back photo: ' + backFile);
+    backImg = decodePngRgba(backBytes);
+  }
+
+  const quality = v7PhotoQuality(a);
+  const n = quality.n;
+  const mask = v6PhotoMask(img);
+  const fillHoles = a.fill_holes !== false;
+  const holesFilled = fillHoles ? v7PhotoFillHoles(mask, img.width, img.height) : 0;
+  const grid = v6PhotoGrid(img, mask, n);
+  const cleanup = a.cleanup !== false;
+  const islandsRemoved = cleanup ? v7PhotoCleanGrid(grid.grid, n, a.min_island_cells) : 0;
+
+  const frontProfile = v6PhotoDepthProfile(mask, img.width, img.height, n, 1);
+  let backProfile = null;
+  if (backImg) {
+    const backMask = v6PhotoMask(backImg);
+    if (fillHoles) v7PhotoFillHoles(backMask, backImg.width, backImg.height);
+    backProfile = v6PhotoDepthProfile(backMask, backImg.width, backImg.height, n, 1);
+  }
+  const depthRatio = v6Num(a.depth_ratio, sideImg ? 1.0 : 0.62, 0.2, 3);
+  const depths = new Float32Array(n);
+  const backDepths = new Float32Array(n);
+  let depthSource = backProfile ? 'front+back' : 'front';
+  if (sideImg) {
+    const sideMask = v6PhotoMask(sideImg);
+    if (fillHoles) v7PhotoFillHoles(sideMask, sideImg.width, sideImg.height);
+    const sideProfile = v6PhotoDepthProfile(sideMask, sideImg.width, sideImg.height, n, depthRatio);
+    for (let i = 0; i < n; i++) {
+      const f = Math.max(0.001, frontProfile[i]);
+      const b = backProfile ? Math.max(0.001, backProfile[i]) : f;
+      const total = sideProfile[i];
+      depths[i] = total * (f / (f + b));
+      backDepths[i] = total * (b / (f + b));
+    }
+    depthSource = backProfile ? 'front+side+back' : 'front+side';
+  } else if (backProfile) {
+    for (let i = 0; i < n; i++) {
+      depths[i] = frontProfile[i] * depthRatio;
+      backDepths[i] = backProfile[i] * depthRatio;
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      depths[i] = frontProfile[i] * depthRatio;
+      backDepths[i] = depths[i];
+    }
+  }
+
+  const cropAspect = grid.crop.width / Math.max(1, grid.crop.height);
+  let widthM, autoScaled = false;
+  if (a.width_m != null || a.width != null) {
+    widthM = v6Num(a.width_m || a.width, 1, 0.05, 20);
+  } else {
+    const targetHeight = v6Num(a.target_height_m, 1.75, 0.2, 10);
+    widthM = clamp(targetHeight * cropAspect, 0.05, 20);
+    autoScaled = true;
+  }
+
+  const textureSize = clamp(Math.round(Number(a.texture_size) || 768), 256, 1536);
+  const atlas = !!backImg;
+  const frontTexture = v6ResizeRgba(img, textureSize);
+  const texture = atlas
+    ? v7PhotoAtlas(img, backImg, Math.min(textureSize, 1024))
+    : frontTexture;
+  const model = v6BuildPhotoModel(grid.grid, n, widthM, depths, texture,
+    v6Str(a.name, titleCase(file.split('/').pop().replace(/\.[^.]+$/, '')) + ' Photo 3D'),
+    { backDepths, atlas });
   const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
   const fin = await v6Finish(io, a, model, 'photogram', {
-    source: file, side_source: sideFile || null, grid: n,
-    width_m: widthM, texture: [texture.width, texture.height],
+    source: file, side_source: sideFile || null, back_source: backFile || null, grid: n,
+    width_m: widthM, auto_scaled: autoScaled, texture: [texture.width, texture.height],
+    depth_source: depthSource, holes_filled: holesFilled, islands_removed: islandsRemoved,
     triangles: model.triangles
   });
   const texturePng = rEncodePNG(texture.width, texture.height, texture.rgba);
@@ -16348,36 +16509,77 @@ async function toolPhotogram(args, io) {
   }));
   let coverage = 0;
   for (let i = 0; i < grid.grid.length; i++) coverage += grid.grid[i];
+  let maxDepth = 0, minDepth = Infinity;
+  for (let i = 0; i < n; i++) {
+    const total = depths[i] + backDepths[i];
+    if (total > maxDepth) maxDepth = total;
+    if (total < minDepth) minDepth = total;
+  }
+  if (!Number.isFinite(minDepth)) minDepth = 0;
   fin.files.photo3d_json = await v6WriteJson(io, dir + '/photo3d.json', {
-    format: 'blender-forge-photo3d', version: 1, plugin_version: PLUGIN_VERSION,
+    format: 'blender-forge-photo3d', version: 2, plugin_version: PLUGIN_VERSION,
     name: model.name, created_at: timestamp(),
-    source: file, side_source: sideFile || null,
-    crop: grid.crop, grid: n, width_m: widthM,
+    source: file, side_source: sideFile || null, back_source: backFile || null,
+    views: [file, sideFile, backFile].filter(Boolean).length,
+    depth_source: depthSource,
+    crop: grid.crop, grid: n, quality: quality.quality, decimate: quality.decimate,
+    width_m: round(widthM, 4), auto_scaled: autoScaled,
     coverage: round(coverage / (n * n), 3),
-    depth: { min_m: round(Math.min.apply(null, Array.from(depths)) * widthM * 0.5, 4), max_m: round(Math.max.apply(null, Array.from(depths)) * widthM * 0.5, 4) },
-    texture: 'texture.png', textured_glb: 'model-textured.glb'
+    cleanup: { enabled: cleanup, islands_removed: islandsRemoved },
+    fill_holes: { enabled: fillHoles, pixels_filled: holesFilled },
+    depth: { min_m: round(minDepth * widthM * 0.5, 4), max_m: round(maxDepth * widthM * 0.5, 4) },
+    texture: atlas ? 'texture.png (front/back atlas)' : 'texture.png',
+    textured_glb: 'model-textured.glb'
   });
+  fin.files.photo_readme = await writeText(io, dir + '/README-PHOTO3D.txt', [
+    'BLENDER FORGE — MULTI-VIEW PHOTO TO 3D',
+    '='.repeat(48), '',
+    'Front   : ' + file,
+    'Side    : ' + (sideFile || 'not supplied'),
+    'Back    : ' + (backFile || 'not supplied'),
+    'Depth   : ' + depthSource,
+    'Grid    : ' + n + ' x ' + n + ' · ' + model.triangles + ' triangles',
+    'Width   : ' + widthM.toFixed(3) + ' m' + (autoScaled ? ' (auto from height)' : ''),
+    'Holes   : ' + holesFilled + ' mask pixels filled · islands removed: ' + islandsRemoved,
+    'Texture : ' + (atlas ? 'front/back atlas ' : 'front ') + texture.width + 'x' + texture.height,
+    '', 'FILES',
+    '  model-textured.glb  Closed photo statue with projected texture.',
+    '  model.glb           Untextured geometry (STL-friendly).',
+    '  model.stl           Print-ready mesh.',
+    '  texture.png         Front/back texture atlas.',
+    '  photo3d.json        Sources, depth profile and cleanup stats.',
+    '', 'USAGE',
+    '  Open model-textured.glb in Blender/Godot/Unity/Three.js, or slice model.stl.',
+    '  Add file_path_side for depth and file_path_back for a real back texture.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
   fin.files.photo_html = await writeText(io, dir + '/photo.html', [
     '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(model.name) + '</title>',
     '<style>body{background:#101318;color:#e8eef6;font:14px system-ui;margin:24px;text-align:center}',
     'img{max-width:420px;border-radius:10px;border:1px solid #2b3442}code{color:#ffb26b}</style></head><body>',
     '<h1>' + escapeHtml(model.name) + '</h1>',
-    '<p>Grid ' + n + '×' + n + ' · ' + model.triangles + ' triangles · width ' + widthM + ' m</p>',
+    '<p>Grid ' + n + '×' + n + ' · ' + model.triangles + ' triangles · width ' + widthM.toFixed(2) + ' m</p>',
+    '<p>Views: front' + (sideFile ? ' + side' : '') + (backFile ? ' + back' : '') + ' · depth: ' + depthSource + '</p>',
     '<p><img src="data:image/png;base64,' + bytesToBase64(texturePng) + '"></p>',
     '<p>Open <code>model-textured.glb</code> or <code>model.glb</code> in Blender/Godot/Unity.</p>',
     '</body></html>'
   ].join('\n'));
-  return v6Result('blender_photogram', model, fin, {
+  const res = v6Result('blender_photogram', model, fin, {
     photo3d: {
-      grid: n, width_m: widthM, triangles: model.triangles,
-      coverage: round(coverage / (n * n), 3),
+      grid: n, width_m: round(widthM, 3), auto_scaled: autoScaled,
+      triangles: model.triangles, coverage: round(coverage / (n * n), 3),
+      views: [file, sideFile, backFile].filter(Boolean).length,
+      depth_source: depthSource, holes_filled: holesFilled,
+      islands_removed: islandsRemoved, quality: quality.quality,
       textured_glb: fin.files.model_textured_glb, texture: fin.files.texture_png
     }
   }, [
-    'Open model-textured.glb for the photo-textured statue, or model.stl for printing.',
-    'Add file_path_side (a side silhouette) for a more accurate depth profile.',
-    'Increase resolution to 96-128 for finer silhouettes (more triangles).'
+    'Open model-textured.glb for the multi-view photo statue, or model.stl for printing.',
+    'Add file_path_side for depth and file_path_back for a front/back texture atlas.',
+    'Use quality:"draft"|"high"|"ultra", or decimate:0.35 to reduce triangles.'
   ]);
+  res.version = V7_VERSION;
+  return res;
 }
 /* ===== 49f-v6-printpro.js ===== */
 
@@ -17558,7 +17760,12 @@ const V5_TOOL_TABLE = {
   blender_destroy: toolDestroy,
   blender_sequencer: toolSequencer,
   blender_addon: toolAddon,
-  blender_retopo: toolRetopo
+  blender_retopo: toolRetopo,
+  blender_anime: toolAnime,
+  blender_bridge: toolBridge,
+  blender_toon: toolToon,
+  blender_library: toolLibrary,
+  blender_scatter: toolScatter
 };
 
 async function runTool(name, args, io) {
@@ -17907,6 +18114,9 @@ async function writeModelOutputs(io, model, opts) {
   let downloads = null;
   if (o.export_downloads !== false) {
     downloads = await exportDownloads(io, files, model);
+  }
+  if (o.register_library !== false && typeof v7LibraryAutoRegister === 'function') {
+    try { await v7LibraryAutoRegister(io, model, files, dir); } catch (e) { /* library optional */ }
   }
   return { dir, files, scene, downloads };
 }
@@ -20700,6 +20910,3197 @@ async function runToolBase(name, args, io) {
   }
 }
 
+/* ===== 51-v7-core.js ===== */
+
+/* Blender Forge v7 shared helpers: a small low-poly mesh builder, curved
+   tubes/blades for vegetation, season palettes and model utilities used by
+   the anime, toon, scatter, library and bridge tools. */
+
+const V7_VERSION = '7.0.0';
+
+function v7Num(v, def, lo, hi) {
+  const n = Number(v);
+  const x = Number.isFinite(n) ? n : def;
+  return clamp(x, lo, hi);
+}
+function v7Str(v, def) {
+  const s = String(v == null ? '' : v).trim();
+  return s || def || '';
+}
+function v7Bool(v, def) {
+  if (v == null) return !!def;
+  return v === true || v === 'true' || v === 1 || v === '1' || v === 'yes' || v === 'on';
+}
+function v7Rng(seed) { return mulberry32(packHashSeed(seed == null ? 'forge-v7' : seed)); }
+function v7Pick(rnd, list) { return list[Math.floor(rnd() * list.length) % list.length]; }
+function v7Jitter(rnd, amount) { return (rnd() * 2 - 1) * amount; }
+
+/* ------------------------------------------------------------- mesh builder */
+
+class V7Builder {
+  constructor() { this.items = []; }
+  mesh(name, color, opts) {
+    const m = new Mesh(name);
+    this.items.push({ name: String(name), color: color || '#B8C2CF', opts: opts || {}, m });
+    return m;
+  }
+  pushMesh(name, color, m, opts) {
+    if (!m || !m.idx.length) return;
+    this.items.push({ name: String(name), color: color || '#B8C2CF', opts: opts || {}, m });
+  }
+  box(name, color, center, size, rot, opts) {
+    const m = this.mesh(name, color, opts);
+    addBox(m, center, size, rot);
+    return m;
+  }
+  cyl(name, color, center, radius, height, axis, segments, opts) {
+    const m = this.mesh(name, color, opts);
+    addCylinder(m, center, radius, height, axis, segments, opts);
+    return m;
+  }
+  sphere(name, color, center, radius, segments, rings, opts) {
+    const m = this.mesh(name, color, opts);
+    addSphere(m, center, radius, segments, rings, opts);
+    return m;
+  }
+  tube(name, color, p0, p1, r0, r1, segments, opts) {
+    const m = this.mesh(name, color, opts);
+    v7TubeMesh(m, p0, p1, r0, r1, segments, opts);
+    return m;
+  }
+  blade(name, color, base, tip, width, side, opts) {
+    const m = this.mesh(name, color, opts);
+    v7BladeMesh(m, base, tip, width, side || [1, 0, 0]);
+    return m;
+  }
+  quad(name, color, a, b, c, d, opts) {
+    const m = this.mesh(name, color, opts);
+    v7DoubleQuad(m, a, b, c, d);
+    return m;
+  }
+  finish(name, extra) {
+    const groups = [];
+    const byName = new Map();
+    for (const it of this.items) {
+      if (!it.m || !it.m.idx.length) continue;
+      let g = byName.get(it.name);
+      if (!g) {
+        g = {
+          name: it.name,
+          color: it.opts.color || it.color,
+          metallic: it.opts.metallic == null ? 0.05 : it.opts.metallic,
+          roughness: it.opts.roughness == null ? 0.78 : it.opts.roughness,
+          emissive: it.opts.emissive || 0,
+          alpha: it.opts.alpha == null ? 1 : it.opts.alpha,
+          procedural: null,
+          positions: [], normals: [], indices: []
+        };
+        byName.set(it.name, g);
+        groups.push(g);
+      }
+      const off = g.positions.length / 3;
+      for (let i = 0; i < it.m.pos.length; i++) g.positions.push(it.m.pos[i]);
+      for (let i = 0; i < it.m.nrm.length; i++) g.normals.push(it.m.nrm[i]);
+      for (let i = 0; i < it.m.idx.length; i++) g.indices.push(off + it.m.idx[i]);
+    }
+    if (!groups.length) {
+      const m = new Mesh('default');
+      addBox(m, [0, 0.5, 0], [1, 1, 1]);
+      groups.push({
+        name: 'default', color: '#B8C2CF', metallic: 0.05, roughness: 0.8, emissive: 0,
+        alpha: 1, procedural: null, positions: m.pos, normals: m.nrm, indices: m.idx
+      });
+    }
+    const model = v6ModelFromGroups(name || 'Forge v7 Asset', groups, extra || {});
+    model.kind = (extra && extra.kind) || 'anime';
+    model.style = (extra && extra.style) || 'anime';
+    return model;
+  }
+}
+
+function v7TubeMesh(m, p0, p1, r0, r1, segments, opts) {
+  const o = opts || {};
+  const seg = clamp(Math.round(segments || 7), 4, 24);
+  const a = [p0[0], p0[1], p0[2]], b = [p1[0], p1[1], p1[2]];
+  const axis = vNorm(vSub(b, a));
+  const helper = Math.abs(axis[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+  const u = vNorm(vCross(helper, axis));
+  const v = vNorm(vCross(axis, u));
+  const ring = (p, radius) => {
+    const out = [];
+    for (let i = 0; i < seg; i++) {
+      const ang = (i / seg) * Math.PI * 2;
+      const dir = vAdd(vMul(u, Math.cos(ang)), vMul(v, Math.sin(ang)));
+      out.push({ p: vAdd(p, vMul(dir, radius)), n: vNorm(dir) });
+    }
+    return out;
+  };
+  const A = ring(a, r0), B = ring(b, r1);
+  for (let i = 0; i < seg; i++) {
+    const j = (i + 1) % seg;
+    m.quadN(A[i].p, A[j].p, B[j].p, B[i].p, A[i].n, A[j].n, B[j].n, B[i].n);
+  }
+  if (r0 > 0.0001) {
+    const n0 = vMul(axis, -1);
+    for (let i = 0; i < seg; i++) m.triN(a, A[(i + 1) % seg].p, A[i].p, n0, n0, n0);
+  }
+  if (r1 > 0.0001) {
+    const n1 = axis;
+    for (let i = 0; i < seg; i++) m.triN(b, B[i].p, B[(i + 1) % seg].p, n1, n1, n1);
+  }
+}
+
+function v7BladeMesh(m, base, tip, width, side) {
+  const s = vNorm(side || [1, 0, 0]);
+  const mid = [
+    (base[0] + tip[0]) * 0.5 + s[0] * width * 0.18,
+    (base[1] + tip[1]) * 0.5 + s[1] * width * 0.18,
+    (base[2] + tip[2]) * 0.5 + s[2] * width * 0.18
+  ];
+  const leftBase = vAdd(base, vMul(s, width * 0.5));
+  const rightBase = vSub(base, vMul(s, width * 0.5));
+  const leftMid = vAdd(mid, vMul(s, width * 0.35));
+  const rightMid = vSub(mid, vMul(s, width * 0.35));
+  const n = vNorm(vCross(vSub(tip, base), vSub(leftBase, base)));
+  m.triN(leftBase, rightBase, leftMid, n, n, n);
+  m.triN(rightBase, rightMid, leftMid, n, n, n);
+  m.triN(leftMid, rightMid, tip, n, n, n);
+  // Reverse winding so the blade is visible from both sides in glTF viewers.
+  const nn = vMul(n, -1);
+  m.triN(rightBase, leftBase, leftMid, nn, nn, nn);
+  m.triN(rightMid, rightBase, leftMid, nn, nn, nn);
+  m.triN(rightMid, leftMid, tip, nn, nn, nn);
+}
+
+function v7DoubleQuad(m, a, b, c, d) {
+  const n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+  m.quadN(a, b, c, d, n, n, n, n);
+  const nn = vMul(n, -1);
+  m.quadN(d, c, b, a, nn, nn, nn, nn);
+}
+
+/* --------------------------------------------------------------- palettes */
+
+const V7_SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+
+const V7_SEASON_PALETTES = {
+  spring: {
+    label: 'Spring', sky: 'pastel', grass: '#7BC96F', grass2: '#A8D672', dirt: '#B08968',
+    leaf: ['#F2A7C3', '#F7C8D8', '#E87FA8'], leaf2: ['#7BC96F', '#A8D672'], blossom: '#FFD9E8',
+    trunk: '#6B4A32', snow: '#F4F7FB', water: '#6EC6E8'
+  },
+  summer: {
+    label: 'Summer', sky: 'day', grass: '#2E9E5B', grass2: '#55C567', dirt: '#9C7A4F',
+    leaf: ['#2F9E44', '#1F7A33', '#55C567'], leaf2: ['#2E8B57', '#3FAE63'], blossom: '#F2E86D',
+    trunk: '#6B4A32', snow: '#F4F7FB', water: '#38BDF8'
+  },
+  autumn: {
+    label: 'Autumn', sky: 'sunset', grass: '#8FA34A', grass2: '#C9B458', dirt: '#B07A3E',
+    leaf: ['#E07A2E', '#C94C2A', '#F2C14E'], leaf2: ['#D9822B', '#B23A2E'], blossom: '#F2C14E',
+    trunk: '#5A3A24', snow: '#F4F7FB', water: '#4AA3C7'
+  },
+  winter: {
+    label: 'Winter', sky: 'storm', grass: '#DCE6EE', grass2: '#F2F6FA', dirt: '#8A7A6A',
+    leaf: ['#4A6B57', '#31513F', '#DCE6EE'], leaf2: ['#3C5A49', '#587A65'], blossom: '#F4F7FB',
+    trunk: '#5A4232', snow: '#F4F7FB', water: '#9CC7DE'
+  }
+};
+
+function v7SeasonInfo(value, prompt) {
+  const text = String(prompt || '').toLowerCase();
+  let id = String(value || '').trim().toLowerCase();
+  if (!V7_SEASON_PALETTES[id]) {
+    if (/\b(winter|snow|christmas|barf|thand)\b/.test(text)) id = 'winter';
+    else if (/\b(autumn|fall|maple|orange leaves|patjhad)\b/.test(text)) id = 'autumn';
+    else if (/\b(spring|sakura|cherry|blossom|bahaar)\b/.test(text)) id = 'spring';
+    else id = 'summer';
+  }
+  return { id, label: V7_SEASON_PALETTES[id].label, palette: V7_SEASON_PALETTES[id] };
+}
+
+/* --------------------------------------------------------------- trees */
+
+const V7_TREE_SPECIES = {
+  sakura: {
+    label: 'Sakura Cherry', form: 'round', height: [2.6, 4.4], trunk: 0.17, spread: 1.45,
+    leaf: ['#F2A7C3', '#F7C8D8', '#E87FA8'], flower: true, blurb: 'pink cherry blossom crown'
+  },
+  pine: {
+    label: 'Pine', form: 'conifer', height: [3.2, 6.4], trunk: 0.18, spread: 1.15,
+    leaf: ['#1F5E3D', '#2E7D4F', '#3C8F5C'], blurb: 'layered evergreen cone'
+  },
+  cedar: {
+    label: 'Cedar', form: 'conifer', height: [4.0, 7.0], trunk: 0.22, spread: 1.30,
+    leaf: ['#24523A', '#2F6B47', '#3D7C54'], blurb: 'tall layered cedar'
+  },
+  birch: {
+    label: 'Birch', form: 'column', height: [3.0, 5.4], trunk: 0.12, spread: 0.85,
+    leaf: ['#8FD06A', '#B5DD7E', '#6FB84F'], trunkColor: '#E8E2D0', blurb: 'white bark and airy leaves'
+  },
+  maple: {
+    label: 'Maple', form: 'round', height: [2.8, 4.8], trunk: 0.18, spread: 1.55,
+    leaf: ['#D94F2B', '#E07A2E', '#F2C14E'], autumnLeaf: ['#C62828', '#E53935', '#F57C00'], blurb: 'broad red-orange crown'
+  },
+  oak: {
+    label: 'Oak', form: 'round', height: [3.2, 5.6], trunk: 0.26, spread: 1.85,
+    leaf: ['#2F7D32', '#3E9B4F', '#5AAE5E'], blurb: 'wide sturdy oak'
+  },
+  willow: {
+    label: 'Willow', form: 'willow', height: [3.0, 5.2], trunk: 0.20, spread: 1.60,
+    leaf: ['#7CB342', '#9CCC65', '#558B2F'], blurb: 'drooping willow strands'
+  },
+  palm: {
+    label: 'Palm', form: 'palm', height: [3.4, 5.8], trunk: 0.16, spread: 1.90,
+    leaf: ['#2E9E5B', '#55C567', '#1F7A33'], blurb: 'curved trunk with fronds'
+  },
+  bamboo: {
+    label: 'Bamboo', form: 'bamboo', height: [3.5, 6.0], trunk: 0.06, spread: 0.70,
+    leaf: ['#65A30D', '#84CC16', '#A3E635'], trunkColor: '#7A9A3A', blurb: 'thin bamboo culms'
+  },
+  cypress: {
+    label: 'Cypress', form: 'column', height: [4.0, 7.5], trunk: 0.16, spread: 0.75,
+    leaf: ['#1F4D36', '#2E6B48', '#3D7C54'], blurb: 'tall narrow cypress'
+  },
+  poplar: {
+    label: 'Poplar', form: 'column', height: [4.0, 7.0], trunk: 0.17, spread: 0.90,
+    leaf: ['#4CAF50', '#66BB6A', '#81C784'], blurb: 'upright poplar'
+  },
+  acacia: {
+    label: 'Acacia', form: 'flat', height: [2.8, 4.6], trunk: 0.18, spread: 2.10,
+    leaf: ['#558B2F', '#689F38', '#7CB342'], blurb: 'flat umbrella canopy'
+  },
+  baobab: {
+    label: 'Baobab', form: 'baobab', height: [3.0, 5.0], trunk: 0.48, spread: 1.25,
+    leaf: ['#4E7A3A', '#5F8F45', '#6FA050'], blurb: 'fat trunk and small crown'
+  },
+  dead: {
+    label: 'Dead Tree', form: 'bare', height: [2.6, 5.4], trunk: 0.19, spread: 1.25,
+    leaf: ['#6B4A32', '#5A3A24', '#8A6A4A'], blurb: 'bare twisted branches'
+  },
+  bonsai: {
+    label: 'Bonsai', form: 'bonsai', height: [1.1, 1.8], trunk: 0.10, spread: 0.95,
+    leaf: ['#2F9E44', '#55C567', '#1F7A33'], blurb: 'small curved bonsai'
+  }
+};
+
+const V7_TREE_ALIASES = {
+  cherry: 'sakura', blossom: 'sakura', fir: 'pine', conifer: 'pine', christmas: 'pine',
+  'white birch': 'birch', 'japanese maple': 'maple', 'weeping willow': 'willow',
+  coconut: 'palm', bamboo: 'bamboo', 'italian cypress': 'cypress', aspen: 'poplar',
+  'umbrella tree': 'acacia', 'dead tree': 'dead', 'dry tree': 'dead', bonsai: 'bonsai'
+};
+
+function v7SpeciesInfo(value, prompt) {
+  const text = String(prompt || '').toLowerCase();
+  let id = String(value || '').trim().toLowerCase().replace(/^tree[_-]/, '');
+  if (!V7_TREE_SPECIES[id]) {
+    const keys = Object.keys(V7_TREE_SPECIES).sort((a, b) => b.length - a.length);
+    for (const k of keys) if (text.includes(k)) { id = k; break; }
+  }
+  if (!V7_TREE_SPECIES[id]) {
+    for (const [alias, target] of Object.entries(V7_TREE_ALIASES)) {
+      if (text.includes(alias)) { id = target; break; }
+    }
+  }
+  if (id === 'tree' || !V7_TREE_SPECIES[id]) {
+    if (/\bpine|fir|snow\b/.test(text)) id = 'pine';
+    else if (/\bsakura|pink\b/.test(text)) id = 'sakura';
+    else if (/\bpalm\b/.test(text)) id = 'palm';
+    else if (/\bautumn|maple|red leaves\b/.test(text)) id = 'maple';
+    else id = 'oak';
+  }
+  const spec = V7_TREE_SPECIES[id];
+  return Object.assign({ id }, spec);
+}
+
+function v7TreeLeafColors(species, season) {
+  const pal = V7_SEASON_PALETTES[season.id] || V7_SEASON_PALETTES.summer;
+  if (season.id === 'winter') {
+    if (species.form === 'conifer' || species.form === 'column') {
+      return { leaf: species.leaf, leaf2: [species.leaf[0], species.leaf[1]], trunk: pal.trunk, snow: pal.snow };
+    }
+    return { leaf: null, leaf2: null, trunk: pal.trunk, snow: pal.snow };
+  }
+  if (season.id === 'autumn' && species.autumnLeaf) {
+    return { leaf: species.autumnLeaf, leaf2: [species.autumnLeaf[0], species.autumnLeaf[2]], trunk: pal.trunk, snow: null };
+  }
+  if (season.id === 'spring' && species.flower) {
+    return { leaf: species.leaf, leaf2: [species.leaf[1], species.leaf[2]], trunk: pal.trunk, snow: null };
+  }
+  if (species.id === 'sakura' && season.id !== 'spring') return { leaf: species.leaf, leaf2: [species.leaf[1], species.leaf[2]], trunk: pal.trunk, snow: null };
+  return { leaf: species.leaf, leaf2: species.leaf.length > 1 ? [species.leaf[1], species.leaf[2] || species.leaf[0]] : species.leaf, trunk: species.trunkColor || pal.trunk, snow: null };
+}
+
+/* --------------------------------------------------------------- misc math */
+
+function v7LerpPoint(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function v7CurvePoint(p0, p1, p2, t) {
+  const u = 1 - t;
+  return [
+    u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+    u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
+    u * u * p0[2] + 2 * u * t * p1[2] + t * t * p2[2]
+  ];
+}
+function v7RotateY(p, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+}
+function v7ModelHash(model) {
+  let parts = [model.name || '', model.kind || '', String(model.triangles || 0), String(model.groups.length)];
+  for (const g of model.groups.slice(0, 12)) {
+    parts.push(g.name, String(g.indices.length), String(g.positions.length));
+    const step = Math.max(3, Math.floor(g.positions.length / 60));
+    for (let i = 0; i < g.positions.length; i += step) parts.push(String(Math.round(g.positions[i] * 1000)));
+  }
+  return packHashSeed(parts.join('|')).toString(16);
+}
+
+function v7ScaleModel(model, factor) {
+  const k = Number(factor);
+  if (!Number.isFinite(k) || k <= 0 || k === 1) return model;
+  for (const g of model.groups) {
+    for (let i = 0; i < g.positions.length; i++) g.positions[i] = round(g.positions[i] * k, 5);
+  }
+  return p50RecalcModel(model);
+}
+
+function v7MergeSameNameGroups(model) {
+  const map = new Map();
+  const groups = [];
+  for (const g of model.groups) {
+    if (!g.indices.length) continue;
+    const key = [g.name, g.color, g.metallic, g.roughness, g.alpha, g.emissive].join('|');
+    let out = map.get(key);
+    if (!out) {
+      out = {
+        name: g.name, color: g.color, metallic: g.metallic, roughness: g.roughness,
+        emissive: g.emissive || 0, alpha: g.alpha == null ? 1 : g.alpha,
+        procedural: g.procedural || null, positions: [], normals: [], indices: [],
+        uvs: g.uvs ? [] : undefined, doubleSided: g.doubleSided
+      };
+      map.set(key, out);
+      groups.push(out);
+    }
+    const off = out.positions.length / 3;
+    for (let i = 0; i < g.positions.length; i++) out.positions.push(g.positions[i]);
+    for (let i = 0; i < g.normals.length; i++) out.normals.push(g.normals[i]);
+    for (let i = 0; i < g.indices.length; i++) out.indices.push(off + g.indices[i]);
+    if (out.uvs && g.uvs) for (let i = 0; i < g.uvs.length; i++) out.uvs.push(g.uvs[i]);
+  }
+  const merged = v6ModelFromGroups(model.name, groups, {
+    kind: model.kind, style: model.style, color: model.color, accent: model.accent,
+    prompt: model.prompt, palette: model.palette, spec: model.spec
+  });
+  merged.kind = model.kind;
+  merged.style = model.style;
+  merged.color = model.color;
+  merged.accent = model.accent;
+  merged.prompt = model.prompt;
+  merged.palette = model.palette;
+  merged.spec = model.spec;
+  return merged;
+}
+
+function v7RecolorModel(model, color, accent) {
+  const main = normalizeColorInput(color);
+  const acc = normalizeColorInput(accent);
+  if (!main && !acc) return model;
+  for (const g of model.groups) {
+    if (main) {
+      const low = g.name.toLowerCase();
+      if (/paint|leaf|canopy|body|main/.test(low)) g.color = main;
+      else if (/accent|trim|flower|blossom/.test(low) && acc) g.color = acc;
+    }
+    if (acc && /accent|trim|flower|blossom/.test(g.name.toLowerCase())) g.color = acc;
+  }
+  if (main) model.color = main;
+  if (acc) model.accent = acc;
+  return model;
+}
+/* ===== 52-v7-anime.js ===== */
+
+/* Anime 3D Pack: low-poly trees, grass, bushes, clouds, poles and fences with
+   season palettes, inverted-hull outlines and wind animation. This is the
+   native Blender/GLB counterpart of the bundled anime-scenes skill. */
+
+function v7Cluster(builder, name, color, center, spread, count, rng, radius, squash) {
+  for (let i = 0; i < count; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rr = Math.sqrt(rng()) * spread;
+    const px = center[0] + Math.cos(ang) * rr;
+    const pz = center[2] + Math.sin(ang) * rr;
+    const py = center[1] + v7Jitter(rng, spread * 0.28);
+    const rad = radius * (0.7 + rng() * 0.55);
+    builder.sphere(name, color, [px, py, pz], rad, 7, 5, {
+      roughness: 0.82, color,
+      radiusY: rad * (squash == null ? 0.72 : squash)
+    });
+  }
+}
+
+function v7SnowCaps(builder, prefix, color, center, spread, rng, count) {
+  for (let i = 0; i < count; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rr = Math.sqrt(rng()) * spread * 0.85;
+    const rad = spread * (0.08 + rng() * 0.07);
+    builder.sphere(prefix + '_snow', color, [
+      center[0] + Math.cos(ang) * rr,
+      center[1] + spread * 0.35 + rng() * spread * 0.12,
+      center[2] + Math.sin(ang) * rr
+    ], rad, 6, 3, { roughness: 0.62, radiusY: rad * 0.35 });
+  }
+}
+
+function v7Blossoms(builder, prefix, color, center, spread, rng, count, size) {
+  for (let i = 0; i < count; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rr = Math.sqrt(rng()) * spread;
+    const p = [center[0] + Math.cos(ang) * rr, center[1] + v7Jitter(rng, spread * 0.3), center[2] + Math.sin(ang) * rr];
+    const s = size * (0.6 + rng() * 0.8);
+    builder.quad(prefix + '_blossom', color,
+      [p[0] - s, p[1] - s * 0.5, p[2]],
+      [p[0], p[1] + s * 0.7, p[2] + s * 0.3],
+      [p[0] + s, p[1] - s * 0.5, p[2]],
+      [p[0], p[1] - s * 0.2, p[2] - s * 0.4],
+      { roughness: 0.75, color });
+  }
+}
+
+function v7BareBranch(builder, prefix, color, rng, start, dir, len, radius, depth) {
+  const end = [start[0] + dir[0] * len, start[1] + dir[1] * len, start[2] + dir[2] * len];
+  builder.tube(prefix + '_branch', color, start, end, radius, radius * 0.52, 5, { roughness: 0.9 });
+  if (depth <= 0) return end;
+  const n = depth > 1 ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const a = rng() * Math.PI * 2;
+    const up = 0.25 + rng() * 0.75;
+    const side = Math.sqrt(Math.max(0, 1 - up * up));
+    const nd = vNorm([Math.cos(a) * side, up, Math.sin(a) * side]);
+    v7BareBranch(builder, prefix, color, rng, end, nd, len * (0.58 + rng() * 0.18), radius * 0.58, depth - 1);
+  }
+  return end;
+}
+
+function v7BuildTree(builder, species, opts) {
+  const o = opts || {};
+  const rng = o.rng || v7Rng('tree');
+  const prefix = o.prefix || 'tree';
+  const season = o.season || v7SeasonInfo('summer');
+  const pal = v7TreeLeafColors(species, season);
+  const leaf = pal.leaf ? v7Pick(rng, pal.leaf) : null;
+  const leaf2 = pal.leaf2 ? v7Pick(rng, pal.leaf2) : leaf;
+  const trunkColor = pal.trunk || '#6B4A32';
+  const sc = o.scale == null ? 1 : o.scale;
+  const h = (o.height || lerp(species.height[0], species.height[1], rng())) * sc;
+  const x = o.x || 0, z = o.z || 0, y0 = o.y || 0;
+  const tr = species.trunk * (0.75 + h * 0.075) * Math.sqrt(sc);
+  const spread = species.spread * (0.78 + rng() * 0.45) * sc;
+  const form = o.form || species.form;
+  const topY = y0 + h * 0.64;
+
+  if (form === 'bare') {
+    const start = [x, y0, z];
+    const end = v7BareBranch(builder, prefix, trunkColor, rng, start, [0, 1, 0], h * 0.48, tr, 2);
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rng();
+      const dir = vNorm([Math.cos(a) * 0.72, 0.68, Math.sin(a) * 0.72]);
+      v7BareBranch(builder, prefix, trunkColor, rng, end, dir, h * 0.30, tr * 0.55, 2);
+    }
+    if (season.id === 'winter') v7SnowCaps(builder, prefix, pal.snow, [x, y0 + h * 0.55, z], spread * 0.8, rng, 5);
+    return { height: h, spread, leaf: null, trunk: trunkColor };
+  }
+
+  if (form === 'palm') {
+    builder.tube(prefix + '_trunk', trunkColor, [x, y0, z], [x, y0 + h * 0.55, z], tr, tr * 0.85, 7);
+    const leanX = v7Jitter(rng, spread * 0.45), leanZ = v7Jitter(rng, spread * 0.45);
+    const crown = [x + leanX, y0 + h * 0.96, z + leanZ];
+    const mid = [x + leanX * 0.35, y0 + h * 0.58, z + leanZ * 0.35];
+    builder.tube(prefix + '_trunk', trunkColor, [x, y0 + h * 0.5, z], mid, tr * 0.88, tr * 0.72, 7);
+    builder.tube(prefix + '_trunk', trunkColor, mid, crown, tr * 0.72, tr * 0.58, 7);
+    const fronds = 8;
+    for (let i = 0; i < fronds; i++) {
+      const a = (i / fronds) * Math.PI * 2 + rng() * 0.25;
+      const reach = spread * (0.9 + rng() * 0.5);
+      const tip = [crown[0] + Math.cos(a) * reach, crown[1] - h * (0.16 + rng() * 0.20), crown[2] + Math.sin(a) * reach];
+      builder.blade(prefix + '_frond', i % 2 ? leaf : leaf2, crown, tip, spread * 0.16, [Math.cos(a + Math.PI / 2), 0, Math.sin(a + Math.PI / 2)], { roughness: 0.8 });
+      const midTip = v7LerpPoint(crown, tip, 0.55);
+      builder.blade(prefix + '_frond', leaf2, crown, [midTip[0], midTip[1] + h * 0.05, midTip[2]], spread * 0.12, [Math.cos(a + Math.PI / 2), 0, Math.sin(a + Math.PI / 2)], { roughness: 0.8 });
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = rng() * Math.PI * 2;
+      builder.sphere(prefix + '_fruit', '#6B4A32', [crown[0] + Math.cos(a) * tr * 1.6, crown[1] - tr * 1.3, crown[2] + Math.sin(a) * tr * 1.6], tr * 0.75, 6, 4, { roughness: 0.75 });
+    }
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  if (form === 'bamboo') {
+    const culms = 4 + Math.floor(rng() * 4);
+    for (let c = 0; c < culms; c++) {
+      const a = rng() * Math.PI * 2;
+      const rr = rng() * spread * 0.55;
+      const bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr;
+      const top = [bx + v7Jitter(rng, 0.18 * sc), y0 + h * (0.65 + rng() * 0.35), bz + v7Jitter(rng, 0.18 * sc)];
+      const grp = prefix + '_culm';
+      builder.tube(grp, species.trunkColor || '#7A9A3A', [bx, y0, bz], top, tr * 0.72, tr * 0.5, 6);
+      const nodes = 3 + Math.floor(rng() * 3);
+      for (let n = 1; n <= nodes; n++) {
+        const p = v7LerpPoint([bx, y0, bz], top, n / (nodes + 1));
+        builder.cyl(grp, '#5C7A2A', p, tr * 0.85, tr * 0.22, 'y', 6, { roughness: 0.7 });
+      }
+      const blades = 3 + Math.floor(rng() * 3);
+      for (let b = 0; b < blades; b++) {
+        const ba = rng() * Math.PI * 2;
+        const tip = [top[0] + Math.cos(ba) * spread * (0.35 + rng() * 0.35), top[1] + v7Jitter(rng, h * 0.08), top[2] + Math.sin(ba) * spread * (0.35 + rng() * 0.35)];
+        builder.blade(prefix + '_leaf', b % 2 ? leaf : leaf2, top, tip, spread * 0.10, [Math.cos(ba + Math.PI / 2), 0, Math.sin(ba + Math.PI / 2)], { roughness: 0.8 });
+      }
+    }
+    return { height: h, spread, leaf, trunk: species.trunkColor || '#7A9A3A' };
+  }
+
+  if (form === 'bonsai') {
+    builder.cyl(prefix + '_pot', '#8B5A2B', [x, y0 + h * 0.06, z], spread * 0.34, h * 0.12, 'y', 8, { roughness: 0.85 });
+    const p0 = [x, y0 + h * 0.12, z];
+    const p1 = [x + spread * 0.25, y0 + h * 0.42, z - spread * 0.15];
+    const p2 = [x + spread * 0.05, y0 + h * 0.62, z + spread * 0.12];
+    builder.tube(prefix + '_trunk', trunkColor, p0, p1, tr, tr * 0.82, 6);
+    builder.tube(prefix + '_trunk', trunkColor, p1, p2, tr * 0.82, tr * 0.62, 6);
+    const pads = [
+      { y: h * 0.62, r: spread * 0.34, s: 2 },
+      { y: h * 0.76, r: spread * 0.28, s: 2 },
+      { y: h * 0.88, r: spread * 0.22, s: 1 }
+    ];
+    for (const pad of pads) {
+      for (let i = 0; i < pad.s; i++) {
+        const a = rng() * Math.PI * 2;
+        builder.sphere(prefix + '_canopy', i % 2 ? leaf : leaf2, [p2[0] + Math.cos(a) * pad.r * 0.4, y0 + pad.y, p2[2] + Math.sin(a) * pad.r * 0.4], pad.r * (0.8 + rng() * 0.3), 7, 4, { radiusY: pad.r * 0.22, roughness: 0.82 });
+      }
+    }
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  builder.tube(prefix + '_trunk', trunkColor, [x, y0, z], [x + v7Jitter(rng, 0.03 * sc), topY, z + v7Jitter(rng, 0.03 * sc)], tr, tr * 0.62, 7);
+  const branchTop = [x, topY, z];
+
+  if (form === 'conifer') {
+    const layers = 4 + Math.floor(rng() * 2);
+    for (let i = 0; i < layers; i++) {
+      const ly = y0 + h * (0.28 + i * 0.145);
+      const rad = spread * (1.0 - i * 0.16);
+      const lh = h * 0.30;
+      builder.tube(prefix + '_canopy', i % 2 ? leaf : leaf2, [x, ly, z], [x, ly + lh, z], rad, rad * 0.02, 8, { roughness: 0.82 });
+    }
+    if (season.id === 'winter') v7SnowCaps(builder, prefix, pal.snow, [x, y0 + h * 0.72, z], spread * 0.75, rng, 6);
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  if (form === 'column') {
+    const blobs = 4;
+    for (let i = 0; i < blobs; i++) {
+      const by = y0 + h * (0.55 + i * 0.115);
+      const rad = spread * (0.36 - i * 0.035);
+      builder.sphere(prefix + '_canopy', i % 2 ? leaf : leaf2, [x + v7Jitter(rng, spread * 0.06), by, z + v7Jitter(rng, spread * 0.06)], rad, 7, 5, { radiusY: rad * (1.35 + rng() * 0.25), roughness: 0.82 });
+    }
+    if (season.id === 'winter') v7SnowCaps(builder, prefix, pal.snow, [x, y0 + h * 0.82, z], spread * 0.34, rng, 5);
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  if (form === 'flat') {
+    const branches = 3;
+    for (let i = 0; i < branches; i++) {
+      const a = (i / branches) * Math.PI * 2 + rng();
+      const end = [x + Math.cos(a) * spread * 0.62, y0 + h * 0.74, z + Math.sin(a) * spread * 0.62];
+      builder.tube(prefix + '_branch', trunkColor, branchTop, end, tr * 0.5, tr * 0.16, 5);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = Math.sqrt(rng()) * spread * 0.7;
+      const rad = spread * (0.26 + rng() * 0.12);
+      builder.sphere(prefix + '_canopy', i % 2 ? leaf : leaf2, [x + Math.cos(a) * rr, y0 + h * 0.82 + v7Jitter(rng, h * 0.04), z + Math.sin(a) * rr], rad, 7, 4, { radiusY: rad * 0.22, roughness: 0.82 });
+    }
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  if (form === 'baobab') {
+    builder.tube(prefix + '_trunk', trunkColor, [x, y0, z], [x, y0 + h * 0.48, z], tr * 2.3, tr * 1.45, 8);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + rng();
+      const end = [x + Math.cos(a) * spread * 0.55, y0 + h * 0.78, z + Math.sin(a) * spread * 0.55];
+      builder.tube(prefix + '_branch', trunkColor, [x, y0 + h * 0.46, z], end, tr * 0.75, tr * 0.25, 5);
+    }
+    v7Cluster(builder, prefix + '_canopy', leaf, [x, y0 + h * 0.82, z], spread * 0.55, 4, rng, spread * 0.24, 0.65);
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  if (form === 'willow') {
+    const branches = 3;
+    for (let i = 0; i < branches; i++) {
+      const a = (i / branches) * Math.PI * 2 + rng();
+      builder.tube(prefix + '_branch', trunkColor, branchTop, [x + Math.cos(a) * spread * 0.55, y0 + h * 0.72, z + Math.sin(a) * spread * 0.55], tr * 0.5, tr * 0.16, 5);
+    }
+    v7Cluster(builder, prefix + '_canopy', leaf, [x, y0 + h * 0.76, z], spread * 0.68, 5, rng, spread * 0.28, 0.72);
+    for (let i = 0; i < 14; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = spread * (0.6 + rng() * 0.5);
+      const bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr;
+      const base = [bx, y0 + h * (0.70 + rng() * 0.12), bz];
+      const tip = [bx + Math.cos(a) * spread * 0.12, y0 + h * (0.16 + rng() * 0.12), bz + Math.sin(a) * spread * 0.12];
+      builder.blade(prefix + '_strand', leaf2, base, tip, spread * 0.055, [Math.cos(a + Math.PI / 2), 0, Math.sin(a + Math.PI / 2)], { roughness: 0.84 });
+    }
+    return { height: h, spread, leaf, trunk: trunkColor };
+  }
+
+  /* round / oak / sakura / maple */
+  const branches = 3 + Math.floor(rng() * 2);
+  for (let i = 0; i < branches; i++) {
+    const a = (i / branches) * Math.PI * 2 + rng();
+    const end = [x + Math.cos(a) * spread * 0.62, y0 + h * 0.74 + v7Jitter(rng, h * 0.05), z + Math.sin(a) * spread * 0.62];
+    builder.tube(prefix + '_branch', trunkColor, branchTop, end, tr * 0.48, tr * 0.14, 5);
+  }
+  v7Cluster(builder, prefix + '_canopy', leaf, [x, y0 + h * 0.80, z], spread * 0.62, 5 + Math.floor(rng() * 4), rng, spread * 0.30, 0.72);
+  v7Cluster(builder, prefix + '_canopy2', leaf2, [x, y0 + h * 0.68, z], spread * 0.48, 3, rng, spread * 0.22, 0.65);
+  if (season.id === 'spring' && species.flower) {
+    v7Blossoms(builder, prefix + '_blossom', season.palette.blossom, [x, y0 + h * 0.80, z], spread * 0.66, rng, 12, spread * 0.055);
+  }
+  if (season.id === 'winter') v7SnowCaps(builder, prefix, pal.snow, [x, y0 + h * 0.76, z], spread * 0.6, rng, 6);
+  return { height: h, spread, leaf, trunk: trunkColor };
+}
+
+function v7BuildGrass(builder, opts) {
+  const o = opts || {};
+  const rng = o.rng || v7Rng('grass');
+  const prefix = o.prefix || 'grass';
+  const pal = o.palette || V7_SEASON_PALETTES.summer;
+  const x = o.x || 0, y = o.y || 0, z = o.z || 0;
+  const sc = o.scale == null ? 1 : o.scale;
+  const h = (0.28 + rng() * 0.34) * sc;
+  const spread = (0.22 + rng() * 0.18) * sc;
+  const blades = clamp(Math.round(o.blades || 9), 3, 18);
+  for (let i = 0; i < blades; i++) {
+    const a = rng() * Math.PI * 2;
+    const rr = Math.sqrt(rng()) * spread;
+    const bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr;
+    const lean = (0.25 + rng() * 0.7) * spread;
+    const tip = [bx + Math.cos(a) * lean, y + h * (0.7 + rng() * 0.5), bz + Math.sin(a) * lean];
+    const col = i % 3 === 0 ? pal.grass2 : pal.grass;
+    builder.blade(prefix + '_grass', col, [bx, y, bz], tip, spread * (0.16 + rng() * 0.08), [Math.cos(a + Math.PI / 2), 0, Math.sin(a + Math.PI / 2)], { roughness: 0.88 });
+  }
+  if (o.flowers && o.season && o.season.id === 'spring') {
+    for (let i = 0; i < 3; i++) {
+      const a = rng() * Math.PI * 2;
+      builder.sphere(prefix + '_flower', i % 2 ? '#FFD9E8' : '#F2E86D', [x + Math.cos(a) * spread * 0.6, y + h * 0.55, z + Math.sin(a) * spread * 0.6], spread * 0.12, 5, 3, { roughness: 0.7, radiusY: spread * 0.08 });
+    }
+  }
+  return { height: h, spread };
+}
+
+function v7BuildBush(builder, opts) {
+  const o = opts || {};
+  const rng = o.rng || v7Rng('bush');
+  const prefix = o.prefix || 'bush';
+  const pal = o.palette || V7_SEASON_PALETTES.summer;
+  const x = o.x || 0, y = o.y || 0, z = o.z || 0;
+  const sc = o.scale == null ? 1 : o.scale;
+  const spread = (0.42 + rng() * 0.34) * sc;
+  const leaf = v7Pick(rng, pal.leaf2 || [pal.grass, pal.grass2]);
+  const leaf2 = v7Pick(rng, pal.leaf);
+  for (let i = 0; i < 4; i++) {
+    const a = rng() * Math.PI * 2;
+    const rr = rng() * spread * 0.55;
+    builder.sphere(prefix + '_bush', i % 2 ? leaf : leaf2, [x + Math.cos(a) * rr, y + spread * (0.35 + rng() * 0.25), z + Math.sin(a) * rr], spread * (0.45 + rng() * 0.3), 7, 5, { radiusY: spread * 0.35, roughness: 0.84 });
+  }
+  if (o.flowers !== false) {
+    for (let i = 0; i < 4; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = spread * (0.25 + rng() * 0.4);
+      builder.sphere(prefix + '_flower', i % 2 ? '#F2E86D' : '#FFD9E8', [x + Math.cos(a) * rr, y + spread * (0.55 + rng() * 0.25), z + Math.sin(a) * rr], spread * 0.1, 5, 3, { roughness: 0.7, radiusY: spread * 0.06 });
+    }
+  }
+  return { spread };
+}
+
+function v7BuildCloud(builder, opts) {
+  const o = opts || {};
+  const rng = o.rng || v7Rng('cloud');
+  const prefix = o.prefix || 'cloud';
+  const x = o.x || 0, y = o.y || 5, z = o.z || 0;
+  const sc = o.scale == null ? 1 : o.scale;
+  const spread = (0.9 + rng() * 0.8) * sc;
+  const white = o.color || '#F7FAFF';
+  const shadeCol = shade(white, -0.12);
+  const count = 5 + Math.floor(rng() * 4);
+  for (let i = 0; i < count; i++) {
+    const t = (i / Math.max(1, count - 1)) * 2 - 1;
+    const rad = spread * (0.28 + rng() * 0.18) * (1 - Math.abs(t) * 0.35);
+    builder.sphere(prefix + '_cloud', i % 2 ? white : shadeCol, [x + t * spread * 0.9, y + v7Jitter(rng, spread * 0.14), z + v7Jitter(rng, spread * 0.18)], rad, 7, 4, { radiusY: rad * 0.62, roughness: 0.92, color: white });
+  }
+  return { spread };
+}
+
+function v7BuildPole(builder, opts) {
+  const o = opts || {};
+  const rng = o.rng || v7Rng('pole');
+  const prefix = o.prefix || 'pole';
+  const x = o.x || 0, y = o.y || 0, z = o.z || 0;
+  const sc = o.scale == null ? 1 : o.scale;
+  const h = (3.8 + rng() * 1.4) * sc;
+  const wood = '#7A5A3A';
+  builder.cyl(prefix + '_pole', wood, [x, y + h / 2, z], 0.11 * sc, h, 'y', 8, { roughness: 0.9 });
+  builder.box(prefix + '_pole', wood, [x, y + h * 0.86, z], [2.2 * sc, 0.12 * sc, 0.12 * sc], null, { roughness: 0.9 });
+  for (const dx of [-0.85, 0.85]) {
+    builder.cyl(prefix + '_insulator', '#C7CDD6', [x + dx * sc, y + h * 0.92, z], 0.07 * sc, 0.16 * sc, 'y', 6, { roughness: 0.35, metallic: 0.2 });
+  }
+  if (o.wires !== false) {
+    for (const dx of [-0.85, 0.85]) {
+      const yWire = y + h * 0.93;
+      const p0 = [x + dx * sc, yWire, z];
+      const p1 = [x + dx * sc, yWire - 0.42 * sc, z + 10 * sc];
+      const p2 = [x + dx * sc, yWire, z + 20 * sc];
+      for (let s = 0; s < 6; s++) {
+        builder.tube(prefix + '_wire', '#23272E', v7CurvePoint(p0, p1, p2, s / 6), v7CurvePoint(p0, p1, p2, (s + 1) / 6), 0.025 * sc, 0.025 * sc, 4, { roughness: 0.6 });
+      }
+    }
+  }
+  if (o.lamp !== false) {
+    builder.box(prefix + '_pole', wood, [x + 0.6 * sc, y + h * 0.72, z], [1.2 * sc, 0.08 * sc, 0.08 * sc], null, { roughness: 0.85 });
+    builder.sphere(prefix + '_lamp', '#FFF1C1', [x + 1.18 * sc, y + h * 0.68, z], 0.15 * sc, 6, 4, { emissive: 1.6, roughness: 0.3 });
+  }
+  return { height: h };
+}
+
+function v7BuildFence(builder, opts) {
+  const o = opts || {};
+  const rng = o.rng || v7Rng('fence');
+  const prefix = o.prefix || 'fence';
+  const x = o.x || 0, y = o.y || 0, z = o.z || 0;
+  const sc = o.scale == null ? 1 : o.scale;
+  const posts = clamp(Math.round(o.posts || 5), 2, 12);
+  const span = (o.span || 4) * sc;
+  const wood = o.color || '#8B5A2B';
+  for (let i = 0; i < posts; i++) {
+    const px = x + (i / Math.max(1, posts - 1) - 0.5) * span;
+    builder.box(prefix + '_fence', wood, [px, y + 0.6 * sc, z], [0.12 * sc, 1.2 * sc, 0.12 * sc], null, { roughness: 0.9 });
+  }
+  for (const yy of [0.42, 0.92]) {
+    builder.box(prefix + '_fence', shade(wood, 0.1), [x, y + yy * sc, z], [span + 0.1 * sc, 0.1 * sc, 0.07 * sc], null, { roughness: 0.88 });
+  }
+  return { span };
+}
+
+function v7BuildGround(builder, opts) {
+  const o = opts || {};
+  const pal = o.palette || V7_SEASON_PALETTES.summer;
+  const x = o.x || 0, y = o.y || 0, z = o.z || 0;
+  const r = o.radius || 6;
+  builder.cyl('ground', pal.grass, [x, y - 0.06, z], r, 0.12, 'y', 24, { roughness: 0.92 });
+  builder.cyl('ground2', pal.dirt, [x, y - 0.12, z], r * 0.92, 0.08, 'y', 24, { roughness: 0.95 });
+}
+
+function v7AnimeSubAnimations(model, opts) {
+  const o = opts || {};
+  const out = [];
+  const seen = new Set();
+  for (const g of model.groups) {
+    const low = g.name.toLowerCase();
+    if (seen.has(g.name)) continue;
+    if (/_canopy|_frond|_leaf|_strand|_grass|_bush|_blossom|_culm/.test(low)) {
+      const wave = /grass|strand/.test(low) ? 0.18 : /bush/.test(low) ? 0.12 : 0.09;
+      out.push({ target: g.name, motion: 'wave', speed: 0.55 + (out.length % 4) * 0.08, amplitude: wave });
+      seen.add(g.name);
+    } else if (/_cloud/.test(low)) {
+      out.push({ target: g.name, motion: 'bob', speed: 0.25, amplitude: 0.22 });
+      seen.add(g.name);
+    }
+  }
+  return out;
+}
+
+function v7AnimeWindPython(model, subAnims, opts) {
+  const o = opts || {};
+  const lines = [
+    '"""Blender Forge - Anime wind scene.',
+    'Run in Blender 4.2+ after placing model.glb next to this script.',
+    'It imports the GLB, builds toon materials, adds an inverted-hull outline,',
+    'an anime sky and looping wind keyframes on canopy/grass groups.',
+    '"""',
+    'import bpy, os, math, json',
+    '',
+    'SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))',
+    'GLB = os.path.join(SCRIPT_DIR, "model.glb")',
+    'FPS = ' + String(o.fps || 24),
+    'FRAMES = ' + String(o.frames || 120),
+    '',
+    'def clear():',
+    '    bpy.ops.object.select_all(action="SELECT")',
+    '    bpy.ops.object.delete(use_global=False)',
+    '    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):',
+    '        for item in list(block):',
+    '            if item.users == 0:',
+    '                block.remove(item)',
+    '',
+    'def import_glb():',
+    '    if not os.path.isfile(GLB):',
+    '        raise FileNotFoundError(GLB)',
+    '    bpy.ops.import_scene.gltf(filepath=GLB)',
+    '    return [o for o in bpy.context.scene.objects if o.type == "MESH"]',
+    '',
+    'def toon_material(name, color, bands=' + String(o.bands || 3) + '):',
+    '    mat = bpy.data.materials.new(name)',
+    '    mat.use_nodes = True',
+    '    nt = mat.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    '    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")',
+    '    diff.inputs["Color"].default_value = (1, 1, 1, 1)',
+    '    s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")',
+    '    ramp = nt.nodes.new("ShaderNodeValToRGB")',
+    '    ramp.color_ramp.interpolation = "CONSTANT"',
+    '    ramp.color_ramp.elements[0].position = 0.0',
+    '    ramp.color_ramp.elements[0].color = (color[0] * 0.42, color[1] * 0.42, color[2] * 0.42, 1)',
+    '    ramp.color_ramp.elements[1].position = 0.72',
+    '    ramp.color_ramp.elements[1].color = (color[0], color[1], color[2], 1)',
+    '    mid = ramp.color_ramp.elements.new(0.38)',
+    '    mid.color = (color[0] * 0.68, color[1] * 0.68, color[2] * 0.68, 1)',
+    '    emit = nt.nodes.new("ShaderNodeEmission")',
+    '    emit.inputs["Strength"].default_value = 1.0',
+    '    nt.links.new(diff.outputs[0], s2rgb.inputs[0])',
+    '    nt.links.new(s2rgb.outputs[0], ramp.inputs[0])',
+    '    nt.links.new(ramp.outputs[0], emit.inputs["Color"])',
+    '    nt.links.new(emit.outputs[0], out.inputs["Surface"])',
+    '    return mat',
+    '',
+    'def outline_material():',
+    '    mat = bpy.data.materials.new("BF_Outline")',
+    '    mat.use_nodes = True',
+    '    nt = mat.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    '    emit = nt.nodes.new("ShaderNodeEmission")',
+    '    emit.inputs["Color"].default_value = (0.02, 0.022, 0.03, 1)',
+    '    emit.inputs["Strength"].default_value = 1.0',
+    '    nt.links.new(emit.outputs[0], out.inputs["Surface"])',
+    '    return mat',
+    '',
+    'def style_meshes(meshes, outline=True):',
+    '    omat = outline_material()',
+    '    for obj in meshes:',
+    '        for slot in list(obj.material_slots):',
+    '            old = slot.material',
+    '            if old is None:',
+    '                continue',
+    '            base = old.diffuse_color[:3] if old.diffuse_color else (0.5, 0.6, 0.4)',
+    '            if old.use_nodes:',
+    '                bsdf = old.node_tree.nodes.get("Principled BSDF")',
+    '                if bsdf and "Base Color" in bsdf.inputs:',
+    '                    base = tuple(bsdf.inputs["Base Color"].default_value)[:3]',
+    '            slot.material = toon_material("BF_Toon_" + old.name, base)',
+    '        if outline:',
+    '            obj.data.materials.append(omat)',
+    '            mod = obj.modifiers.new("BF_Outline", "SOLIDIFY")',
+    '            mod.thickness = ' + String(round(o.outline_thickness == null ? 0.014 : o.outline_thickness, 4)),
+    '            mod.offset = 1.0',
+    '            mod.use_flip_normals = True',
+    '            mod.material_offset = len(obj.material_slots) - 1',
+    '            mod.use_rim = False',
+    '',
+    'def anime_world():',
+    '    world = bpy.context.scene.world or bpy.data.worlds.new("BF_World")',
+    '    bpy.context.scene.world = world',
+    '    world.use_nodes = True',
+    '    nt = world.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputWorld")',
+    '    bg = nt.nodes.new("ShaderNodeBackground")',
+    '    tex = nt.nodes.new("ShaderNodeTexCoord")',
+    '    sep = nt.nodes.new("ShaderNodeSeparateXYZ")',
+    '    ramp = nt.nodes.new("ShaderNodeValToRGB")',
+    '    ramp.color_ramp.elements[0].position = 0.35',
+    '    ramp.color_ramp.elements[0].color = (1.0, 0.72, 0.56, 1)',
+    '    ramp.color_ramp.elements[1].position = 0.78',
+    '    ramp.color_ramp.elements[1].color = (0.28, 0.52, 0.88, 1)',
+    '    nt.links.new(tex.outputs["Generated"], sep.inputs[0])',
+    '    nt.links.new(sep.outputs["Z"], ramp.inputs[0])',
+    '    nt.links.new(ramp.outputs[0], bg.inputs["Color"])',
+    '    nt.links.new(bg.outputs[0], out.inputs["Surface"])',
+    '',
+    'def ground_and_lights():',
+    '    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))',
+    '    ground = bpy.context.object',
+    '    ground.name = "BF_Ground"',
+    '    mat = bpy.data.materials.new("BF_Ground")',
+    '    mat.use_nodes = True',
+    '    bsdf = mat.node_tree.nodes.get("Principled BSDF")',
+    '    if bsdf:',
+    '        bsdf.inputs["Base Color"].default_value = (0.25, 0.55, 0.30, 1)',
+    '        bsdf.inputs["Roughness"].default_value = 0.92',
+    '    ground.data.materials.append(mat)',
+    '    sun = bpy.data.lights.new("BF_Sun", "SUN")',
+    '    sun.energy = 3.0',
+    '    sun.angle = math.radians(8)',
+    '    sobj = bpy.data.objects.new("BF_Sun", sun)',
+    '    bpy.context.collection.objects.link(sobj)',
+    '    sobj.rotation_euler = (math.radians(52), 0, math.radians(-38))',
+    '    rim = bpy.data.lights.new("BF_Rim", "AREA")',
+    '    rim.energy = 420',
+    '    rim.size = 6',
+    '    robj = bpy.data.objects.new("BF_Rim", rim)',
+    '    bpy.context.collection.objects.link(robj)',
+    '    robj.location = (-5, 5, -4)',
+    '    robj.rotation_euler = (math.radians(60), 0, math.radians(-35))',
+    '',
+    'def camera():',
+    '    cam = bpy.data.cameras.new("BF_Camera")',
+    '    cam.lens = 50',
+    '    obj = bpy.data.objects.new("BF_Camera", cam)',
+    '    bpy.context.collection.objects.link(obj)',
+    '    bpy.context.scene.camera = obj',
+    '    obj.location = (6.2, 3.2, 8.5)',
+    '    obj.rotation_euler = (math.radians(78), 0, math.radians(35))',
+    '    return obj',
+    '',
+    'def wind(meshes):',
+    '    keys = ["canopy", "frond", "leaf", "strand", "grass", "bush", "culm"]',
+    '    for obj in meshes:',
+    '        low = obj.name.lower()',
+    '        if not any(k in low for k in keys):',
+    '            continue',
+    '        center = sum((obj.matrix_world @ v.co for v in obj.data.vertices), obj.matrix_world.translation.copy()) / max(1, len(obj.data.vertices))',
+    '        pivot = bpy.data.objects.new("BF_Wind_" + obj.name, None)',
+    '        bpy.context.collection.objects.link(pivot)',
+    '        pivot.location = center',
+    '        obj.parent = pivot',
+    '        obj.matrix_parent_inverse = pivot.matrix_world.inverted()',
+    '        phase = (hash(obj.name) % 100) / 100.0 * math.tau',
+    '        amp = math.radians(' + String(round((o.wind_amplitude == null ? 4.5 : o.wind_amplitude), 3)) + ')',
+    '        for f in range(1, FRAMES + 1):',
+    '            t = (f - 1) / max(1, FRAMES - 1)',
+    '            pivot.rotation_euler[0] = math.sin(t * math.tau * 1.5 + phase) * amp',
+    '            pivot.rotation_euler[2] = math.cos(t * math.tau * 1.1 + phase) * amp * 0.55',
+    '            pivot.keyframe_insert(data_path="rotation_euler", frame=f)',
+    '        if pivot.animation_data and pivot.animation_data.action:',
+    '            pivot.animation_data.action.name = "BF_Wind_" + obj.name',
+    '',
+    'def main():',
+    '    clear()',
+    '    meshes = import_glb()',
+    '    style_meshes(meshes, outline=' + String(o.outline === false ? 'False' : 'True') + ')',
+    '    anime_world()',
+    '    ground_and_lights()',
+    '    camera()',
+    '    wind(meshes)',
+    '    scene = bpy.context.scene',
+    '    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"',
+    '    scene.frame_start = 1',
+    '    scene.frame_end = FRAMES',
+    '    scene.render.fps = FPS',
+    '    scene.render.resolution_x = 1080',
+    '    scene.render.resolution_y = 1080',
+    '    scene.render.image_settings.file_format = "PNG"',
+    '    scene.render.filepath = os.path.join(SCRIPT_DIR, "anime-render-")',
+    '    scene.view_settings.view_transform = "Standard"',
+    '    scene.frame_set(1)',
+    '    print("Blender Forge anime scene ready: " + str(len(meshes)) + " meshes, " + str(len(meshes)) + " wind groups")',
+    '',
+    'if __name__ == "__main__":',
+    '    main()',
+    ''
+  ];
+  return lines.join('\n');
+}
+
+async function toolAnime(args, io) {
+  const a = args || {};
+  const prompt = String(a.prompt || a.description || '').trim();
+  const text = prompt.toLowerCase();
+  let asset = String(a.asset || a.kind || '').toLowerCase();
+  if (!asset) {
+    if (/\b(grass|lawn|meadow)\b/.test(text)) asset = 'grass';
+    else if (/\b(bush|shrub|hedge)\b/.test(text)) asset = 'bush';
+    else if (/\b(cloud|sky)\b/.test(text)) asset = 'cloud';
+    else if (/\b(pole|utility|electric|wire)\b/.test(text)) asset = 'pole';
+    else if (/\b(fence|railing)\b/.test(text)) asset = 'fence';
+    else if (/\b(pack|diorama|set|kit)\b/.test(text)) asset = 'pack';
+    else if (/\b(forest|grove|woods)\b/.test(text)) asset = 'grove';
+    else asset = 'tree';
+  }
+  if (!['tree', 'grass', 'bush', 'cloud', 'pole', 'fence', 'pack', 'grove'].includes(asset)) asset = 'tree';
+  const season = v7SeasonInfo(a.season, prompt);
+  const seed = a.seed == null ? packHashSeed(prompt + '|' + asset + '|' + season.id) : a.seed;
+  const rng = v7Rng(seed);
+  const speciesInfo = v7SpeciesInfo(a.species, prompt);
+  const count = clamp(Math.round(Number(a.count) || (asset === 'grove' ? 5 : 1)), 1, 24);
+  const scale = v7Num(a.scale, 1, 0.2, 4);
+  const builder = new V7Builder();
+  const built = [];
+  const isWinter = season.id === 'winter';
+
+  if (asset === 'tree' || asset === 'grove') {
+    if (asset === 'grove' || count > 1) {
+      const n = asset === 'grove' ? Math.max(2, count) : count;
+      const mixed = String(a.species || '').toLowerCase() === 'mixed' || /\b(mixed|forest|variety)\b/.test(text);
+      const keys = Object.keys(V7_TREE_SPECIES);
+      for (let i = 0; i < n; i++) {
+        const sp = mixed ? V7_TREE_SPECIES[v7Pick(rng, keys)] : speciesInfo;
+        const ang = (i / n) * Math.PI * 2 + rng() * 0.4;
+        const rr = n <= 3 ? 1.4 : 1.4 + (i % 3) * 1.2;
+        const x = Math.cos(ang) * rr * scale;
+        const z = Math.sin(ang) * rr * scale;
+        const info = v7BuildTree(builder, sp, {
+          prefix: 'tree' + i, rng, season, x, z, scale: scale * (0.85 + rng() * 0.3)
+        });
+        built.push({ species: sp.id, x: round(x, 3), z: round(z, 3), height: round(info.height, 3) });
+      }
+      if (a.ground !== false) v7BuildGround(builder, { palette: season.palette, radius: Math.max(4.5, count * 0.9) * scale });
+    } else {
+      const info = v7BuildTree(builder, speciesInfo, { prefix: 'tree', rng, season, scale });
+      built.push({ species: speciesInfo.id, height: round(info.height, 3), spread: round(info.spread, 3) });
+    }
+  } else if (asset === 'grass') {
+    const n = Math.max(1, count);
+    for (let i = 0; i < n; i++) {
+      const a2 = rng() * Math.PI * 2;
+      const rr = n === 1 ? 0 : Math.sqrt(rng()) * 1.2 * scale;
+      v7BuildGrass(builder, {
+        prefix: 'grass' + i, rng, palette: season.palette, season,
+        x: Math.cos(a2) * rr, z: Math.sin(a2) * rr, scale, flowers: a.flowers !== false
+      });
+    }
+  } else if (asset === 'bush') {
+    const n = Math.max(1, count);
+    for (let i = 0; i < n; i++) {
+      const a2 = rng() * Math.PI * 2;
+      const rr = n === 1 ? 0 : Math.sqrt(rng()) * 1.1 * scale;
+      v7BuildBush(builder, { prefix: 'bush' + i, rng, palette: season.palette, x: Math.cos(a2) * rr, z: Math.sin(a2) * rr, scale });
+    }
+  } else if (asset === 'cloud') {
+    const n = Math.max(1, count);
+    for (let i = 0; i < n; i++) {
+      v7BuildCloud(builder, { prefix: 'cloud' + i, rng, x: (i - (n - 1) / 2) * 2.2 * scale, y: 4.5 + rng() * 1.2, z: v7Jitter(rng, 0.8), scale });
+    }
+  } else if (asset === 'pole') {
+    v7BuildPole(builder, { prefix: 'pole', rng, scale });
+    if (a.fence !== false) v7BuildFence(builder, { prefix: 'fence', rng, x: 0, z: 2.2 * scale, scale });
+  } else if (asset === 'fence') {
+    v7BuildFence(builder, { prefix: 'fence', rng, posts: count + 3, scale });
+  } else {
+    /* pack */
+    v7BuildGround(builder, { palette: season.palette, radius: 6.2 * scale });
+    const palette = isWinter ? ['pine', 'cedar', 'dead'] : ['sakura', 'pine', 'maple'];
+    const spots = [[-2.4, -1.2], [2.1, -2.0], [0.2, 2.2]];
+    for (let i = 0; i < spots.length; i++) {
+      const sp = V7_TREE_SPECIES[palette[i % palette.length]];
+      const info = v7BuildTree(builder, sp, { prefix: 'tree' + i, rng, season, x: spots[i][0] * scale, z: spots[i][1] * scale, scale: scale * (0.85 + rng() * 0.2) });
+      built.push({ species: sp.id, x: spots[i][0], z: spots[i][1], height: round(info.height, 3) });
+    }
+    v7BuildBush(builder, { prefix: 'bush0', rng, palette: season.palette, x: -4.1 * scale, z: 1.4 * scale, scale });
+    v7BuildBush(builder, { prefix: 'bush1', rng, palette: season.palette, x: 3.8 * scale, z: 0.8 * scale, scale });
+    for (let i = 0; i < 8; i++) {
+      const a2 = rng() * Math.PI * 2;
+      v7BuildGrass(builder, { prefix: 'grass' + i, rng, palette: season.palette, season, x: Math.cos(a2) * 4.6 * scale, z: Math.sin(a2) * 4.6 * scale, scale: scale * 0.85 });
+    }
+    v7BuildPole(builder, { prefix: 'pole', rng, x: -4.6 * scale, z: -3.2 * scale, scale: scale * 0.85, wires: false });
+    v7BuildFence(builder, { prefix: 'fence', rng, x: 1.5 * scale, z: 4.2 * scale, span: 4.5 * scale, scale: scale * 0.9 });
+    v7BuildCloud(builder, { prefix: 'cloud0', rng, x: -1.8 * scale, y: 5.6 * scale, z: -2.4 * scale, scale });
+    v7BuildCloud(builder, { prefix: 'cloud1', rng, x: 3.2 * scale, y: 4.8 * scale, z: 1.6 * scale, scale: scale * 0.75 });
+  }
+
+  const name = v7Str(a.name, (asset === 'tree' || asset === 'grove') ? titleCase(speciesInfo.label) + (season.id === 'winter' ? ' Winter' : '') + ' Anime Tree' : titleCase(asset) + ' Anime ' + season.label + ' Pack');
+  let model = builder.finish(name, { kind: 'anime-' + asset, style: season.id });
+  model.color = season.palette.leaf[0];
+  model.accent = season.palette.grass;
+  model.palette = { season: season.id, season_label: season.label, leaves: season.palette.leaf, grass: season.palette.grass };
+  model.prompt = prompt || (season.label + ' anime ' + asset);
+  model.spec = {
+    detail: 'low', shadeBands: clamp(Math.round(Number(a.shade_bands) || 3), 2, 5),
+    outline: a.outline !== false, cleanTopology: false, bevel: 0
+  };
+  const outlineThickness = v7Num(a.outline_thickness, 0.018, 0.004, 0.08);
+  if (a.outline !== false) model = p50AddOutline(model, outlineThickness);
+  model.spec = Object.assign({}, model.spec, { outline: a.outline !== false });
+  const subAnims = a.wind === false ? [] : v7AnimeSubAnimations(model, { season });
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const written = await writeModelOutputs(io, model, {
+    dir,
+    format: a.format || 'all',
+    camera: a.camera || 'orbit',
+    duration: a.duration,
+    fps: a.fps,
+    resolution: a.resolution,
+    preview: a.preview,
+    blender_python: true,
+    export_downloads: a.export_downloads,
+    sub_animations: subAnims,
+    shade_bands: model.spec.shadeBands
+  });
+  const files = written.files;
+  let renderInfo = null;
+  try {
+    const render = v7RenderToonStill(model, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 720), 240, 1600),
+      preset: a.toon_preset || 'anime',
+      sky: season.palette.sky,
+      seed: seed,
+      shade_bands: model.spec.shadeBands,
+      speed_lines: asset === 'tree' || asset === 'grove' ? 0 : false,
+      bloom: true
+    });
+    files.render_png = await writeBinary(io, dir + '/render.png', render.png);
+    files.anime_png = await writeBinary(io, dir + '/render-anime.png', render.png);
+    renderInfo = { width: render.width, height: render.height, sky: render.sky, preset: 'anime' };
+  } catch (e) { /* render optional */ }
+  files.anime_json = await v6WriteJson(io, dir + '/anime.json', {
+    format: 'blender-forge-anime', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), asset, species: speciesInfo.id,
+    season: season.id, season_label: season.label, seed, scale, count,
+    built, outline: a.outline !== false, outline_thickness: outlineThickness,
+    wind: { enabled: a.wind !== false, groups: subAnims.map((x) => x.target), frames: 120, fps: 24 },
+    palette: model.palette, triangles: model.triangles, groups: model.groups.map((g) => g.name),
+    render: renderInfo
+  });
+  files.wind_py = await writeText(io, dir + '/wind.py', v7AnimeWindPython(model, subAnims, {
+    fps: 24, frames: 120, bands: model.spec.shadeBands, outline: a.outline !== false,
+    outline_thickness: outlineThickness, wind_amplitude: a.wind_amplitude == null ? 4.5 : a.wind_amplitude
+  }));
+  files.anime_readme = await writeText(io, dir + '/README-ANIME.txt', [
+    'BLENDER FORGE — ANIME 3D PACK',
+    '='.repeat(48), '',
+    'Asset   : ' + asset + (built.length ? ' (' + built.map((b) => b.species).join(', ') + ')' : ''),
+    'Season  : ' + season.label,
+    'Mesh    : ' + model.triangles + ' triangles, ' + model.vertices + ' vertices',
+    'Outline : ' + (a.outline !== false ? 'inverted hull' : 'off'),
+    'Wind    : ' + (a.wind !== false ? subAnims.length + ' animated groups' : 'off'),
+    '', 'FILES',
+    '  model.glb        Import into Blender/Godot/Unity/Three.js.',
+    '  scene.py         Standard Blender scene (materials, camera, lights).',
+    '  wind.py          Anime scene: toon bands, outline, sky and wind keyframes.',
+    '  render-anime.png Preview render with anime sky and cel shading.',
+    '  anime.json       Species, season and wind metadata.',
+    '', 'USAGE',
+    '  1. Put model.glb and wind.py in the same folder.',
+    '  2. Open wind.py in Blender 4.2+ and press Alt+P / Run Script.',
+    '  3. Play the timeline (120 frames) to see the wind sway.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  if (a.export_downloads !== false) {
+    try {
+      const d = await exportDownloads(io, files, model);
+      written.downloads = d;
+    } catch (e) { /* optional */ }
+  }
+  const res = v5Result('blender_anime', model, { dir, files, downloads: written.downloads }, {
+    anime: {
+      asset, species: speciesInfo.id, season: season.id, season_label: season.label,
+      built, outline: a.outline !== false, wind_groups: subAnims.length,
+      palette: model.palette, render: renderInfo
+    }
+  }, [
+    'Open render-anime.png for the cel-shaded preview, then wind.py in Blender to see the sway.',
+    'Use season spring/summer/autumn/winter, or species sakura/pine/maple/palm/bamboo/bonsai.',
+    'For a full environment use blender_scatter; for any model use blender_toon.'
+  ]);
+  res.version = V7_VERSION;
+  return res;
+}
+/* ===== 53-v7-toon.js ===== */
+
+/* Toon & Outline Studio: cel bands, inverted-hull outlines, anime skies,
+   speed lines, bloom and a ready-to-run Blender toon scene. */
+
+const V7_TOON_PRESETS = {
+  anime: {
+    label: 'Anime', bands: 3, outline: 0.018, sky: 'anime', grade: 'vivid', ink: 0,
+    speed_lines: false, bloom: true, ground: '#4E9B57', rim: '#FFD9A8'
+  },
+  ghibli: {
+    label: 'Ghibli', bands: 4, outline: 0.014, sky: 'day', grade: 'pastel', ink: 0,
+    speed_lines: false, bloom: true, ground: '#6FAF5A', rim: '#FFF1C1'
+  },
+  shonen: {
+    label: 'Shonen', bands: 2, outline: 0.024, sky: 'sunset', grade: 'vivid', ink: 0.55,
+    speed_lines: true, bloom: true, ground: '#8A7A3A', rim: '#FFB26B'
+  },
+  cyberpunk: {
+    label: 'Cyberpunk', bands: 4, outline: 0.020, sky: 'night', grade: 'cinematic', ink: 0.35,
+    speed_lines: false, bloom: true, ground: '#232A3A', rim: '#38BDF8'
+  },
+  pastel: {
+    label: 'Pastel', bands: 5, outline: 0.012, sky: 'pastel', grade: 'pastel', ink: 0,
+    speed_lines: false, bloom: true, ground: '#A8D672', rim: '#FFD9E8'
+  },
+  manga: {
+    label: 'Manga', bands: 2, outline: 0.022, sky: 'paper', grade: 'noir', ink: 0.85,
+    speed_lines: true, bloom: false, ground: '#E8E2D0', rim: '#FFFFFF'
+  }
+};
+
+function v7ToonInfo(value, prompt) {
+  let id = String(value || '').toLowerCase().replace(/[_\s]+/g, '-');
+  if (!V7_TOON_PRESETS[id]) {
+    const text = String(prompt || '').toLowerCase();
+    if (/ghibli|soft|pastel/.test(text)) id = 'ghibli';
+    else if (/shonen|manga|comic|speed/.test(text)) id = 'shonen';
+    else if (/cyber|neon|night/.test(text)) id = 'cyberpunk';
+    else if (/manga|mono|black/.test(text)) id = 'manga';
+    else id = 'anime';
+  }
+  return Object.assign({ id }, V7_TOON_PRESETS[id]);
+}
+
+/* --------------------------------------------------------------- sky render */
+
+function v7ToonSky(width, height, kind, seed) {
+  const w = Math.max(1, width), h = Math.max(1, height);
+  const img = new Uint8Array(w * h * 4);
+  const id = String(kind || 'anime').toLowerCase();
+  const rand = v7Rng(seed == null ? 7 : seed);
+  const top = id === 'night' ? [9, 14, 34] : id === 'sunset' ? [43, 52, 103] : id === 'storm' ? [54, 68, 78] : id === 'paper' ? [235, 231, 218] : id === 'pastel' ? [199, 206, 234] : [91, 143, 249];
+  const mid = id === 'night' ? [27, 42, 74] : id === 'sunset' ? [242, 140, 140] : id === 'storm' ? [120, 144, 156] : id === 'paper' ? [245, 242, 232] : id === 'pastel' ? [255, 218, 193] : [191, 231, 255];
+  const bot = id === 'night' ? [58, 77, 122] : id === 'sunset' ? [255, 195, 113] : id === 'storm' ? [207, 216, 220] : id === 'paper' ? [255, 253, 246] : id === 'pastel' ? [255, 245, 225] : [255, 217, 168];
+  const sunX = id === 'sunset' ? w * 0.66 : w * 0.72;
+  const sunY = id === 'night' ? h * 0.22 : h * 0.30;
+  const sunR = Math.max(12, Math.min(w, h) * 0.065);
+  const sunCol = id === 'night' ? [235, 241, 255] : id === 'storm' ? [230, 236, 240] : [255, 242, 184];
+  for (let y = 0; y < h; y++) {
+    const ty = y / Math.max(1, h - 1);
+    for (let x = 0; x < w; x++) {
+      let r, g, b;
+      if (ty < 0.62) {
+        const k = Math.pow(ty / 0.62, 0.9);
+        r = top[0] + (mid[0] - top[0]) * k;
+        g = top[1] + (mid[1] - top[1]) * k;
+        b = top[2] + (mid[2] - top[2]) * k;
+      } else {
+        const k = (ty - 0.62) / 0.38;
+        r = mid[0] + (bot[0] - mid[0]) * k;
+        g = mid[1] + (bot[1] - mid[1]) * k;
+        b = mid[2] + (bot[2] - mid[2]) * k;
+      }
+      const dx = x - sunX, dy = y - sunY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (id !== 'paper') {
+        const glow = Math.max(0, 1 - dist / (sunR * 5.5));
+        r += sunCol[0] * glow * 0.22;
+        g += sunCol[1] * glow * 0.20;
+        b += sunCol[2] * glow * 0.16;
+        if (dist < sunR) {
+          const edge = 1 - Math.pow(dist / sunR, 4);
+          r = r * (1 - edge) + sunCol[0] * edge;
+          g = g * (1 - edge) + sunCol[1] * edge;
+          b = b * (1 - edge) + sunCol[2] * edge;
+        }
+      }
+      // Clouds: soft horizontal bands with a little noise.
+      if (id !== 'paper' && ty > 0.28 && ty < 0.72) {
+        const band = Math.sin(ty * 19 + Math.sin(x * 0.012) * 1.4) * 0.5 + 0.5;
+        const band2 = Math.sin(ty * 37 + x * 0.006 + 2.1) * 0.5 + 0.5;
+        const cloud = Math.max(0, band * 0.55 + band2 * 0.45 - 0.68) * 1.6;
+        const c = id === 'night' ? [58, 70, 104] : id === 'sunset' ? [255, 221, 197] : id === 'storm' ? [190, 200, 207] : [255, 255, 255];
+        r = r * (1 - cloud) + c[0] * cloud;
+        g = g * (1 - cloud) + c[1] * cloud;
+        b = b * (1 - cloud) + c[2] * cloud;
+      }
+      // Stars at night.
+      if (id === 'night' && ty < 0.55 && rand() < 0.00045) {
+        r = 240; g = 245; b = 255;
+      }
+      const o = (y * w + x) * 4;
+      img[o] = clamp(Math.round(r), 0, 255);
+      img[o + 1] = clamp(Math.round(g), 0, 255);
+      img[o + 2] = clamp(Math.round(b), 0, 255);
+      img[o + 3] = 255;
+    }
+  }
+  // Distant hills silhouette.
+  if (id !== 'paper') {
+    const hillCol = id === 'night' ? [24, 38, 48] : id === 'sunset' ? [104, 67, 76] : id === 'storm' ? [88, 104, 106] : id === 'pastel' ? [146, 179, 154] : [74, 143, 101];
+    for (let x = 0; x < w; x++) {
+      const hx = x / Math.max(1, w - 1) * Math.PI * 2;
+      const yHill = Math.round(h * (0.76 + Math.sin(hx * 1.7) * 0.035 + Math.sin(hx * 3.3 + 1.2) * 0.02));
+      for (let y = yHill; y < h; y++) {
+        const o = (y * w + x) * 4;
+        const shadeK = 0.75 + (y - yHill) / Math.max(1, h - yHill) * 0.25;
+        img[o] = Math.round(hillCol[0] * shadeK);
+        img[o + 1] = Math.round(hillCol[1] * shadeK);
+        img[o + 2] = Math.round(hillCol[2] * shadeK);
+      }
+    }
+  }
+  return img;
+}
+
+function v7CompositeOverSky(modelPixels, sky, w, h) {
+  const out = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4;
+    const a = modelPixels[o + 3] / 255;
+    if (a <= 0.002) {
+      out[o] = sky[o]; out[o + 1] = sky[o + 1]; out[o + 2] = sky[o + 2]; out[o + 3] = 255;
+      continue;
+    }
+    out[o] = Math.round(modelPixels[o] * a + sky[o] * (1 - a));
+    out[o + 1] = Math.round(modelPixels[o + 1] * a + sky[o + 1] * (1 - a));
+    out[o + 2] = Math.round(modelPixels[o + 2] * a + sky[o + 2] * (1 - a));
+    out[o + 3] = 255;
+  }
+  return out;
+}
+
+function v7ApplySpeedLines(pixels, w, h, strength, seed) {
+  const s = clamp(Number(strength == null ? 0.7 : strength) || 0, 0, 1);
+  if (s <= 0) return pixels;
+  const rnd = v7Rng(seed == null ? 99 : seed);
+  const bins = 72;
+  const active = new Array(bins).fill(0).map(() => rnd() < 0.62);
+  const white = new Array(bins).fill(0).map(() => rnd() < 0.28);
+  const cx = w * 0.5, cy = h * 0.44;
+  const maxR = Math.sqrt(cx * cx + cy * cy);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x - cx, dy = y - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const t = dist / maxR;
+      if (t < 0.34 || t > 0.98) continue;
+      let ang = Math.atan2(dy, dx);
+      if (ang < 0) ang += Math.PI * 2;
+      const bin = Math.floor((ang / (Math.PI * 2)) * bins) % bins;
+      if (!active[bin]) continue;
+      const fade = Math.pow((t - 0.34) / 0.64, 1.4) * s;
+      const o = (y * w + x) * 4;
+      const src = white[bin] ? 255 : 0;
+      const a = fade * (white[bin] ? 0.50 : 0.72);
+      pixels[o] = Math.round(pixels[o] * (1 - a) + src * a);
+      pixels[o + 1] = Math.round(pixels[o + 1] * (1 - a) + src * a);
+      pixels[o + 2] = Math.round(pixels[o + 2] * (1 - a) + src * a);
+    }
+  }
+  return pixels;
+}
+
+function v7RenderToonStill(model, opts) {
+  const o = opts || {};
+  const info = v7ToonInfo(o.preset || 'anime');
+  const width = clamp(Math.round(Number(o.width) || 960), 160, 1600);
+  const height = clamp(Math.round(Number(o.height) || 720), 120, 1600);
+  const skyKind = o.sky || info.sky;
+  const grade = o.grade || info.grade;
+  const bands = clamp(Math.round(Number(o.shade_bands || o.bands) || info.bands), 2, 8);
+  const view = normalizeRenderView(o.view || 'hero');
+  const render = rRenderStills(model, {
+    width, height, ss: 1, background: 'transparent', shadow: o.shadow === true,
+    views: [view], grade, bloom: false, shadeBands: bands,
+    ink: o.ink == null ? info.ink : o.ink,
+    fakeAo: o.fake_ao === false ? false : 0.5,
+    light_angle: o.light_angle
+  });
+  const modelPixels = render.views[0].pixels;
+  const sky = v7ToonSky(width, height, skyKind, o.seed);
+  let pixels = v7CompositeOverSky(modelPixels, sky, width, height);
+  if (o.speed_lines === true || (o.speed_lines !== false && info.speed_lines)) {
+    pixels = v7ApplySpeedLines(pixels, width, height, o.speed_strength == null ? 0.7 : o.speed_strength, o.seed);
+  }
+  if (o.bloom !== false && info.bloom) {
+    try { pixels = rApplyBloom(pixels, width, height, { strength: 0.42, radius: 8, threshold: 0.72 }); } catch (e) { /* optional */ }
+  }
+  return {
+    png: rEncodePNG(width, height, pixels), width, height, pixels, view,
+    sky: skyKind, preset: info.id, bands, speed_lines: o.speed_lines === true || (o.speed_lines !== false && info.speed_lines)
+  };
+}
+
+/* --------------------------------------------------------------- python */
+
+function v7ToonPython(model, opts) {
+  const o = opts || {};
+  const info = v7ToonInfo(o.preset || 'anime');
+  const bands = clamp(Math.round(Number(o.bands) || info.bands), 2, 8);
+  const outline = o.outline !== false;
+  const thickness = round(o.outline_thickness == null ? info.outline : o.outline_thickness, 4);
+  const speed = o.speed_lines === true || (o.speed_lines !== false && info.speed_lines);
+  const sky = o.sky || info.sky;
+  const ground = o.ground || info.ground;
+  const rim = o.rim || info.rim;
+  const wind = !!o.wind;
+  const lines = [
+    '"""Blender Forge - Toon & Outline Studio.',
+    'Imports model.glb from this folder, builds cel-band materials, an inverted-hull',
+    'outline, an anime sky, bloom and optional speed lines. Blender 4.2+ / 5.x.',
+    '"""',
+    'import bpy, os, math',
+    '',
+    'SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))',
+    'GLB = os.path.join(SCRIPT_DIR, "model.glb")',
+    'BANDS = ' + String(bands),
+    'OUTLINE = ' + (outline ? 'True' : 'False'),
+    'SPEED_LINES = ' + (speed ? 'True' : 'False'),
+    'WIND = ' + (wind ? 'True' : 'False'),
+    'FPS = 24',
+    'FRAMES = 120',
+    '',
+    'def clear_scene():',
+    '    bpy.ops.object.select_all(action="SELECT")',
+    '    bpy.ops.object.delete(use_global=False)',
+    '',
+    'def import_model():',
+    '    if not os.path.isfile(GLB):',
+    '        raise FileNotFoundError("Put model.glb next to this script: " + GLB)',
+    '    bpy.ops.import_scene.gltf(filepath=GLB)',
+    '    return [o for o in bpy.context.scene.objects if o.type == "MESH"]',
+    '',
+    'def toon_material(name, color):',
+    '    mat = bpy.data.materials.new(name)',
+    '    mat.use_nodes = True',
+    '    nt = mat.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    '    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")',
+    '    s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")',
+    '    ramp = nt.nodes.new("ShaderNodeValToRGB")',
+    '    ramp.color_ramp.interpolation = "CONSTANT"',
+    '    shadows = max(2, BANDS)',
+    '    for i in range(shadows):',
+    '        t = i / max(1, shadows - 1)',
+    '        col = (color[0] * (0.36 + 0.64 * t), color[1] * (0.36 + 0.64 * t), color[2] * (0.36 + 0.64 * t), 1)',
+    '        if i == 0:',
+    '            ramp.color_ramp.elements[0].position = 0.0',
+    '            ramp.color_ramp.elements[0].color = col',
+    '        elif i == shadows - 1:',
+    '            ramp.color_ramp.elements[1].position = 0.98',
+    '            ramp.color_ramp.elements[1].color = col',
+    '        else:',
+    '            el = ramp.color_ramp.elements.new(i / max(1, shadows - 1) * 0.96)',
+    '            el.color = col',
+    '    emit = nt.nodes.new("ShaderNodeEmission")',
+    '    emit.inputs["Strength"].default_value = 1.0',
+    '    nt.links.new(diff.outputs[0], s2rgb.inputs[0])',
+    '    nt.links.new(s2rgb.outputs[0], ramp.inputs[0])',
+    '    nt.links.new(ramp.outputs[0], emit.inputs["Color"])',
+    '    nt.links.new(emit.outputs[0], out.inputs["Surface"])',
+    '    mat.diffuse_color = (color[0], color[1], color[2], 1)',
+    '    return mat',
+    '',
+    'def outline_material():',
+    '    mat = bpy.data.materials.new("BF_Outline")',
+    '    mat.use_nodes = True',
+    '    nt = mat.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    '    emit = nt.nodes.new("ShaderNodeEmission")',
+    '    emit.inputs["Color"].default_value = (0.012, 0.014, 0.02, 1)',
+    '    emit.inputs["Strength"].default_value = 1.0',
+    '    nt.links.new(emit.outputs[0], out.inputs["Surface"])',
+    '    return mat',
+    '',
+    'def style_meshes(meshes):',
+    '    omat = outline_material()',
+    '    for obj in meshes:',
+    '        for slot in list(obj.material_slots):',
+    '            old = slot.material',
+    '            if old is None:',
+    '                continue',
+    '            base = tuple(old.diffuse_color)[:3] if old.diffuse_color else (0.5, 0.6, 0.4)',
+    '            if old.use_nodes:',
+    '                bsdf = old.node_tree.nodes.get("Principled BSDF")',
+    '                if bsdf and "Base Color" in bsdf.inputs:',
+    '                    base = tuple(bsdf.inputs["Base Color"].default_value)[:3]',
+    '            slot.material = toon_material("BF_Toon_" + old.name, base)',
+    '        if OUTLINE:',
+    '            obj.data.materials.append(omat)',
+    '            mod = obj.modifiers.new("BF_Outline", "SOLIDIFY")',
+    '            mod.thickness = ' + String(thickness),
+    '            mod.offset = 1.0',
+    '            mod.use_flip_normals = True',
+    '            mod.material_offset = len(obj.material_slots) - 1',
+    '',
+    'def make_world():',
+    '    world = bpy.context.scene.world or bpy.data.worlds.new("BF_World")',
+    '    bpy.context.scene.world = world',
+    '    world.use_nodes = True',
+    '    nt = world.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputWorld")',
+    '    bg = nt.nodes.new("ShaderNodeBackground")',
+    '    tex = nt.nodes.new("ShaderNodeTexCoord")',
+    '    sep = nt.nodes.new("ShaderNodeSeparateXYZ")',
+    '    ramp = nt.nodes.new("ShaderNodeValToRGB")',
+    '    ramp.color_ramp.elements[0].position = 0.36',
+    '    ramp.color_ramp.elements[0].color = (1.0, 0.76, 0.60, 1)',
+    '    ramp.color_ramp.elements[1].position = 0.8',
+    '    ramp.color_ramp.elements[1].color = (0.28, 0.52, 0.90, 1)',
+    '    nt.links.new(tex.outputs["Generated"], sep.inputs[0])',
+    '    nt.links.new(sep.outputs["Z"], ramp.inputs[0])',
+    '    nt.links.new(ramp.outputs[0], bg.inputs["Color"])',
+    '    nt.links.new(bg.outputs[0], out.inputs["Surface"])',
+    '',
+    'def ground_lights():',
+    '    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))',
+    '    ground = bpy.context.object',
+    '    ground.name = "BF_Ground"',
+    '    mat = bpy.data.materials.new("BF_Ground")',
+    '    mat.use_nodes = True',
+    '    bsdf = mat.node_tree.nodes.get("Principled BSDF")',
+    '    if bsdf:',
+    '        bsdf.inputs["Base Color"].default_value = (' + String(round(hexToRgb(ground)[0], 4)) + ', ' + String(round(hexToRgb(ground)[1], 4)) + ', ' + String(round(hexToRgb(ground)[2], 4)) + ', 1)',
+    '        bsdf.inputs["Roughness"].default_value = 0.95',
+    '    ground.data.materials.append(mat)',
+    '    sun = bpy.data.lights.new("BF_Sun", "SUN")',
+    '    sun.energy = 3.2',
+    '    sun.angle = math.radians(7)',
+    '    sobj = bpy.data.objects.new("BF_Sun", sun)',
+    '    bpy.context.collection.objects.link(sobj)',
+    '    sobj.rotation_euler = (math.radians(52), 0, math.radians(-38))',
+    '    rim = bpy.data.lights.new("BF_Rim", "AREA")',
+    '    rim.energy = 380',
+    '    rim.size = 6',
+    '    robj = bpy.data.objects.new("BF_Rim", rim)',
+    '    bpy.context.collection.objects.link(robj)',
+    '    robj.location = (-5, 5, -4)',
+    '    robj.rotation_euler = (math.radians(60), 0, math.radians(-35))',
+    '',
+    'def make_camera():',
+    '    target = bpy.data.objects.new("BF_CameraTarget", None)',
+    '    bpy.context.collection.objects.link(target)',
+    '    target.location = (0, 1.0, 0)',
+    '    cam = bpy.data.cameras.new("BF_Camera")',
+    '    cam.lens = 50',
+    '    obj = bpy.data.objects.new("BF_Camera", cam)',
+    '    bpy.context.collection.objects.link(obj)',
+    '    bpy.context.scene.camera = obj',
+    '    obj.location = (6.2, 3.2, 8.5)',
+    '    con = obj.constraints.new("TRACK_TO")',
+    '    con.target = target',
+    '    con.track_axis = "TRACK_NEGATIVE_Z"',
+    '    con.up_axis = "UP_Y"',
+    '    return obj',
+    '',
+    'def speed_lines(camera):',
+    '    if not SPEED_LINES:',
+    '        return',
+    '    verts, faces = [], []',
+    '    cx, cy = 0.0, 0.0',
+    '    for i in range(48):',
+    '        a0 = (i / 48.0) * math.tau',
+    '        a1 = a0 + 0.012 + (i % 3) * 0.004',
+    '        r0, r1 = 1.15, 2.0',
+    '        base = len(verts)',
+    '        verts.extend([(math.cos(a0) * r0 + cx, math.sin(a0) * r0 + cy, -2.0)])',
+    '        verts.extend([(math.cos(a1) * r0 + cx, math.sin(a1) * r0 + cy, -2.0)])',
+    '        verts.extend([(math.cos(a1) * r1 + cx, math.sin(a1) * r1 + cy, -2.0)])',
+    '        verts.extend([(math.cos(a0) * r1 + cx, math.sin(a0) * r1 + cy, -2.0)])',
+    '        faces.append((base, base + 1, base + 2, base + 3))',
+    '    mesh = bpy.data.meshes.new("BF_SpeedLines")',
+    '    mesh.from_pydata(verts, [], faces)',
+    '    mesh.update()',
+    '    obj = bpy.data.objects.new("BF_SpeedLines", mesh)',
+    '    bpy.context.collection.objects.link(obj)',
+    '    obj.parent = camera',
+    '    mat = bpy.data.materials.new("BF_SpeedLineMat")',
+    '    mat.use_nodes = True',
+    '    nt = mat.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    '    emit = nt.nodes.new("ShaderNodeEmission")',
+    '    emit.inputs["Color"].default_value = (1, 1, 1, 1)',
+    '    emit.inputs["Strength"].default_value = 1.2',
+    '    trans = nt.nodes.new("ShaderNodeBsdfTransparent")',
+    '    mix = nt.nodes.new("ShaderNodeMixShader")',
+    '    mix.inputs[0].default_value = 0.18',
+    '    nt.links.new(trans.outputs[0], mix.inputs[1])',
+    '    nt.links.new(emit.outputs[0], mix.inputs[2])',
+    '    nt.links.new(mix.outputs[0], out.inputs["Surface"])',
+    '    mesh.materials.append(mat)',
+    '',
+    'def bloom():',
+    '    scene = bpy.context.scene',
+    '    scene.use_nodes = True',
+    '    nt = scene.node_tree',
+    '    nt.nodes.clear()',
+    '    rl = nt.nodes.new("CompositorNodeRLayers")',
+    '    glare = nt.nodes.new("CompositorNodeGlare")',
+    '    glare.glare_type = "FOG_GLOW"',
+    '    glare.quality = "HIGH"',
+    '    glare.threshold = 0.9',
+    '    glare.size = 7',
+    '    comp = nt.nodes.new("CompositorNodeComposite")',
+    '    nt.links.new(rl.outputs["Image"], glare.inputs["Image"])',
+    '    nt.links.new(glare.outputs["Image"], comp.inputs["Image"])',
+    '',
+    'def wind(meshes):',
+    '    if not WIND:',
+    '        return',
+    '    keys = ["canopy", "frond", "leaf", "strand", "grass", "bush", "culm"]',
+    '    for obj in meshes:',
+    '        low = obj.name.lower()',
+    '        if not any(k in low for k in keys):',
+    '            continue',
+    '        if not obj.data.vertices:',
+    '            continue',
+    '        center = sum((obj.matrix_world @ v.co for v in obj.data.vertices), obj.matrix_world.translation.copy()) / len(obj.data.vertices)',
+    '        pivot = bpy.data.objects.new("BF_Wind_" + obj.name, None)',
+    '        bpy.context.collection.objects.link(pivot)',
+    '        pivot.location = center',
+    '        obj.parent = pivot',
+    '        obj.matrix_parent_inverse = pivot.matrix_world.inverted()',
+    '        phase = (abs(hash(obj.name)) % 100) / 100.0 * math.tau',
+    '        for f in range(1, FRAMES + 1):',
+    '            t = (f - 1) / max(1, FRAMES - 1)',
+    '            pivot.rotation_euler[0] = math.sin(t * math.tau * 1.5 + phase) * math.radians(4.5)',
+    '            pivot.rotation_euler[2] = math.cos(t * math.tau * 1.1 + phase) * math.radians(2.5)',
+    '            pivot.keyframe_insert(data_path="rotation_euler", frame=f)',
+    '',
+    'def setup_render():',
+    '    scene = bpy.context.scene',
+    '    engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]',
+    '    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"',
+    '    scene.render.fps = FPS',
+    '    scene.frame_start = 1',
+    '    scene.frame_end = FRAMES',
+    '    scene.render.resolution_x = 1080',
+    '    scene.render.resolution_y = 1080',
+    '    scene.render.image_settings.file_format = "PNG"',
+    '    scene.render.filepath = os.path.join(SCRIPT_DIR, "toon-render-")',
+    '    scene.view_settings.view_transform = "Standard"',
+    '    scene.view_settings.look = "None"',
+    '',
+    'def main():',
+    '    clear_scene()',
+    '    meshes = import_model()',
+    '    style_meshes(meshes)',
+    '    make_world()',
+    '    ground_lights()',
+    '    cam = make_camera()',
+    '    speed_lines(cam)',
+    '    bloom()',
+    '    wind(meshes)',
+    '    setup_render()',
+    '    bpy.context.scene.frame_set(1)',
+    '    print("Blender Forge toon scene ready: " + str(len(meshes)) + " meshes, " + str(BANDS) + " bands")',
+    '',
+    'if __name__ == "__main__":',
+    '    main()',
+    ''
+  ];
+  return lines.join('\n');
+}
+
+async function toolToon(args, io) {
+  const a = args || {};
+  const loaded = await v6Load(a, io);
+  let model = loaded.model;
+  const info = v7ToonInfo(a.preset || a.style || 'anime', a.prompt);
+  if (a.color || a.accent_color) v7RecolorModel(model, a.color, a.accent_color);
+  const outline = a.outline !== false && info.outline > 0;
+  const thickness = v7Num(a.outline_thickness, info.outline, 0.002, 0.09);
+  if (outline) model = p50AddOutline(model, thickness);
+  model.spec = Object.assign({}, model.spec || {}, {
+    shadeBands: clamp(Math.round(Number(a.shade_bands) || info.bands), 2, 8),
+    outline,
+    detail: (model.spec && model.spec.detail) || 'medium'
+  });
+  const bands = model.spec.shadeBands;
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const written = await writeModelOutputs(io, model, {
+    dir,
+    format: a.format || 'all',
+    camera: a.camera || 'orbit',
+    duration: a.duration,
+    fps: a.fps,
+    resolution: a.resolution,
+    preview: a.preview,
+    blender_python: false,
+    export_downloads: a.export_downloads,
+    sub_animations: a.wind === true ? v7AnimeSubAnimations(model, {}) : null
+  });
+  const files = written.files;
+  let renderInfo = null;
+  try {
+    const render = v7RenderToonStill(model, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 720), 240, 1600),
+      preset: info.id, sky: a.sky || info.sky, seed: a.seed == null ? 7 : a.seed,
+      shade_bands: bands, outline, speed_lines: a.speed_lines,
+      speed_strength: a.speed_strength, bloom: a.bloom, ink: a.ink,
+      shadow: a.shadow, view: a.view
+    });
+    files.render_png = await writeBinary(io, dir + '/render.png', render.png);
+    files.toon_png = await writeBinary(io, dir + '/render-toon.png', render.png);
+    renderInfo = { width: render.width, height: render.height, preset: render.preset, sky: render.sky, bands: render.bands, speed_lines: render.speed_lines };
+  } catch (e) { /* render optional */ }
+  files.model_toon_glb = await writeBinary(io, dir + '/model-toon.glb', exportGLB(model));
+  files.toon_py = await writeText(io, dir + '/toon.py', v7ToonPython(model, {
+    preset: info.id, bands, outline, outline_thickness: thickness,
+    speed_lines: a.speed_lines, sky: a.sky || info.sky, ground: info.ground, rim: info.rim,
+    wind: a.wind === true
+  }));
+  files.toon_json = await v6WriteJson(io, dir + '/toon.json', {
+    format: 'blender-forge-toon', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), preset: info.id, label: info.label,
+    bands, outline, outline_thickness: thickness, sky: a.sky || info.sky,
+    ground: info.ground, rim: info.rim, speed_lines: renderInfo ? renderInfo.speed_lines : false,
+    bloom: a.bloom !== false && info.bloom, grade: info.grade,
+    triangles: model.triangles, groups: model.groups.map((g) => g.name), render: renderInfo
+  });
+  files.toon_readme = await writeText(io, dir + '/README-TOON.txt', [
+    'BLENDER FORGE — TOON & OUTLINE STUDIO',
+    '='.repeat(48), '',
+    'Preset  : ' + info.label + ' (' + info.id + ')',
+    'Bands   : ' + bands,
+    'Outline : ' + (outline ? thickness + ' m inverted hull' : 'off'),
+    'Sky     : ' + (a.sky || info.sky),
+    'Speeds  : ' + (renderInfo && renderInfo.speed_lines ? 'on' : 'off'),
+    'Mesh    : ' + model.triangles + ' triangles',
+    '', 'FILES',
+    '  model-toon.glb  Toon model with outline geometry.',
+    '  toon.py         Blender scene: cel shader, outline, sky, bloom, speed lines.',
+    '  render-toon.png Cel-shaded preview.',
+    '  toon.json       Shader settings and preset data.',
+    '', 'USAGE',
+    '  1. Put model.glb and toon.py in the same folder.',
+    '  2. Open toon.py in Blender 4.2+ and Run Script.',
+    '  3. Render > Render Image or play the 120-frame wind preview.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  if (a.export_downloads !== false) {
+    try { written.downloads = await exportDownloads(io, files, model); } catch (e) { /* optional */ }
+  }
+  const res = v5Result('blender_toon', model, { dir, files, downloads: written.downloads }, {
+    toon: {
+      preset: info.id, label: info.label, bands, outline, outline_thickness: thickness,
+      sky: a.sky || info.sky, speed_lines: renderInfo ? renderInfo.speed_lines : false,
+      render: renderInfo, model_glb: files.model_toon_glb
+    }
+  }, [
+    'Open render-toon.png to preview the cel bands and outline.',
+    'Run toon.py in Blender 4.2+ to get the same look in EEVEE with bloom and speed lines.',
+    'Try preset shonen/ghibli/cyberpunk/pastel/manga, or set speed_lines:true.'
+  ]);
+  res.version = V7_VERSION;
+  return res;
+}
+/* ===== 54-v7-library.js ===== */
+
+/* Asset Library 2.0: a persistent registry of generated models with tags,
+   favourites, collections, duplicate detection, remix, search, stats and a
+   portable library ZIP. The worker can read/write files but cannot list
+   folders, so every generated model is registered explicitly at write time. */
+
+const V7_LIBRARY_ROOT = FORGE_ROOT + '/.forge-library';
+const V7_LIBRARY_INDEX = V7_LIBRARY_ROOT + '/index.json';
+
+function v7LibEmpty() {
+  return { format: 'blender-forge-library', version: 1, updated_at: timestamp(), entries: [] };
+}
+
+async function v7ReadJsonSafe(io, path, fallback) {
+  try {
+    const raw = await io.readFile({ path, encoding: 'utf8' });
+    const text = typeof raw === 'string' ? raw : String((raw && raw.data) || '');
+    if (!text.trim()) return fallback;
+    const value = JSON.parse(text);
+    return value == null ? fallback : value;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+async function v7LibLoad(io, path) {
+  const reg = await v7ReadJsonSafe(io, path || V7_LIBRARY_INDEX, null);
+  if (!reg || !Array.isArray(reg.entries)) return v7LibEmpty();
+  return reg;
+}
+async function v7LibSave(io, reg, path) {
+  reg.format = 'blender-forge-library';
+  reg.version = 1;
+  reg.updated_at = timestamp();
+  return await v6WriteJson(io, path || V7_LIBRARY_INDEX, reg);
+}
+
+function v7LibId(name, hash) {
+  return slugify(name || 'asset') + '-' + String(hash || '').slice(0, 6);
+}
+function v7LibTags(value) {
+  const list = Array.isArray(value) ? value : String(value == null ? '' : value).split(',');
+  const out = [];
+  for (const item of list) {
+    const t = String(item).trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+function v7LibFind(reg, key) {
+  const k = String(key || '').trim().toLowerCase();
+  if (!k) return null;
+  return reg.entries.find((e) => e.id.toLowerCase() === k)
+    || reg.entries.find((e) => e.hash === k)
+    || reg.entries.find((e) => String(e.name || '').toLowerCase() === k)
+    || reg.entries.find((e) => String(e.name || '').toLowerCase().includes(k))
+    || null;
+}
+function v7LibEntry(model, opts) {
+  const o = opts || {};
+  const hash = o.hash || v7ModelHash(model);
+  const tags = v7LibTags(o.tags);
+  for (const t of [model.kind, model.style]) if (t && !tags.includes(t)) tags.push(String(t).toLowerCase());
+  return {
+    id: o.id || v7LibId(model.name, hash),
+    name: model.name,
+    kind: model.kind || 'abstract',
+    style: model.style || 'default',
+    hash,
+    path: o.path || '',
+    glb_path: o.glb_path || '',
+    triangles: model.triangles,
+    vertices: model.vertices,
+    materials: model.groups.length,
+    size_m: model.bounds ? model.bounds.size.map((v) => round(v, 2)) : [0, 0, 0],
+    tags,
+    favorite: !!o.favorite,
+    collection: o.collection || 'default',
+    source: o.source || 'generated',
+    notes: o.notes || '',
+    created_at: o.created_at || timestamp(),
+    updated_at: timestamp()
+  };
+}
+
+function v7LibFilter(reg, a) {
+  const q = String(a.query || a.q || a.search || '').toLowerCase().trim();
+  const tag = String(a.tag || '').toLowerCase().trim();
+  const collection = String(a.collection || '').toLowerCase().trim();
+  const kind = String(a.kind || '').toLowerCase().trim();
+  const favorite = a.favorite == null ? null : v7Bool(a.favorite, false);
+  let list = reg.entries.slice();
+  if (q) list = list.filter((e) => [e.id, e.name, e.kind, e.style, e.collection, (e.tags || []).join(' '), e.notes]
+    .join(' ').toLowerCase().includes(q));
+  if (tag) list = list.filter((e) => (e.tags || []).includes(tag));
+  if (collection) list = list.filter((e) => String(e.collection || 'default').toLowerCase() === collection);
+  if (kind) list = list.filter((e) => String(e.kind || '').toLowerCase().includes(kind));
+  if (favorite != null) list = list.filter((e) => !!e.favorite === favorite);
+  const sort = String(a.sort || 'created').toLowerCase();
+  if (sort === 'name') list.sort((x, y) => String(x.name).localeCompare(String(y.name)));
+  else if (sort === 'triangles' || sort === 'size') list.sort((x, y) => (y.triangles || 0) - (x.triangles || 0));
+  else if (sort === 'updated') list.sort((x, y) => String(y.updated_at).localeCompare(String(x.updated_at)));
+  else list.sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+  const offset = Math.max(0, Math.round(Number(a.offset) || 0));
+  const limit = clamp(Math.round(Number(a.limit) || 50), 1, 500);
+  return { total: list.length, entries: list.slice(offset, offset + limit), offset, limit };
+}
+
+function v7LibStats(reg) {
+  const byKind = {};
+  const byTag = {};
+  const byCollection = {};
+  let triangles = 0, favorites = 0;
+  for (const e of reg.entries) {
+    byKind[e.kind || 'abstract'] = (byKind[e.kind || 'abstract'] || 0) + 1;
+    byCollection[e.collection || 'default'] = (byCollection[e.collection || 'default'] || 0) + 1;
+    for (const t of e.tags || []) byTag[t] = (byTag[t] || 0) + 1;
+    triangles += e.triangles || 0;
+    if (e.favorite) favorites++;
+  }
+  return {
+    assets: reg.entries.length, triangles, favorites,
+    by_kind: byKind, by_collection: byCollection, by_tag: byTag,
+    updated_at: reg.updated_at || null
+  };
+}
+
+async function v7LibraryRegister(io, model, opts) {
+  const o = opts || {};
+  const path = o.registry_path || V7_LIBRARY_INDEX;
+  const reg = await v7LibLoad(io, path);
+  const hash = o.hash || v7ModelHash(model);
+  const existing = reg.entries.find((e) => e.hash === hash);
+  if (existing && !o.allow_duplicate) {
+    if (o.update_path && o.path && existing.path !== o.path) {
+      existing.path = o.path;
+      existing.glb_path = o.glb_path || existing.glb_path;
+      existing.updated_at = timestamp();
+      await v7LibSave(io, reg, path);
+    }
+    return { entry: existing, duplicate: true, registry: path, count: reg.entries.length };
+  }
+  const entry = v7LibEntry(model, {
+    hash, path: o.path, glb_path: o.glb_path, tags: o.tags,
+    favorite: o.favorite, collection: o.collection, source: o.source, notes: o.notes
+  });
+  let id = entry.id, i = 2;
+  while (reg.entries.some((e) => e.id === id)) id = entry.id + '-' + (i++);
+  entry.id = id;
+  reg.entries.push(entry);
+  await v7LibSave(io, reg, path);
+  return { entry, duplicate: false, registry: path, count: reg.entries.length };
+}
+
+async function v7LibraryAutoRegister(io, model, files, dir) {
+  if (!model || !files) return null;
+  const path = files.glb || files.glb_baked || files.model_textured_glb || files.obj || '';
+  if (!path) return null;
+  try {
+    return await v7LibraryRegister(io, model, {
+      path, glb_path: files.glb || path, source: 'auto', tags: ['auto'],
+      update_path: true
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
+async function v7LibraryExportModel(io, model, dir, a) {
+  const slug = slugify(model.name || 'asset');
+  const out = await writeModelOutputs(io, model, {
+    dir: dir || (V7_LIBRARY_ROOT + '/models'),
+    format: 'glb', preview: true, blender_python: false,
+    camera: a.camera || 'orbit', register_library: false
+  });
+  const glb = out.files.glb;
+  return { glb, preview: out.files.preview_html || null, files: out.files, dir: out.dir, slug };
+}
+
+function v7LibResult(reg, extra, next) {
+  return Object.assign({
+    success: true,
+    tool: 'blender_library',
+    version: V7_VERSION,
+    library: Object.assign({ registry: V7_LIBRARY_INDEX, stats: v7LibStats(reg) }, extra || {}),
+    next_steps: next || []
+  });
+}
+
+async function toolLibrary(args, io) {
+  const a = args || {};
+  const action = String(a.action || (a.file_path || a.model_path || a.prompt || a.kind ? 'register' : 'list')).toLowerCase();
+  const registryPath = v7Str(a.registry_path, V7_LIBRARY_INDEX);
+  const reg = await v7LibLoad(io, registryPath);
+
+  if (action === 'list' || action === 'search' || action === 'find') {
+    const res = v7LibFilter(reg, a);
+    return v7LibResult(reg, res, [
+      'Filter with tag, collection, favorite, kind or query, then use action:"remix" to make a variant.',
+      'Use action:"pack" to export the whole library as a portable ZIP.'
+    ]);
+  }
+
+  if (action === 'stats') {
+    return v7LibResult(reg, { stats: v7LibStats(reg) }, ['Use action:"pack" to back up every registered GLB.']);
+  }
+
+  if (action === 'register' || action === 'add') {
+    const hasSource = a.file_path || a.model_path || a.prompt || a.kind;
+    if (!hasSource) throw new Error('Register needs file_path, model_path, prompt or kind.');
+    const loaded = await v6Load(a, io);
+    let model = loaded.model;
+    if (a.color || a.accent_color) model = v7RecolorModel(model, a.color, a.accent_color);
+    let glbPath = '';
+    let modelPath = String(a.file_path || a.model_path || '').trim();
+    if (!modelPath) {
+      const exported = await v7LibraryExportModel(io, model, V7_LIBRARY_ROOT + '/models', a);
+      glbPath = exported.glb;
+      modelPath = exported.glb;
+    } else {
+      glbPath = /\.glb$/i.test(modelPath) ? modelPath : '';
+    }
+    const result = await v7LibraryRegister(io, model, {
+      registry_path: registryPath,
+      path: modelPath,
+      glb_path: glbPath,
+      tags: a.tags || a.tag,
+      favorite: a.favorite,
+      collection: v7Str(a.collection, 'default'),
+      source: a.source || (a.prompt ? 'prompt' : 'file'),
+      notes: a.notes,
+      allow_duplicate: v7Bool(a.allow_duplicate, false)
+    });
+    const fin = {
+      dir: dirnameOf(result.registry),
+      files: { library_json: result.registry, model_glb: glbPath || result.entry.glb_path || result.entry.path },
+      downloads: null
+    };
+    const out = v6Result('blender_library', model, fin, {
+      library: {
+        action: 'register', entry: result.entry, duplicate: result.duplicate,
+        count: result.count, registry: result.registry, stats: v7LibStats(await v7LibLoad(io, registryPath))
+      }
+    }, [
+      result.duplicate ? 'This exact mesh is already in the library (duplicate detection by mesh hash).' : 'Registered in the Blender Forge asset library.',
+      'Add tags/collection, then list or remix it any time.'
+    ]);
+    out.version = V7_VERSION;
+    return out;
+  }
+
+  if (action === 'remix' || action === 'variant') {
+    const target = v7LibFind(reg, a.id || a.hash || a.name || a.query);
+    if (!target) throw new Error('No library asset found for remix. Pass id, hash or name.');
+    const loaded = await v6Load({ file_path: target.glb_path || target.path, name: v7Str(a.name, target.name + ' Remix') }, io);
+    let model = loaded.model;
+    model.name = v7Str(a.name, loaded.model.name + ' Remix');
+    if (a.color || a.accent_color) model = v7RecolorModel(model, a.color, a.accent_color);
+    const factor = v7Num(a.scale, 1, 0.2, 4);
+    if (factor !== 1) model = v7ScaleModel(model, factor);
+    if (a.triangles && Number(a.triangles) > 0 && typeof optimizeImportedModel === 'function') {
+      try {
+        model = optimizeImportedModel(model, { target_tris: Number(a.triangles), weld: true }).model;
+      } catch (e) { /* optional */ }
+    }
+    const exported = await v7LibraryExportModel(io, model, V7_LIBRARY_ROOT + '/models', a);
+    const result = await v7LibraryRegister(io, model, {
+      registry_path: registryPath, path: exported.glb, glb_path: exported.glb,
+      tags: [].concat(v7LibTags(target.tags || []), v7LibTags(a.tags || [])).concat(['remix']),
+      favorite: false, collection: v7Str(a.collection, target.collection || 'default'),
+      source: 'remix', notes: 'Remix of ' + target.id
+    });
+    const fin = { dir: exported.dir, files: Object.assign({}, exported.files, { library_json: result.registry }), downloads: null };
+    const out = v6Result('blender_library', model, fin, {
+      library: {
+        action: 'remix', entry: result.entry, remixed_from: target.id,
+        count: result.count, registry: result.registry
+      }
+    }, [
+      'Remix saved as a new library asset with its own mesh hash.',
+      'Use blender_toon or blender_materialscan to restyle it further.'
+    ]);
+    out.version = V7_VERSION;
+    return out;
+  }
+
+  if (action === 'tag' || action === 'favorite' || action === 'collection' || action === 'update' || action === 'remove' || action === 'delete') {
+    const entry = v7LibFind(reg, a.id || a.hash || a.name || a.query);
+    if (!entry) throw new Error('Library asset not found. Pass id, hash or name.');
+    if (action === 'remove' || action === 'delete') {
+      reg.entries = reg.entries.filter((e) => e !== entry);
+      await v7LibSave(io, reg, registryPath);
+      return v7LibResult(reg, { action: 'remove', removed: entry.id }, ['The model files stay on disk; only the registry entry was removed.']);
+    }
+    if (action === 'tag') {
+      const tags = v7LibTags(a.tags || a.tag);
+      if (tags.length) entry.tags = Array.from(new Set((entry.tags || []).concat(tags)));
+      if (a.remove_tags) {
+        const drop = v7LibTags(a.remove_tags);
+        entry.tags = (entry.tags || []).filter((t) => !drop.includes(t));
+      }
+    }
+    if (action === 'favorite') entry.favorite = a.favorite == null ? !entry.favorite : v7Bool(a.favorite, false);
+    if (action === 'tag') {
+      if (a.favorite != null) entry.favorite = v7Bool(a.favorite, false);
+      if (a.collection) entry.collection = String(a.collection).trim();
+      if (a.notes != null) entry.notes = String(a.notes);
+    }
+    if (action === 'collection' && a.collection) entry.collection = String(a.collection).trim();
+    if (action === 'update') {
+      if (a.name) entry.name = String(a.name).trim();
+      if (a.notes != null) entry.notes = String(a.notes);
+      if (a.tags != null) entry.tags = v7LibTags(a.tags);
+    }
+    entry.updated_at = timestamp();
+    await v7LibSave(io, reg, registryPath);
+    return v7LibResult(reg, { action, entry, stats: v7LibStats(reg) }, ['Use action:"list" to see the updated library.']);
+  }
+
+  if (action === 'pack' || action === 'export') {
+    const res = v7LibFilter(reg, Object.assign({}, a, { limit: a.limit || 200 }));
+    const entries = [{ name: 'library.json', data: JSON.stringify({ format: reg.format, version: reg.version, updated_at: reg.updated_at, stats: v7LibStats(reg), entries: res.entries }, null, 2) }];
+    const files = [];
+    let bytesTotal = 0;
+    const cap = 48 * 1024 * 1024;
+    const used = new Set();
+    for (const e of res.entries) {
+      const p = e.glb_path || e.path;
+      if (!p || !/\.(glb|obj|stl)$/i.test(p)) continue;
+      let bytes;
+      try { bytes = await readBytesForZip(io, p); } catch (err) { continue; }
+      if (!bytes || !bytes.length) continue;
+      if (bytesTotal + bytes.length > cap) break;
+      bytesTotal += bytes.length;
+      let base = filenameOf(p).replace(/[^A-Za-z0-9._-]/g, '_');
+      if (used.has(base)) base = String(e.id) + '-' + base;
+      used.add(base);
+      entries.push({ name: 'models/' + base, data: bytes });
+      files.push({ id: e.id, file: 'models/' + base, bytes: bytes.length });
+    }
+    entries.push({
+      name: 'README.txt', data: [
+        'BLENDER FORGE — ASSET LIBRARY PACK',
+        '='.repeat(48), '',
+        'Assets : ' + res.entries.length,
+        'Packed : ' + files.length + ' model files (' + Math.round(bytesTotal / 1024) + ' KB)',
+        'Created: ' + timestamp(), '',
+        'library.json lists every asset with tags, collections and triangle counts.',
+        'models/ contains the GLB/OBJ/STL files. Import them into Blender, Godot, Unity or Three.js.',
+        ''
+      ].join('\n')
+    });
+    const dir = resolveOutDir(a.out_dir, V7_LIBRARY_ROOT + '/packs');
+    const zip = zipStore(entries);
+    const zipPath = dir + '/blender-forge-library-' + sceneStamp() + '.zip';
+    const written = await writeBinary(io, zipPath, zip);
+    return v7LibResult(reg, {
+      action: 'pack', zip: written, files, bytes: bytesTotal, assets: res.entries.length
+    }, ['Share this ZIP or import its models/ folder into any 3D app.']);
+  }
+
+  throw new Error('Unknown library action: ' + action + '. Use register, list, search, tag, favorite, collection, remix, pack, stats or remove.');
+}
+/* ===== 55-v7-scatter.js ===== */
+
+/* Environment Scatter: one call builds a playable low-poly environment with
+   terrain bands, scattered trees/grass/bushes/rocks, a winding path, water,
+   fence, background hills, clouds and an optional night sky. Deterministic
+   seed, pure JS geometry and a Blender scatter.py scene. */
+
+const V7_SCATTER_PRESETS = {
+  meadow: {
+    label: 'Meadow', season: 'summer', sky: 'day', toon: 'ghibli',
+    grid: 41, width: 30, height: 2.4, trees: 7, grass: 95, bushes: 11, rocks: 7,
+    flowers: true, water: false, path: true, fence: true, hills: 4, clouds: 3,
+    terrain: { grass: '#5BB85E', grass2: '#7BC96F', rock: '#8A8F86', sand: '#CDBB90', snow: '#F4F7FB' }
+  },
+  forest: {
+    label: 'Forest', season: 'summer', sky: 'day', toon: 'ghibli',
+    grid: 45, width: 32, height: 3.2, trees: 34, grass: 60, bushes: 18, rocks: 10,
+    flowers: false, water: true, path: true, fence: false, hills: 5, clouds: 2,
+    terrain: { grass: '#2F7D45', grass2: '#3E9B4F', rock: '#707A72', sand: '#B9A578', snow: '#F4F7FB' }
+  },
+  autumn: {
+    label: 'Autumn', season: 'autumn', sky: 'sunset', toon: 'anime',
+    grid: 43, width: 30, height: 2.8, trees: 24, grass: 70, bushes: 13, rocks: 9,
+    flowers: false, water: true, path: true, fence: true, hills: 5, clouds: 3,
+    terrain: { grass: '#9CA34A', grass2: '#C9B458', rock: '#8A7A6A', sand: '#C9A46A', snow: '#F4F7FB' }
+  },
+  winter: {
+    label: 'Winter', season: 'winter', sky: 'storm', toon: 'pastel',
+    grid: 43, width: 32, height: 3.4, trees: 17, grass: 35, bushes: 6, rocks: 9,
+    flowers: false, water: true, path: true, fence: true, hills: 5, clouds: 4,
+    terrain: { grass: '#DCE6EE', grass2: '#F2F6FA', rock: '#9AA4AE', sand: '#D8D2C4', snow: '#FFFFFF' }
+  },
+  desert: {
+    label: 'Desert', season: 'summer', sky: 'sunset', toon: 'shonen',
+    grid: 41, width: 32, height: 2.2, trees: 4, grass: 18, bushes: 4, rocks: 18,
+    flowers: false, water: false, path: true, fence: false, hills: 5, clouds: 1,
+    terrain: { grass: '#D9B36C', grass2: '#E8C98A', rock: '#B07A4A', sand: '#E4C88F', snow: '#F4F7FB' },
+    species: ['acacia', 'dead', 'palm']
+  },
+  tropical: {
+    label: 'Tropical', season: 'summer', sky: 'day', toon: 'anime',
+    grid: 43, width: 30, height: 2.4, trees: 13, grass: 70, bushes: 16, rocks: 6,
+    flowers: true, water: true, path: true, fence: false, hills: 4, clouds: 3,
+    terrain: { grass: '#3E9B4F', grass2: '#65C26B', rock: '#7A828E', sand: '#E8D5A8', snow: '#F4F7FB' },
+    species: ['palm', 'palm', 'sakura', 'bamboo']
+  },
+  night: {
+    label: 'Night', season: 'summer', sky: 'night', toon: 'cyberpunk',
+    grid: 43, width: 30, height: 2.8, trees: 11, grass: 45, bushes: 8, rocks: 8,
+    flowers: false, water: true, path: true, fence: true, hills: 5, clouds: 2,
+    fireflies: true, terrain: { grass: '#24503C', grass2: '#2F6B4A', rock: '#4A5568', sand: '#6B5A44', snow: '#AFC4D8' }
+  },
+  mountain: {
+    label: 'Mountain', season: 'winter', sky: 'storm', toon: 'ghibli',
+    grid: 49, width: 36, height: 6.4, trees: 13, grass: 35, bushes: 6, rocks: 24,
+    flowers: false, water: true, path: true, fence: false, hills: 7, clouds: 4,
+    terrain: { grass: '#6E8A6A', grass2: '#8AA47E', rock: '#808A96', sand: '#A99A80', snow: '#FFFFFF' }
+  },
+  cherry: {
+    label: 'Cherry Blossom', season: 'spring', sky: 'pastel', toon: 'pastel',
+    grid: 43, width: 28, height: 2.2, trees: 22, grass: 80, bushes: 10, rocks: 5,
+    flowers: true, water: true, path: true, fence: true, hills: 4, clouds: 3,
+    terrain: { grass: '#7BC96F', grass2: '#A8D672', rock: '#8A8F86', sand: '#D9C7A7', snow: '#F4F7FB' },
+    species: ['sakura', 'sakura', 'oak']
+  }
+};
+
+function v7ScatterInfo(value, prompt) {
+  let id = String(value || '').toLowerCase().replace(/[_\s]+/g, '-');
+  if (!V7_SCATTER_PRESETS[id]) id = '';
+  if (!id) {
+    const text = String(prompt || '').toLowerCase();
+    if (/cherry|sakura|blossom/.test(text)) id = 'cherry';
+    else if (/winter|snow|ice/.test(text)) id = 'winter';
+    else if (/autumn|fall|maple/.test(text)) id = 'autumn';
+    else if (/desert|dune|sand/.test(text)) id = 'desert';
+    else if (/tropical|jungle|palm|island/.test(text)) id = 'tropical';
+    else if (/night|moon|dark/.test(text)) id = 'night';
+    else if (/mountain|alpine|peak/.test(text)) id = 'mountain';
+    else if (/forest|woods|jungle/.test(text)) id = 'forest';
+    else id = 'meadow';
+  }
+  return Object.assign({ id }, V7_SCATTER_PRESETS[id]);
+}
+
+function v7ScatterSampler(heights, n, width, depth, heightM) {
+  function heightAt(x, z) {
+    const u = clamp(x / width + 0.5, 0, 1) * (n - 1);
+    const v = clamp(z / depth + 0.5, 0, 1) * (n - 1);
+    const x0 = Math.floor(u), z0 = Math.floor(v);
+    const x1 = Math.min(n - 1, x0 + 1), z1 = Math.min(n - 1, z0 + 1);
+    const fx = u - x0, fz = v - z0;
+    const h00 = heights[z0 * n + x0], h10 = heights[z0 * n + x1];
+    const h01 = heights[z1 * n + x0], h11 = heights[z1 * n + x1];
+    return ((h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz) * heightM;
+  }
+  function slopeAt(x, z) {
+    const e = Math.max(0.25, width / n * 0.6);
+    const hx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e);
+    const hz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+    return Math.sqrt(hx * hx + hz * hz);
+  }
+  return { heightAt, slopeAt };
+}
+
+function v7ScatterTerrainColors(model, colors) {
+  for (const g of model.groups) {
+    const key = String(g.name || '').toLowerCase();
+    if (key === 'grass' || key === 'main') g.color = colors.grass;
+    else if (key === 'sand') g.color = colors.sand;
+    else if (key === 'rock') g.color = colors.rock;
+    else if (key === 'snow') g.color = colors.snow;
+  }
+  model.color = colors.grass;
+  model.accent = colors.sand;
+  return model;
+}
+
+function v7ScatterPathPoints(width, depth, rng) {
+  const pts = [];
+  const steps = 18;
+  const wobble = 0.16 + rng() * 0.12;
+  const phase = rng() * Math.PI * 2;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = (t - 0.5) * width * 0.86;
+    const z = Math.sin(t * Math.PI * 2 + phase) * depth * wobble + (t - 0.5) * depth * 0.22;
+    pts.push([x, z]);
+  }
+  return pts;
+}
+
+function v7ScatterPathClearance(pts, x, z) {
+  let best = Infinity;
+  for (const p of pts) {
+    const dx = x - p[0], dz = z - p[1];
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+function v7BuildScatterPath(builder, pts, sampler, widthM, color) {
+  const half = widthM * 0.5;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    let dx = b[0] - a[0], dz = b[1] - a[1];
+    const len = Math.sqrt(dx * dx + dz * dz) || 1;
+    dx /= len; dz /= len;
+    const px = -dz * half, pz = dx * half;
+    const ya = sampler.heightAt(a[0], a[1]) + 0.035;
+    const yb = sampler.heightAt(b[0], b[1]) + 0.035;
+    builder.quad('path', color,
+      [a[0] - px, ya, a[1] - pz],
+      [a[0] + px, ya, a[1] + pz],
+      [b[0] + px, yb, b[1] + pz],
+      [b[0] - px, yb, b[1] - pz],
+      { roughness: 0.96 });
+  }
+}
+
+function v7BuildScatterFence(builder, pts, sampler, color) {
+  const step = Math.max(2, Math.floor(pts.length / 7));
+  const placed = [];
+  for (let i = step; i < pts.length - step; i += step) {
+    const p = pts[i];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    let dx = next[0] - p[0], dz = next[1] - p[1];
+    const len = Math.sqrt(dx * dx + dz * dz) || 1;
+    dx /= len; dz /= len;
+    const off = 2.6;
+    const x = p[0] - dz * off, z = p[1] + dx * off;
+    if (sampler.slopeAt(x, z) > 0.6) continue;
+    const y = sampler.heightAt(x, z);
+    placed.push([x, y, z, Math.atan2(dx, dz)]);
+  }
+  for (const p of placed) {
+    builder.box('fence', color, [p[0], p[1] + 0.58, p[2]], [0.12, 1.16, 0.12], [0, p[3], 0], { roughness: 0.92 });
+  }
+  for (let i = 0; i < placed.length - 1; i++) {
+    const a = placed[i], b = placed[i + 1];
+    const dx = b[0] - a[0], dz = b[2] - a[2];
+    const len = Math.sqrt(dx * dx + dz * dz);
+    if (len > 6) continue;
+    const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    const ang = Math.atan2(dx, dz);
+    for (const dy of [0.38, 0.9]) {
+      builder.box('fence2', shade(color, 0.08), [mx, my + dy, mz], [0.09, 0.1, len], [0, ang, 0], { roughness: 0.9 });
+    }
+  }
+  return placed.length;
+}
+
+function v7BuildScatterWater(builder, sampler, width, depth, heightM, color, rng) {
+  const a = rng() * Math.PI * 2;
+  const cx = Math.cos(a) * width * 0.28;
+  const cz = Math.sin(a) * depth * 0.28;
+  const y = heightM * (0.10 + rng() * 0.08);
+  const r = Math.min(width, depth) * (0.18 + rng() * 0.10);
+  builder.cyl('water', color, [cx, y, cz], r, 0.06, 'y', 28, { roughness: 0.16, metallic: 0.15, alpha: 0.72 });
+  builder.cyl('water', shade(color, -0.12), [cx, y - 0.02, cz], r * 0.92, 0.04, 'y', 24, { roughness: 0.22, alpha: 0.6 });
+  return { x: round(cx, 2), z: round(cz, 2), radius: round(r, 2), y: round(y, 2) };
+}
+
+function v7BuildBackgroundHills(builder, count, width, depth, heightM, rng, colors) {
+  for (let i = 0; i < count; i++) {
+    const a = (i / Math.max(1, count)) * Math.PI * 2 + rng() * 0.4;
+    const r = width * (0.52 + rng() * 0.22);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const rad = width * (0.16 + rng() * 0.12);
+    const h = heightM * (0.55 + rng() * 0.8);
+    const col = shade(colors.grass2, -0.05 - rng() * 0.1);
+    builder.sphere('hills', col, [x, -heightM * 0.1, z], rad, 9, 5, {
+      radiusY: h, roughness: 0.95
+    });
+    if (heightM > 4) {
+      builder.sphere('hills_snow', '#F4F7FB', [x, h * 0.62, z], rad * 0.42, 8, 4, {
+        radiusY: h * 0.18, roughness: 0.75
+      });
+    }
+  }
+}
+
+async function toolScatter(args, io) {
+  const a = args || {};
+  const prompt = String(a.prompt || a.description || '').trim();
+  const info = v7ScatterInfo(a.preset || a.biome, prompt);
+  const seed = a.seed == null ? packHashSeed(prompt + '|' + info.id) : a.seed;
+  const rng = v7Rng(seed);
+  const season = v7SeasonInfo(info.season, prompt);
+  const pal = season.palette;
+  const density = v7Num(a.density, 1, 0.3, 2.5);
+  const n = clamp(Math.round(Number(a.grid) || info.grid), 21, 81);
+  const width = v7Num(a.width_m || a.width, info.width, 6, 120);
+  const depth = v7Num(a.depth_m || a.depth, width * (0.72 + rng() * 0.16), 6, 120);
+  const heightM = v7Num(a.height_m, info.height, 0.4, 40);
+  const counts = {
+    trees: Math.round(v7Num(a.trees, info.trees, 0, 80) * density),
+    grass: Math.round(v7Num(a.grass, info.grass, 0, 400) * density),
+    bushes: Math.round(v7Num(a.bushes, info.bushes, 0, 80) * density),
+    rocks: Math.round(v7Num(a.rocks, info.rocks, 0, 100) * density),
+    hills: clamp(Math.round(Number(a.hills) || info.hills), 0, 10),
+    clouds: clamp(Math.round(Number(a.clouds) || info.clouds), 0, 8)
+  };
+
+  const heights = proceduralHeights(n, seed);
+  const terrain = buildHeightfieldModel(heights, n, {
+    name: 'Terrain', width_m: width, depth_m: depth, height_m: heightM,
+    color_mode: 'auto', prompt: prompt || info.label + ' terrain'
+  });
+  v7ScatterTerrainColors(terrain, info.terrain);
+  const sampler = v7ScatterSampler(heights, n, width, depth, heightM);
+  const pathPts = info.path && a.path !== false ? v7ScatterPathPoints(width, depth, rng) : [];
+  const builder = new V7Builder();
+  const meta = { trees: [], rocks: 0, grass: 0, bushes: 0, path_points: pathPts.length, fence_posts: 0, water: null, islands_removed: 0 };
+
+  if (pathPts.length) v7BuildScatterPath(builder, pathPts, sampler, v7Num(a.path_width, 1.8, 0.8, 4), info.terrain.sand);
+
+  const speciesList = (info.species && info.species.length) ? info.species : ['sakura', 'oak', 'pine', 'maple', 'birch', 'willow'];
+  const treeSpots = [];
+  const attempts = counts.trees * 8 + 20;
+  for (let i = 0; i < attempts && treeSpots.length < counts.trees; i++) {
+    const x = (rng() - 0.5) * width * 0.86;
+    const z = (rng() - 0.5) * depth * 0.86;
+    const slope = sampler.slopeAt(x, z);
+    if (slope > 0.5) continue;
+    if (pathPts.length && v7ScatterPathClearance(pathPts, x, z) < 2.4 + rng()) continue;
+    let tooClose = false;
+    for (const p of treeSpots) {
+      const dx = p.x - x, dz = p.z - z;
+      if (dx * dx + dz * dz < 2.2 * 2.2) { tooClose = true; break; }
+    }
+    if (tooClose) continue;
+    const speciesId = speciesList[Math.floor(rng() * speciesList.length) % speciesList.length];
+    const species = V7_TREE_SPECIES[speciesId] || V7_TREE_SPECIES.oak;
+    const y = sampler.heightAt(x, z);
+    const scale = (info.id === 'forest' ? 0.95 : 0.8) + rng() * 0.5;
+    const prefix = 'tree_' + speciesId;
+    const built = v7BuildTree(builder, species, { prefix, rng, season, x, z, y, scale });
+    treeSpots.push({ x, z, species: speciesId, height: round(y + built.height, 2) });
+    meta.trees.push({ species: speciesId, x: round(x, 2), z: round(z, 2), h: round(built.height, 2) });
+  }
+
+  for (let i = 0; i < counts.grass; i++) {
+    const x = (rng() - 0.5) * width * 0.9;
+    const z = (rng() - 0.5) * depth * 0.9;
+    if (sampler.slopeAt(x, z) > 0.65) continue;
+    if (pathPts.length && v7ScatterPathClearance(pathPts, x, z) < 1.2) continue;
+    const y = sampler.heightAt(x, z);
+    v7BuildGrass(builder, {
+      prefix: i % 3 === 0 ? 'grass_b' : 'grass_a', rng, palette: pal, season, x, y, z,
+      scale: 0.7 + rng() * 0.8, flowers: info.flowers && i % 7 === 0
+    });
+    meta.grass++;
+  }
+
+  for (let i = 0; i < counts.bushes; i++) {
+    const x = (rng() - 0.5) * width * 0.86;
+    const z = (rng() - 0.5) * depth * 0.86;
+    if (sampler.slopeAt(x, z) > 0.6) continue;
+    if (pathPts.length && v7ScatterPathClearance(pathPts, x, z) < 1.6) continue;
+    v7BuildBush(builder, { prefix: 'bush', rng, palette: pal, x, y: sampler.heightAt(x, z), z, scale: 0.7 + rng() * 0.7, flowers: info.flowers });
+    meta.bushes++;
+  }
+
+  for (let i = 0; i < counts.rocks; i++) {
+    const x = (rng() - 0.5) * width * 0.9;
+    const z = (rng() - 0.5) * depth * 0.9;
+    const y = sampler.heightAt(x, z);
+    const rad = 0.2 + rng() * 0.7;
+    const mesh = builder.mesh(i % 3 === 0 ? 'rock_b' : 'rock_a', i % 3 === 0 ? '#6E7480' : info.terrain.rock, { roughness: 0.95 });
+    addSphere(mesh, [x, y + rad * 0.42, z], rad, 6, 4, { radiusY: rad * (0.5 + rng() * 0.4) });
+    meta.rocks++;
+  }
+
+  if (counts.clouds > 0 && a.clouds !== false) {
+    for (let i = 0; i < counts.clouds; i++) {
+      v7BuildCloud(builder, {
+        prefix: 'cloud', rng, x: (rng() - 0.5) * width * 1.1,
+        y: heightM + 3 + rng() * 4, z: (rng() - 0.5) * depth * 1.1, scale: 0.8 + rng() * 0.9
+      });
+    }
+  }
+
+  if (info.water && a.water !== false) {
+    meta.water = v7BuildScatterWater(builder, sampler, width, depth, heightM, pal.water, rng);
+  }
+  if (info.fence && a.fence !== false && pathPts.length) {
+    meta.fence_posts = v7BuildScatterFence(builder, pathPts, sampler, '#8B5A2B');
+  }
+  if (info.fireflies) {
+    for (let i = 0; i < 26; i++) {
+      const x = (rng() - 0.5) * width * 0.8;
+      const z = (rng() - 0.5) * depth * 0.8;
+      builder.sphere('firefly', '#D9F99D', [x, sampler.heightAt(x, z) + 0.4 + rng() * 1.8, z], 0.045, 5, 3, { emissive: 2.4, roughness: 0.4 });
+    }
+  }
+  v7BuildBackgroundHills(builder, counts.hills, width, depth, heightM, rng, info.terrain);
+
+  const props = builder.finish(info.label + ' Props', { kind: 'environment-props', style: info.id });
+  let model = v6CombineModels(v7Str(a.name, info.label + ' Environment'), [
+    { model: terrain, name: null },
+    { model: props, name: null }
+  ], { kind: 'environment', style: info.id });
+  model = v7MergeSameNameGroups(model);
+  model.color = info.terrain.grass;
+  model.accent = info.terrain.sand;
+  model.prompt = prompt || info.label + ' low-poly environment';
+  model.palette = { preset: info.id, season: season.id, terrain: info.terrain, sky: info.sky };
+  model.spec = { detail: 'low', shadeBands: 3, outline: a.outline === true, cleanTopology: false, bevel: 0 };
+
+  const windGroups = [];
+  if (a.wind !== false) {
+    for (const g of model.groups) {
+      if (/_canopy|_frond|_leaf|_strand|_grass|_bush|_blossom/.test(g.name.toLowerCase())) windGroups.push(g.name);
+    }
+  }
+  const subAnims = windGroups.map((target, i) => ({
+    target, motion: 'wave', speed: 0.5 + (i % 4) * 0.07,
+    amplitude: /grass|strand/.test(target) ? 0.16 : 0.08
+  }));
+  const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+  const written = await writeModelOutputs(io, model, {
+    dir, format: a.format || 'all', camera: a.camera || 'orbit',
+    duration: a.duration, fps: a.fps, resolution: a.resolution,
+    preview: a.preview, blender_python: true, export_downloads: a.export_downloads,
+    sub_animations: subAnims, register_library: a.register_library
+  });
+  const files = written.files;
+  let renderInfo = null;
+  try {
+    const render = v7RenderToonStill(model, {
+      width: clamp(Math.round(Number(a.width) || 960), 320, 1600),
+      height: clamp(Math.round(Number(a.height) || 640), 240, 1600),
+      preset: a.toon_preset || info.toon, sky: a.sky || info.sky, seed,
+      shade_bands: 3, speed_lines: false, bloom: true, shadow: true, view: a.view || 'hero'
+    });
+    files.render_png = await writeBinary(io, dir + '/render.png', render.png);
+    files.environment_png = await writeBinary(io, dir + '/environment.png', render.png);
+    renderInfo = { width: render.width, height: render.height, preset: render.preset, sky: render.sky };
+  } catch (e) { /* render optional */ }
+  try {
+    const top = rRenderStills(model, { width: 720, height: 720, ss: 1, background: 'light', shadow: true, views: ['top'], grade: 'vivid', bloom: false });
+    files.map_png = await writeBinary(io, dir + '/scatter-map.png', rEncodePNG(top.width, top.height, top.views[0].pixels));
+  } catch (e) { /* optional */ }
+  files.scatter_py = await writeText(io, dir + '/scatter.py', v7ToonPython(model, {
+    preset: a.toon_preset || info.toon, bands: 3, outline: false,
+    sky: a.sky || info.sky, ground: info.terrain.grass, rim: '#FFE7C2',
+    wind: a.wind !== false
+  }));
+  files.scatter_json = await v6WriteJson(io, dir + '/scatter.json', {
+    format: 'blender-forge-scatter', version: 1, plugin_version: PLUGIN_VERSION,
+    name: model.name, created_at: timestamp(), preset: info.id, label: info.label,
+    seed, grid: n, size_m: [round(width, 2), round(depth, 2)], height_m: heightM,
+    counts, placed: meta, triangles: model.triangles, groups: model.groups.map((g) => g.name),
+    season: season.id, sky: a.sky || info.sky, wind_groups: windGroups,
+    water: meta.water, render: renderInfo
+  });
+  files.scatter_readme = await writeText(io, dir + '/README-SCATTER.txt', [
+    'BLENDER FORGE — ENVIRONMENT SCATTER',
+    '='.repeat(48), '',
+    'Preset  : ' + info.label + ' (' + info.id + ')',
+    'Season  : ' + season.label,
+    'Terrain : ' + width.toFixed(1) + ' x ' + depth.toFixed(1) + ' m, ' + heightM.toFixed(1) + ' m high',
+    'Props   : ' + counts.trees + ' trees, ' + counts.grass + ' grass, ' + counts.bushes + ' bushes, ' + counts.rocks + ' rocks',
+    'Path    : ' + (pathPts.length ? 'winding path' : 'off') + ' · Fence: ' + (meta.fence_posts ? meta.fence_posts + ' posts' : 'off'),
+    'Water   : ' + (meta.water ? 'pond at ' + meta.water.x + ', ' + meta.water.z : 'off'),
+    'Mesh    : ' + model.triangles + ' triangles, ' + model.groups.length + ' materials',
+    '', 'FILES',
+    '  model.glb        Complete environment (terrain + props).',
+    '  scene.py         Standard Blender scene.',
+    '  scatter.py       Toon/ghibli scene with sky, lights, camera and wind.',
+    '  render.png       Preview render.',
+    '  scatter-map.png  Top-down layout map.',
+    '  scatter.json     Preset, seed, counts and placement metadata.',
+    '', 'USAGE',
+    '  1. Open model.glb in Blender/Godot/Unity/Three.js.',
+    '  2. Or put model.glb next to scatter.py and Run Script in Blender 4.2+.',
+    '  3. Press play for the wind animation on grass and canopy groups.',
+    '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+  ].join('\n'));
+  if (a.export_downloads !== false) {
+    try { written.downloads = await exportDownloads(io, files, model); } catch (e) { /* optional */ }
+  }
+  const res = v5Result('blender_scatter', model, { dir, files, downloads: written.downloads }, {
+    scatter: {
+      preset: info.id, label: info.label, seed, size_m: [round(width, 2), round(depth, 2)],
+      height_m: heightM, counts, placed: meta, season: season.id,
+      wind_groups: windGroups.length, render: renderInfo
+    }
+  }, [
+    'Open environment.png for the preview and scatter-map.png for the top-down layout.',
+    'Run scatter.py in Blender 4.2+ for the sky, lights and wind animation.',
+    'Try preset forest/autumn/winter/desert/tropical/night/mountain/cherry, or density:1.6.'
+  ]);
+  res.version = V7_VERSION;
+  return res;
+}
+/* ===== 56-v7-bridge.js ===== */
+
+/* Live Blender Bridge 2.0: a watched job queue plus an installable Blender
+   4.2+ add-on that auto-imports GLBs, builds a camera/lights, applies toon
+   materials and writes render status back to the queue. */
+
+function v7BridgeInit() {
+  return [
+    'bl_info = {',
+    '    "name": "Blender Forge Bridge 2",',
+    '    "author": "Blender Forge",',
+    '    "version": (7, 0, 0),',
+    '    "blender": (4, 2, 0),',
+    '    "location": "View3D > Sidebar > Forge",',
+    '    "description": "Watch a job queue, auto-import Blender Forge GLBs and render previews.",',
+    '    "category": "Import-Export",',
+    '}',
+    '',
+    'import bpy, os, glob, json, math, time, traceback',
+    'from bpy.props import StringProperty, BoolProperty, FloatProperty',
+    'from bpy.types import Operator, Panel, AddonPreferences',
+    '',
+    'ADDON_ID = __name__',
+    '',
+    'class BF_AddonPreferences(AddonPreferences):',
+    '    bl_idname = ADDON_ID',
+    '    models_folder: StringProperty(',
+    '        name="Models folder", subtype="DIR_PATH", default="//",',
+    '        description="Folder containing Blender Forge GLB exports")',
+    '    queue_folder: StringProperty(',
+    '        name="Bridge queue", subtype="DIR_PATH",',
+    '        default="~/blender-forge/.forge-bridge/queue",',
+    '        description="Folder watched for .job.json files")',
+    '    auto_watch: BoolProperty(name="Auto-process queue", default=True)',
+    '    auto_frame: BoolProperty(name="Frame imported models", default=True)',
+    '    auto_toon: BoolProperty(name="Apply toon materials when requested", default=True)',
+    '    last_status: StringProperty(name="Last status", default="Idle")',
+    '',
+    '    def draw(self, context):',
+    '        layout = self.layout',
+    '        layout.prop(self, "models_folder")',
+    '        layout.prop(self, "queue_folder")',
+    '        layout.prop(self, "auto_watch")',
+    '        layout.prop(self, "auto_frame")',
+    '        layout.prop(self, "auto_toon")',
+    '        layout.label(text="Last: " + self.last_status)',
+    '',
+    'def _prefs(context):',
+    '    return context.preferences.addons[ADDON_ID].preferences',
+    '',
+    'def _abs(path):',
+    '    return bpy.path.abspath(path)',
+    '',
+    'def _ensure(path):',
+    '    if path and not os.path.isdir(path):',
+    '        os.makedirs(path, exist_ok=True)',
+    '    return path',
+    '',
+    'def _write_json(path, value):',
+    '    _ensure(os.path.dirname(path))',
+    '    with open(path, "w", encoding="utf-8") as fh:',
+    '        json.dump(value, fh, indent=2)',
+    '',
+    'def _status(job, state, message, extra=None):',
+    '    queue = _abs(_prefs(bpy.context).queue_folder)',
+    '    base = {"job_id": job.get("id", ""), "name": job.get("name", ""),',
+    '            "state": state, "message": message, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}',
+    '    if extra:',
+    '        base.update(extra)',
+    '    _write_json(os.path.join(queue, "status", str(base["job_id"]) + ".json"), base)',
+    '    try:',
+    '        _prefs(bpy.context).last_status = state + ": " + message',
+    '    except Exception:',
+    '        pass',
+    '',
+    'def _glb_files(folder):',
+    '    root = _abs(folder)',
+    '    if not root or not os.path.isdir(root):',
+    '        return []',
+    '    return sorted(glob.glob(os.path.join(root, "**", "*.glb"), recursive=True),',
+    '                  key=lambda p: os.path.getmtime(p), reverse=True)',
+    '',
+    'def _frame(objects):',
+    '    if not objects:',
+    '        return',
+    '    for obj in bpy.context.selected_objects:',
+    '        obj.select_set(False)',
+    '    for obj in objects:',
+    '        obj.select_set(True)',
+    '    bpy.context.view_layer.objects.active = objects[0]',
+    '    try:',
+    '        bpy.ops.view3d.camera_to_view_selected()',
+    '    except Exception:',
+    '        pass',
+    '',
+    'def _import(path, frame=True):',
+    '    before = set(bpy.data.objects)',
+    '    bpy.ops.import_scene.gltf(filepath=path)',
+    '    imported = [o for o in bpy.data.objects if o not in before]',
+    '    if frame:',
+    '        _frame(imported)',
+    '    return imported',
+    '',
+    'def _toon_material(name, color, bands=3):',
+    '    mat = bpy.data.materials.new(name)',
+    '    mat.use_nodes = True',
+    '    nt = mat.node_tree',
+    '    nt.nodes.clear()',
+    '    out = nt.nodes.new("ShaderNodeOutputMaterial")',
+    '    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")',
+    '    s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")',
+    '    ramp = nt.nodes.new("ShaderNodeValToRGB")',
+    '    ramp.color_ramp.interpolation = "CONSTANT"',
+    '    ramp.color_ramp.elements[0].position = 0.0',
+    '    ramp.color_ramp.elements[0].color = (color[0] * 0.42, color[1] * 0.42, color[2] * 0.42, 1)',
+    '    ramp.color_ramp.elements[1].position = 0.98',
+    '    ramp.color_ramp.elements[1].color = (color[0], color[1], color[2], 1)',
+    '    for i in range(1, max(2, bands) - 1):',
+    '        t = i / max(1, bands - 1)',
+    '        el = ramp.color_ramp.elements.new(min(0.96, t))',
+    '        el.color = (color[0] * (0.42 + 0.58 * t), color[1] * (0.42 + 0.58 * t), color[2] * (0.42 + 0.58 * t), 1)',
+    '    emit = nt.nodes.new("ShaderNodeEmission")',
+    '    nt.links.new(diff.outputs[0], s2rgb.inputs[0])',
+    '    nt.links.new(s2rgb.outputs[0], ramp.inputs[0])',
+    '    nt.links.new(ramp.outputs[0], emit.inputs["Color"])',
+    '    nt.links.new(emit.outputs[0], out.inputs["Surface"])',
+    '    return mat',
+    '',
+    'def _apply_toon(objects, bands=3):',
+    '    for obj in objects:',
+    '        if obj.type != "MESH":',
+    '            continue',
+    '        for slot in list(obj.material_slots):',
+    '            old = slot.material',
+    '            if old is None:',
+    '                continue',
+    '            color = tuple(old.diffuse_color)[:3] if old.diffuse_color else (0.5, 0.6, 0.4)',
+    '            if old.use_nodes:',
+    '                bsdf = old.node_tree.nodes.get("Principled BSDF")',
+    '                if bsdf and "Base Color" in bsdf.inputs:',
+    '                    color = tuple(bsdf.inputs["Base Color"].default_value)[:3]',
+    '            slot.material = _toon_material("BF_Toon_" + old.name, color, bands)',
+    '',
+    'def _ensure_camera_light(objects):',
+    '    scene = bpy.context.scene',
+    '    if scene.camera is None:',
+    '        cam = bpy.data.cameras.new("BF_BridgeCamera")',
+    '        obj = bpy.data.objects.new("BF_BridgeCamera", cam)',
+    '        bpy.context.collection.objects.link(obj)',
+    '        scene.camera = obj',
+    '        obj.location = (6.0, 3.6, 8.0)',
+    '        obj.rotation_euler = (math.radians(76), 0, math.radians(36))',
+    '    if not any(o.type == "LIGHT" for o in bpy.data.objects):',
+    '        sun = bpy.data.lights.new("BF_BridgeSun", "SUN")',
+    '        sun.energy = 3.0',
+    '        sobj = bpy.data.objects.new("BF_BridgeSun", sun)',
+    '        bpy.context.collection.objects.link(sobj)',
+    '        sobj.rotation_euler = (math.radians(52), 0, math.radians(-38))',
+    '    if not any(o.type == "MESH" and o.name == "BF_BridgeGround" for o in bpy.data.objects):',
+    '        bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))',
+    '        ground = bpy.context.object',
+    '        ground.name = "BF_BridgeGround"',
+    '        mat = bpy.data.materials.new("BF_BridgeGround")',
+    '        mat.use_nodes = True',
+    '        bsdf = mat.node_tree.nodes.get("Principled BSDF")',
+    '        if bsdf:',
+    '            bsdf.inputs["Base Color"].default_value = (0.23, 0.42, 0.27, 1)',
+    '            bsdf.inputs["Roughness"].default_value = 0.95',
+    '        ground.data.materials.append(mat)',
+    '',
+    'def _render(job, objects):',
+    '    scene = bpy.context.scene',
+    '    engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]',
+    '    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"',
+    '    r = job.get("render", {})',
+    '    scene.render.resolution_x = int(r.get("width", 1080))',
+    '    scene.render.resolution_y = int(r.get("height", 1080))',
+    '    scene.render.resolution_percentage = 100',
+    '    scene.render.image_settings.file_format = "PNG"',
+    '    scene.render.film_transparent = bool(r.get("transparent", False))',
+    '    out = r.get("output", "")',
+    '    if not out:',
+    '        out = os.path.join(_abs(_prefs(bpy.context).queue_folder), "renders", str(job.get("id", "preview")) + ".png")',
+    '    _ensure(os.path.dirname(out))',
+    '    scene.render.filepath = out',
+    '    scene.frame_set(1)',
+    '    bpy.ops.render.render(write_still=True)',
+    '    return out',
+    '',
+    'def _process_job(path):',
+    '    with open(path, "r", encoding="utf-8") as fh:',
+    '        job = json.load(fh)',
+    '    _status(job, "running", "processing " + os.path.basename(path))',
+    '    model = job.get("model") or job.get("model_path") or ""',
+    '    if model and not os.path.isabs(model):',
+    '        model = os.path.join(_abs(_prefs(bpy.context).queue_folder), model)',
+    '    if not model or not os.path.isfile(model):',
+    '        raise FileNotFoundError("Job model not found: " + str(model))',
+    '    frame = bool(job.get("frame", _prefs(bpy.context).auto_frame))',
+    '    imported = _import(model, frame)',
+    '    if job.get("toon") and _prefs(bpy.context).auto_toon:',
+    '        _apply_toon(imported, int(job.get("bands", 3)))',
+    '    _ensure_camera_light(imported)',
+    '    extra = {"objects": len(imported), "model": model}',
+    '    render_path = ""',
+    '    if job.get("action") in ("render", "toon_render") or job.get("render"):',
+    '        render_path = _render(job, imported)',
+    '        extra["render"] = render_path',
+    '    _status(job, "done", "imported " + str(len(imported)) + " object(s)", extra)',
+    '    done = path.replace(".job.json", ".done.json")',
+    '    try:',
+    '        os.replace(path, done)',
+    '    except Exception:',
+    '        pass',
+    '    return job',
+    '',
+    'def _pending():',
+    '    queue = _abs(_prefs(bpy.context).queue_folder)',
+    '    if not queue or not os.path.isdir(queue):',
+    '        return []',
+    '    return sorted(glob.glob(os.path.join(queue, "*.job.json")))',
+    '',
+    'def _tick():',
+    '    try:',
+    '        prefs = _prefs(bpy.context)',
+    '    except Exception:',
+    '        return 2.0',
+    '    if not prefs.auto_watch:',
+    '        return 2.0',
+    '    jobs = _pending()',
+    '    if jobs:',
+    '        try:',
+    '            _process_job(jobs[0])',
+    '        except Exception as exc:',
+    '            try:',
+    '                path = jobs[0]',
+    '                with open(path, "r", encoding="utf-8") as fh:',
+    '                    job = json.load(fh)',
+    '                _status(job, "error", str(exc))',
+    '                os.replace(path, path.replace(".job.json", ".failed.json"))',
+    '            except Exception:',
+    '                pass',
+    '    return 2.0',
+    '',
+    'class BF_OT_ImportLatest(Operator):',
+    '    bl_idname = "bf.import_latest"',
+    '    bl_label = "Import Latest GLB"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    def execute(self, context):',
+    '        files = _glb_files(_prefs(context).models_folder)',
+    '        if not files:',
+    '            self.report({"WARNING"}, "No GLB files found. Set the models folder.")',
+    '            return {"CANCELLED"}',
+    '        imported = _import(files[0], _prefs(context).auto_frame)',
+    '        self.report({"INFO"}, "Imported %d object(s) from %s" % (len(imported), os.path.basename(files[0])))',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_ImportAll(Operator):',
+    '    bl_idname = "bf.import_all"',
+    '    bl_label = "Import All GLBs"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    def execute(self, context):',
+    '        files = _glb_files(_prefs(context).models_folder)',
+    '        if not files:',
+    '            self.report({"WARNING"}, "No GLB files found.")',
+    '            return {"CANCELLED"}',
+    '        total = 0',
+    '        for path in files:',
+    '            total += len(_import(path, False))',
+    '        self.report({"INFO"}, "Imported %d object(s) from %d file(s)" % (total, len(files)))',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_ProcessQueue(Operator):',
+    '    bl_idname = "bf.process_queue"',
+    '    bl_label = "Process Queue Now"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    def execute(self, context):',
+    '        jobs = _pending()',
+    '        if not jobs:',
+    '            self.report({"INFO"}, "Bridge queue is empty.")',
+    '            return {"FINISHED"}',
+    '        count = 0',
+    '        for path in jobs:',
+    '            try:',
+    '                _process_job(path)',
+    '                count += 1',
+    '            except Exception as exc:',
+    '                self.report({"ERROR"}, "Job failed: " + str(exc))',
+    '        self.report({"INFO"}, "Processed %d job(s)" % count)',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_RenderPreview(Operator):',
+    '    bl_idname = "bf.render_preview"',
+    '    bl_label = "Render Preview"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    def execute(self, context):',
+    '        job = {"id": "preview", "name": "Manual preview", "render": {}}',
+    '        path = _render(job, [])',
+    '        self.report({"INFO"}, "Rendered " + path)',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_ApplyToon(Operator):',
+    '    bl_idname = "bf.apply_toon"',
+    '    bl_label = "Apply Toon Material"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    def execute(self, context):',
+    '        _apply_toon([o for o in context.selected_objects if o.type == "MESH"], 3)',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_OT_ApplyForgeMaterial(Operator):',
+    '    bl_idname = "bf.apply_forge_material"',
+    '    bl_label = "Apply Forge Material"',
+    '    bl_options = {"REGISTER", "UNDO"}',
+    '    color: StringProperty(name="Colour", default="#FF9D4D")',
+    '    def execute(self, context):',
+    '        h = self.color.lstrip("#")',
+    '        if len(h) == 3:',
+    '            h = "".join(c * 2 for c in h)',
+    '        try:',
+    '            rgb = tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))',
+    '        except Exception:',
+    '            rgb = (1.0, 0.62, 0.30)',
+    '        mat = bpy.data.materials.new("BF_ForgeMaterial")',
+    '        mat.use_nodes = True',
+    '        bsdf = mat.node_tree.nodes.get("Principled BSDF")',
+    '        if bsdf:',
+    '            bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)',
+    '            bsdf.inputs["Roughness"].default_value = 0.45',
+    '        for obj in context.selected_objects:',
+    '            if obj.type == "MESH":',
+    '                obj.data.materials.clear()',
+    '                obj.data.materials.append(mat)',
+    '        return {"FINISHED"}',
+    '',
+    'class BF_PT_Panel(Panel):',
+    '    bl_label = "Blender Forge 2"',
+    '    bl_space_type = "VIEW_3D"',
+    '    bl_region_type = "UI"',
+    '    bl_category = "Forge"',
+    '    def draw(self, context):',
+    '        layout = self.layout',
+    '        prefs = _prefs(context)',
+    '        layout.prop(prefs, "models_folder")',
+    '        layout.prop(prefs, "queue_folder")',
+    '        layout.prop(prefs, "auto_watch")',
+    '        col = layout.column(align=True)',
+    '        col.operator("bf.import_latest", icon="IMPORT")',
+    '        col.operator("bf.import_all", icon="FILE_REFRESH")',
+    '        col.operator("bf.process_queue", icon="PLAY")',
+    '        col.operator("bf.render_preview", icon="RENDER_STILL")',
+    '        layout.separator()',
+    '        layout.operator("bf.apply_toon", icon="SHADER")',
+    '        layout.operator("bf.apply_forge_material", icon="MATERIAL")',
+    '        layout.label(text=prefs.last_status, icon="INFO")',
+    '',
+    'classes = (BF_AddonPreferences, BF_OT_ImportLatest, BF_OT_ImportAll, BF_OT_ProcessQueue,',
+    '           BF_OT_RenderPreview, BF_OT_ApplyToon, BF_OT_ApplyForgeMaterial, BF_PT_Panel)',
+    '',
+    'def register():',
+    '    for cls in classes:',
+    '        bpy.utils.register_class(cls)',
+    '    if not bpy.app.timers.is_registered(_tick):',
+    '        bpy.app.timers.register(_tick, first_interval=2.0, persistent=True)',
+    '',
+    'def unregister():',
+    '    if bpy.app.timers.is_registered(_tick):',
+    '        bpy.app.timers.unregister(_tick)',
+    '    for cls in reversed(classes):',
+    '        bpy.utils.unregister_class(cls)',
+    '',
+    'if __name__ == "__main__":',
+    '    register()',
+    ''
+  ].join('\n');
+}
+
+function v7BridgeManifest() {
+  return [
+    'schema_version = "1.0.0"',
+    'id = "blender_forge_bridge"',
+    'version = "7.0.0"',
+    'name = "Blender Forge Bridge 2"',
+    'tagline = "Watched queue, auto-import and render bridge for Blender Forge"',
+    'maintainer = "Blender Forge"',
+    'type = "add-on"',
+    'blender_version_min = "4.2.0"',
+    'license = ["SPDX:GPL-3.0-or-later"]',
+    'tags = ["Import-Export", "3D View"]',
+    'website = "https://github.com/amjadlund09-gif/antigem-plugins"',
+    '[permissions]',
+    'files = "Read job JSON and GLB files from the configured queue folder; write status and renders"',
+    ''
+  ].join('\n');
+}
+
+function v7BridgeJobDir(a) {
+  return v7Str(a.bridge_dir, FORGE_ROOT + '/.forge-bridge').replace(/\/+$/, '');
+}
+
+async function v7BridgeLoadIndex(io, root) {
+  const index = await v7ReadJsonSafe(io, root + '/index.json', null);
+  if (!index || !Array.isArray(index.jobs)) return { format: 'blender-forge-bridge-queue', version: 1, jobs: [] };
+  return index;
+}
+
+async function v7BridgeSaveIndex(io, root, index) {
+  index.format = 'blender-forge-bridge-queue';
+  index.version = 1;
+  index.updated_at = timestamp();
+  if (index.jobs.length > 200) index.jobs = index.jobs.slice(-200);
+  await v6WriteJson(io, root + '/index.json', index);
+  return index;
+}
+
+async function v7BridgeSendJob(io, a, model) {
+  const root = v7BridgeJobDir(a);
+  const queue = root + '/queue';
+  const id = 'bf-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1679616).toString(36);
+  let glbPath = '';
+  if (a.file_path && /\.glb$/i.test(String(a.file_path)) && !a.color && !a.prompt) {
+    glbPath = queue + '/assets/' + id + '.glb';
+    try {
+      const res = await io.copyFile({ from: String(a.file_path), to: glbPath });
+      glbPath = (res && res.path) || glbPath;
+    } catch (e) {
+      glbPath = '';
+    }
+  }
+  if (!glbPath) {
+    glbPath = queue + '/assets/' + id + '.glb';
+    await writeBinary(io, glbPath, exportGLB(model));
+  }
+  const jobAction = String(a.job_action || 'import').toLowerCase();
+  const render = a.render === false ? null : {
+    width: clamp(Math.round(Number(a.width) || 1080), 240, 2160),
+    height: clamp(Math.round(Number(a.height) || 1080), 240, 2160),
+    transparent: v7Bool(a.transparent, false),
+    output: queue + '/renders/' + id + '.png'
+  };
+  const job = {
+    id,
+    created_at: timestamp(),
+    name: v7Str(a.name, model.name),
+    model: glbPath,
+    action: jobAction,
+    toon: jobAction === 'toon' || jobAction === 'toon_render' || v7Bool(a.toon, false),
+    bands: clamp(Math.round(Number(a.bands) || 3), 2, 6),
+    frame: v7Bool(a.frame, true),
+    render: render
+  };
+  const jobPath = queue + '/' + id + '.job.json';
+  const written = await v6WriteJson(io, jobPath, job);
+  const status = {
+    job_id: id, name: job.name, state: 'queued',
+    message: 'Waiting for Blender Forge Bridge 2 in Blender.', updated_at: timestamp()
+  };
+  await v6WriteJson(io, queue + '/status/' + id + '.json', status);
+  const index = await v7BridgeLoadIndex(io, root);
+  index.jobs.push({
+    id, name: job.name, action: job.action, model: glbPath, job: jobPath,
+    state: 'queued', created_at: job.created_at, updated_at: job.created_at
+  });
+  await v7BridgeSaveIndex(io, root, index);
+  return { id, root, queue, jobPath: written, job, status, glbPath };
+}
+
+async function v7BridgeReadStatus(io, root, id) {
+  return await v7ReadJsonSafe(io, root + '/queue/status/' + id + '.json', null);
+}
+
+async function toolBridge(args, io) {
+  const a = args || {};
+  const action = String(a.action || 'addon').toLowerCase();
+  const root = v7BridgeJobDir(a);
+
+  if (action === 'status' || action === 'list' || action === 'jobs') {
+    const index = await v7BridgeLoadIndex(io, root);
+    let jobs = index.jobs.slice();
+    const id = String(a.id || a.job_id || '').trim();
+    if (id) jobs = jobs.filter((j) => j.id === id);
+    const out = [];
+    for (const j of jobs.slice(-50)) {
+      const st = await v7BridgeReadStatus(io, root, j.id);
+      out.push(Object.assign({}, j, { status: st || { job_id: j.id, state: j.state, message: 'No status file yet.' } }));
+    }
+    const counts = {};
+    for (const j of out) counts[j.status.state] = (counts[j.status.state] || 0) + 1;
+    return {
+      success: true, tool: 'blender_bridge', version: V7_VERSION,
+      bridge: { action: 'status', root, queue: root + '/queue', jobs: out, counts, total: out.length },
+      files: { index_json: root + '/index.json' },
+      next_steps: [
+        'Install the Bridge 2 add-on ZIP in Blender 4.2+, set the same queue folder and enable Auto-process queue.',
+        'Send jobs with action:"send", then poll action:"status" until state is done or error.'
+      ]
+    };
+  }
+
+  if (action === 'send' || action === 'queue') {
+    if (!a.file_path && !a.model_path && !a.prompt && !a.kind) {
+      throw new Error('Bridge send needs file_path (.glb/.obj/.stl), model_path or prompt.');
+    }
+    const loaded = await v6Load(a, io);
+    let model = loaded.model;
+    if (a.color || a.accent_color) model = v7RecolorModel(model, a.color, a.accent_color);
+    const job = await v7BridgeSendJob(io, a, model);
+    const fin = {
+      dir: job.queue,
+      files: { job_json: job.jobPath, model_glb: job.glbPath, status_json: job.queue + '/status/' + job.id + '.json' },
+      downloads: null
+    };
+    const res = v6Result('blender_bridge', model, fin, {
+      bridge: {
+        action: 'send', id: job.id, root: job.root, queue: job.queue,
+        job: job.job, status: job.status
+      }
+    }, [
+      'Job ' + job.id + ' is queued. Install/enable the Bridge 2 add-on in Blender with the queue folder ' + job.queue + '.',
+      'The add-on auto-imports the GLB, sets up camera/lights and writes status/<id>.json.',
+      'Use action:"status" with id to read the Blender result.'
+    ]);
+    res.version = V7_VERSION;
+    return res;
+  }
+
+  if (action === 'addon' || action === 'install' || action === 'setup') {
+    const loaded = await v6Load(a, io);
+    const model = loaded.model;
+    const addonName = v7Str(a.addon_name, 'blender_forge_bridge');
+    const dir = resolveOutDir(a.out_dir, defaultExportDir(model));
+    const fin = await v6Finish(io, a, model, 'bridge', {
+      addon_name: addonName, queue_folder: root + '/queue', include_model: a.include_model !== false
+    });
+    const entries = [
+      { name: addonName + '/__init__.py', data: v7BridgeInit() },
+      { name: addonName + '/blender_manifest.toml', data: v7BridgeManifest() },
+      { name: addonName + '/README.txt', data: [
+        'BLENDER FORGE BRIDGE 2',
+        '='.repeat(48), '',
+        'Blender 4.2+ add-on generated by Blender Forge v' + PLUGIN_VERSION + '.',
+        '',
+        'WHAT IS NEW IN 2.0',
+        '  - Watched job queue (.job.json) with auto-import (2s timer).',
+        '  - Camera, sun and ground setup for every imported asset.',
+        '  - Optional toon material pass on imported meshes.',
+        '  - Render previews and status files written back to the queue.',
+        '  - Import Latest/All, Process Queue Now and manual Render Preview.',
+        '',
+        'INSTALL (Blender 4.2+ extension):',
+        '  Edit > Preferences > Get Extensions > Install from Disk > select this ZIP.',
+        '',
+        'INSTALL (legacy add-on):',
+        '  Edit > Preferences > Add-ons > Install > select this ZIP.',
+        '',
+        'QUEUE:',
+        '  ' + root + '/queue',
+        '  Set the same folder in Add-on Preferences > Bridge queue.',
+        '  Jobs are created by the blender_bridge tool (action:"send").',
+        '',
+        'Generated for: ' + model.name,
+        ''
+      ].join('\n') },
+      { name: addonName + '/install.txt', data: [
+        '1. Blender > Edit > Preferences > Add-ons.',
+        '2. Install... > ' + addonName + '.zip > Enable "Blender Forge Bridge 2".',
+        '3. Sidebar (N) > Forge > set Models folder and Bridge queue.',
+        '4. Keep Auto-process queue on; jobs sent by the plugin import automatically.',
+        ''
+      ].join('\n') },
+      { name: addonName + '/jobs/example.job.json', data: JSON.stringify({
+        id: 'example', name: 'Example job', model: 'assets/model.glb', action: 'import',
+        toon: false, bands: 3, frame: true, render: null
+      }, null, 2) }
+    ];
+    if (a.include_model !== false) {
+      entries.push({ name: addonName + '/assets/model.glb', data: exportGLB(model) });
+    }
+    const zip = zipStore(entries);
+    const zipPath = dir + '/' + addonName + '.zip';
+    fin.files.addon_zip = await writeBinary(io, zipPath, zip);
+    fin.files.bridge_json = await v6WriteJson(io, dir + '/bridge.json', {
+      format: 'blender-forge-bridge', version: 2, plugin_version: PLUGIN_VERSION,
+      addon_name: addonName, model: model.name, zip: zipPath,
+      queue_folder: root + '/queue', auto_watch: true, timer_seconds: 2,
+      entries: entries.map((e) => e.name),
+      actions: ['import', 'toon', 'render', 'toon_render'],
+      install: 'Blender > Edit > Preferences > Add-ons > Install > ' + addonName + '.zip'
+    });
+    fin.files.bridge_readme = await writeText(io, dir + '/README-BRIDGE.txt', [
+      'BLENDER FORGE BRIDGE 2.0',
+      '='.repeat(48), '',
+      'ZIP    : ' + addonName + '.zip',
+      'Queue  : ' + root + '/queue',
+      'Model  : ' + model.name + (a.include_model !== false ? ' (bundled in assets/)' : ''),
+      '', 'QUICK START',
+      '  1. Install ' + addonName + '.zip in Blender 4.2+.',
+      '  2. N sidebar > Forge > confirm Models folder and Bridge queue.',
+      '  3. In the plugin call blender_bridge with action:"send" and a prompt or file.',
+      '  4. Blender imports it within ~2 seconds and writes status/<id>.json.',
+      '', 'Generated by Blender Forge v' + PLUGIN_VERSION + ' on ' + timestamp(), ''
+    ].join('\n'));
+    const res = v6Result('blender_bridge', model, fin, {
+      bridge: {
+        action: 'addon', name: addonName, zip: fin.files.addon_zip,
+        queue_folder: root + '/queue', bundled_model: a.include_model !== false,
+        entries: entries.map((e) => e.name)
+      }
+    }, [
+      'Install ' + addonName + '.zip in Blender 4.2+ via Get Extensions > Install from Disk.',
+      'Set Bridge queue to ' + root + '/queue, then send jobs from the plugin.',
+      'The add-on polls every 2 seconds and writes status + optional render PNG.'
+    ]);
+    res.version = V7_VERSION;
+    return res;
+  }
+
+  throw new Error('Unknown bridge action: ' + action + '. Use addon, send or status.');
+}
 /* ===== 90-entry.js ===== */
 
 /* MCP entry point. */

@@ -1,6 +1,41 @@
 # Changelog
 
 
+## 7.0.0 (2026-12-08)
+
+**The anime, lighting and environment update.** 5 new MCP tools, `blender_photogram`
+upgraded, 90 tools total, 15 skills.
+
+1. **`blender_anime`** — anime 3D pack: low-poly trees in 15 species (sakura, pine, cedar, birch,
+   maple, oak, willow, palm, bamboo, cypress, poplar, acacia, baobab, dead, bonsai), grass,
+   bushes, clouds, poles, fences, groves and mixed packs. Four season palettes, spring blossoms,
+   snow, inverted-hull outlines, toon bands, wind metadata and a `wind.py` generator.
+2. **`blender_bridge`** — Live Blender Bridge 2.0: an installable Blender 4.2+ add-on with a
+   two-second watched job queue, automatic GLB import, camera/sun/ground setup, optional toon
+   materials, render previews and `status/<id>.json`; `send`/`status` actions manage jobs from the
+   plugin.
+3. **`blender_toon`** — Toon & Outline Studio: six presets (`anime`, `ghibli`, `shonen`,
+   `cyberpunk`, `pastel`, `manga`), 2–8 cel bands, inverted-hull outlines, sky gradients, speed
+   lines, bloom, ink and rim light, with `model-toon.glb`, `render-toon.png`, `toon.py` and
+   `toon.json`.
+4. **`blender_photogram` (upgraded)** — Multi-view photo to 3D: front + optional side + optional
+   back PNGs, asymmetric depth profiles, silhouette hole filling, tiny-island cleanup, a
+   front/back texture atlas, auto-scale from `target_height_m`, decimating quality presets and
+   a `README-PHOTO3D.txt`. Still PNG only; JPG fails with a clear error.
+5. **`blender_library`** — Asset Library 2.0: persistent registry
+   (`~/blender-forge/.forge-library/index.json`), mesh-hash duplicate detection, tags,
+   favourites, collections, notes, search, stats, remix/variants, removal and portable ZIP packs.
+   Every generated model is auto-registered best-effort.
+6. **`blender_scatter`** — Environment Scatter: terrain bands, trees, grass, bushes, rocks, a
+   winding path, fence, pond, background hills, clouds and fireflies in nine biomes (`meadow`,
+   `forest`, `autumn`, `winter`, `desert`, `tropical`, `night`, `mountain`, `cherry`), with a
+   preview render, top-down map, `scatter.py` and `scatter.json`.
+
+New skill: **`blender-v7-studio`** (15 top-level skills total).
+
+Fixes: `blender_library` tag updates can set favourites, collections and notes in the same call;
+multi-view photogram reports min/max depth and auto-scale metadata.
+
 ## 6.0.0 (2026-12-07)
 
 **The rigging, scanning, directing and finishing update.** 10 new MCP tools, 85 tools total,

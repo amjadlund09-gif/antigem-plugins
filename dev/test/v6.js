@@ -69,23 +69,24 @@ function jsonFile(file) {
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
 
-  // ---- 1 metadata: 6.0.0, 85 tools, 14 skills
-  assert.equal(manifest.version, '6.0.0');
-  assert.equal(manifest.tool_count, 85);
-  assert.equal(manifest.mcp_tools.length, 85);
-  assert.equal(meta.version, '6.0.0');
-  assert.equal(meta.toolCount, 85);
+  // ---- 1 metadata: current release (v7 tool surface)
+  assert(manifest.version >= '7.0.0');
+  assert.equal(manifest.tool_count, 90);
+  assert.equal(manifest.mcp_tools.length, 90);
+  assert.equal(meta.version, manifest.version);
+  assert.equal(meta.toolCount, 90);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
-  assert.equal(new Set(toolNames).size, 85);
+  assert.equal(new Set(toolNames).size, 90);
   for (const name of ['blender_rig', 'blender_materialscan', 'blender_director', 'blender_gameexport',
     'blender_photogram', 'blender_printpro', 'blender_destroy', 'blender_sequencer',
-    'blender_addon', 'blender_retopo']) {
+    'blender_addon', 'blender_retopo', 'blender_anime', 'blender_bridge', 'blender_toon',
+    'blender_library', 'blender_scatter']) {
     assert(toolNames.includes(name), 'manifest tool ' + name);
   }
   const skillsDir = path.join(PLUGIN, 'skills');
   const skills = fs.readdirSync(skillsDir).filter((f) => f.endsWith('.md'));
-  assert.equal(skills.length, 14, '14 skills: ' + skills.join(', '));
-  for (const f of ['anime-scenes.md', 'blender-v6-studio.md']) {
+  assert.equal(skills.length, 15, '15 skills: ' + skills.join(', '));
+  for (const f of ['anime-scenes.md', 'blender-v6-studio.md', 'blender-v7-studio.md']) {
     assert(skills.includes(f), 'skill ' + f);
   }
   const frontmatter = (file) => {

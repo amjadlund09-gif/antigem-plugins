@@ -62,11 +62,11 @@ function zipEntries(buf) {
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
 
   // ---- 1 metadata: v4.0.0, 68 tools, new kinds/formats
-  assert.equal(manifest.version, '6.0.0');
-  assert.equal(manifest.tool_count, 85);
-  assert.equal(manifest.mcp_tools.length, 85);
+  assert.equal(manifest.version, '7.0.0');
+  assert.equal(manifest.tool_count, 90);
+  assert.equal(manifest.mcp_tools.length, 90);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
-  assert.equal(new Set(toolNames).size, 85);
+  assert.equal(new Set(toolNames).size, 90);
   for (const name of ['blender_world', 'blender_papercraft', 'blender_printcheck', 'blender_meshdoctor',
     'blender_passport', 'blender_prompts', 'blender_history', 'blender_accessibility', 'blender_text3d', 'blender_queue']) {
     assert(toolNames.includes(name), 'manifest tool ' + name);
@@ -90,8 +90,8 @@ function zipEntries(buf) {
   const animSchema = manifest.mcp_tools.find((t) => t.name === 'blender_animation').inputSchema.properties.animation;
   for (const clip of ['idle', 'run', 'wave', 'jump', 'drop']) assert(animSchema.enum.includes(clip), 'animation clip ' + clip);
   const plugin = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
-  assert.equal(plugin.version, '6.0.0');
-  assert.equal(plugin.toolCount, 85);
+  assert.equal(plugin.version, '7.0.0');
+  assert.equal(plugin.toolCount, 90);
   console.log('OK metadata -> v4.0.0, 68 tools, 24 new kinds, 4 new formats');
 
   // ---- 2 catalog advertises the v3 surface
