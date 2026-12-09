@@ -22,7 +22,7 @@ upstream `SKILL.md`.** **v9.0.0 adds the Studio OS update:** 8 new actions acros
 
 ## v9 tool architecture
 
-The old manifest exposed all 98 schemas at once (~333 KB, roughly 83k tokens). v9 exposes only a
+The old v7 flat manifest exposed all 90 schemas at once (315 KB, roughly 79k tokens). v9 exposes only a
 small, stable surface and loads the detailed schema on demand:
 
 | Exposed tool | What it does |
@@ -42,10 +42,11 @@ Typical flow:
 blender_tools({ category: "core" })
 blender_tools({ pack: "game" })
 blender_core({ tool: "model", prompt: "a red sports car" })
-blender_plan({ prompt: "a game-ready fox", pack: "game" })
+blender_core({ tool: "plan", prompt: "a game-ready fox", pack: "game" })
+blender_core({ tool: "plan", plan_id: "pln_…", approve: true })
 ```
 
-The public manifest is now **10.3 KB (~2.6k tokens)** instead of 333 KB. The 98 legacy names still
+The public manifest is now **10.3 KB (~2.6k tokens)** instead of 315 KB. The 98 legacy names still
 work through `blender_call`, so existing skills and recipes keep working. Full design notes:
 [docs/tool-gateway.md](docs/tool-gateway.md).
 
@@ -54,15 +55,19 @@ work through `blender_call`, so existing skills and recipes keep working. Full d
 **Studio OS update.** 8 exposed tools, 98 actions, 16 skills.
 
 - **Tool packs** (`blender_core({tool:"packs"})`) focus the schema on game, print, anime, presenter, archviz or Bharat work.
-- **Plan → approve → run** (`blender_plan`): review the step list, then execute with `approve:true`; nothing runs before approval.
-- **Project workspace + versions** (`blender_project`): asset registry, file inventory, snapshots, diff and restore.
-- **Job Queue 2.0** (`blender_queue`): persistent, resumable jobs via `op:"add"|"run"|"status"|"cancel"|"retry"`; the classic contact-sheet mode is unchanged.
+- **Plan → approve → run** (`blender_core({tool:"plan"})`): review the step list, then execute with `approve:true`; nothing runs before approval.
+- **Project workspace + versions** (`blender_core({tool:"project"})`): asset registry, file inventory, snapshots, diff and restore.
+- **Job Queue 2.0** (`blender_core({tool:"queue"})`): persistent, resumable jobs via `op:"add"|"run"|"status"|"cancel"|"retry"`; the classic contact-sheet mode is unchanged.
 - **AI art director** (`blender_studio({tool:"art_director"})`): renders candidate views/lights, scores composition, exposure, contrast, saturation and sharpness, picks a winner and writes before/after plus `art-direction.json`.
 - **Timeline 2.0** (`blender_studio({tool:"timeline"})`): custom keyframes, easing presets, loop closure and an optional GIF preview baked into the GLB.
 - **Bridge 3.0** (`blender_anime_studio({tool:"bridge"})`): delta model sync, whole-folder sync and a Sync Folder operator in the add-on.
 - **Modular game kits** (`blender_game({tool:"kit"})`): grid-snapped walls, floors, ramps, pillars and props with LODs, collision and Unity/Godot/Unreal/Three.js folders.
 - **Print profiles 2.0** (`blender_print({tool:"print_profile"})`): printer presets, material profiles, auto-orientation, hollow/supports, plates, mass, time and cost estimates.
 - **Bharat content pack** (`blender_scene({tool:"bharat"})`): auto-rickshaw, truck art, temple, diya, festival rangoli and street scene with Hinglish prompt presets.
+
+These are the same eight public tools as v8. Legacy names such as `blender_plan`, `blender_project`
+or `blender_bharat` still work through `blender_call({tool:"blender_plan",args:{...}})`, so existing
+recipes keep working.
 
 ## What's new in 8.0.0
 
