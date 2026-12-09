@@ -4,7 +4,7 @@
    tubes/blades for vegetation, season palettes and model utilities used by
    the anime, toon, scatter, library and bridge tools. */
 
-const V7_VERSION = '8.0.0';
+const V7_VERSION = '9.0.0';
 
 function v7Num(v, def, lo, hi) {
   const n = Number(v);

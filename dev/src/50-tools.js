@@ -429,6 +429,15 @@ async function readScene(io, modelPath) {
 }
 
 function modelFromScene(scene) {
+  if (scene && Array.isArray(scene.custom_groups) && scene.custom_groups.length) {
+    const model = v6ModelFromGroups(scene.name || 'Custom Model', scene.custom_groups.map((g) => v5CloneGroup(g)));
+    model.kind = scene.kind || 'custom';
+    model.style = scene.style || 'default';
+    model.prompt = scene.prompt || '';
+    model.palette = scene.palette || null;
+    if (scene.materials) applyMaterialLab(model, scene.materials);
+    return model;
+  }
   if (scene && scene.world) {
     const w = p50BuildWorldModel({
       prompt: scene.prompt, size: scene.world.size, buildings: scene.world.buildings,

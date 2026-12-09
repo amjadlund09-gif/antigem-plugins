@@ -71,12 +71,12 @@ function jsonFile(file) {
 
   // ---- 1 metadata: current release (v7 tool surface)
   assert(manifest.version >= '7.0.0');
-  assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.mcp_tools.length, 90);
+  assert.equal(manifest.tool_count, 98);
+  assert.equal(manifest.mcp_tools.length, 98);
   assert.equal(meta.version, manifest.version);
   assert.equal(meta.toolCount, 8);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
-  assert.equal(new Set(toolNames).size, 90);
+  assert.equal(new Set(toolNames).size, 98);
   for (const name of ['blender_rig', 'blender_materialscan', 'blender_director', 'blender_gameexport',
     'blender_photogram', 'blender_printpro', 'blender_destroy', 'blender_sequencer',
     'blender_addon', 'blender_retopo', 'blender_anime', 'blender_bridge', 'blender_toon',

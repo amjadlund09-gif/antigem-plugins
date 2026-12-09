@@ -1,5 +1,35 @@
 # Changelog
 
+## 9.0.0 (2026-12-09)
+
+**Studio OS update.** 8 exposed tools, 98 actions, 16 skills.
+
+- **Tool packs:** `blender_packs` plus `blender_tools({pack})` focus discovery on game, print,
+  anime, presenter, archviz or Bharat work.
+- **Approve-first plans:** `blender_plan` builds a step list, waits for `approve:true`, resolves
+  `@step-01.scene_json`/`@workdir` tokens and reports per-step results. `dry_run:true` reviews
+  without executing; `op:"execute"`, `"run"` and `"approve"` are aliases.
+- **Projects and versions:** `blender_project` stores assets, file inventories, snapshots, diff
+  summaries and confirmed restores under `~/blender-forge/projects`.
+- **Job Queue 2.0:** `blender_queue` keeps the classic 9-prompt contact sheet when `op` is omitted,
+  and adds persistent `add`, `run`, `next`, `status`, `cancel`, `retry` and `clear` jobs.
+- **AI art director:** renders candidate camera/light setups, scores coverage, centering, exposure,
+  contrast, saturation and sharpness, writes `ab-compare.png`, `before.png`, `after.png`,
+  `hero.png` and `art-direction.json`, and optionally stores the winning look in `scene.json`.
+- **Timeline 2.0:** custom keyframes, easing (ease-in/out, bezier, bounce, step), loop closure,
+  sampled GLB animation and an optional `timeline.gif` preview.
+- **Bridge 3.0:** the generated Blender add-on is version 9.0.0 with delta sync, a Sync Folder
+  operator, `sync-state.json` and folder-level sync jobs; `action:"send"`/`"status"` are unchanged.
+- **Modular game kits:** `blender_kit` writes wall/floor/ramp/pillar/prop modules, LOD1 and
+  collision meshes, grid layouts (dungeon/room/corridor/arena), `layout.json`, a palette and
+  Unity/Godot/Unreal/Three.js drop-in folders.
+- **Print profiles 2.0:** printer and material presets, auto-orientation, fit checks, hollowing,
+  supports, plate packing, mass, time and cost estimates, plus STL/3MF/GLB outputs.
+- **Bharat content pack:** `blender_bharat` builds an auto-rickshaw, truck-art truck, temple,
+  diya, festival rangoli or street scene with five palettes and Hinglish prompt presets.
+- New `dev/test/v31.js` covers all ten additions; `v30` and earlier suites were updated to the
+  98-action count. Public manifest: **10,311 bytes (~2.6k tokens)**.
+
 ## 8.0.0 (2026-12-09)
 
 **Progressive MCP tool gateway.** 8 exposed tools, 90 actions, 16 skills.

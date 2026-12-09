@@ -23,7 +23,10 @@
         "blender_selftest",
         "blender_android",
         "blender_text3d",
-        "blender_accessibility"
+        "blender_accessibility",
+        "blender_packs",
+        "blender_plan",
+        "blender_project"
       ]
     },
     {
@@ -55,7 +58,9 @@
         "blender_compare",
         "blender_marker",
         "blender_estimate",
-        "blender_random"
+        "blender_random",
+        "blender_art_director",
+        "blender_timeline"
       ]
     },
     {
@@ -74,7 +79,8 @@
         "blender_gameexport",
         "blender_meshcheck",
         "blender_rig",
-        "blender_retopo"
+        "blender_retopo",
+        "blender_kit"
       ]
     },
     {
@@ -98,7 +104,8 @@
         "blender_subdivide",
         "blender_symmetry",
         "blender_boolean",
-        "blender_relief"
+        "blender_relief",
+        "blender_print_profile"
       ]
     },
     {
@@ -128,7 +135,8 @@
         "blender_svg3d",
         "blender_materialscan",
         "blender_photogram",
-        "blender_addon"
+        "blender_addon",
+        "blender_bharat"
       ]
     },
     {

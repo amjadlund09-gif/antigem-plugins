@@ -1,6 +1,6 @@
 'use strict';
 /* v8 gateway tests: 8 exposed MCP tools (6 category hubs + discovery +
-   legacy call) covering 90 actions, with progressive schema disclosure. */
+   legacy call) covering 98 actions, with progressive schema disclosure. */
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -39,19 +39,19 @@ const io = {
   const full = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   const groupDoc = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tool-groups.json'), 'utf8'));
 
-  // ---- 1. public surface is 8 tools, full catalog is 90 actions
-  assert.equal(publicManifest.version, '8.0.0');
+  // ---- 1. public surface is 8 tools, full catalog is 98 actions
+  assert.equal(publicManifest.version, '9.0.0');
   assert.equal(publicManifest.tool_count, 8);
   assert.equal(publicManifest.mcp_tools.length, 8);
-  assert.equal(publicManifest.action_count, 90);
-  assert.equal(meta.version, '8.0.0');
+  assert.equal(publicManifest.action_count, 98);
+  assert.equal(meta.version, '9.0.0');
   assert.equal(meta.toolCount, 8);
-  assert.equal(meta.actionCount, 90);
-  assert.equal(full.version, '8.0.0');
-  assert.equal(full.tool_count, 90);
-  assert.equal(full.mcp_tools.length, 90);
+  assert.equal(meta.actionCount, 98);
+  assert.equal(full.version, '9.0.0');
+  assert.equal(full.tool_count, 98);
+  assert.equal(full.mcp_tools.length, 98);
   assert(meta.description.includes('8 MCP tools'));
-  assert(meta.description.includes('90 actions'));
+  assert(meta.description.includes('98 actions'));
 
   const exposed = publicManifest.mcp_tools.map((t) => t.name);
   assert.deepEqual(exposed, [
@@ -63,7 +63,7 @@ const io = {
     const entry = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', registry), 'utf8')).plugins[0];
     assert.deepEqual(entry.tools, exposed, registry + ' tools mirror the manifest');
     assert.equal(entry.toolCount, 8, registry + ' toolCount');
-    assert.equal(entry.actionCount, 90, registry + ' actionCount');
+    assert.equal(entry.actionCount, 98, registry + ' actionCount');
   }
   const legacy = full.mcp_tools.map((t) => t.name);
   for (const name of legacy) {
@@ -88,7 +88,7 @@ const io = {
       allAssigned.push(tool);
     }
   }
-  assert.equal(allAssigned.length, 90);
+  assert.equal(allAssigned.length, 98);
   assert.deepEqual(new Set(allAssigned), new Set(legacy));
   for (const hub of publicManifest.mcp_tools.slice(0, 6)) {
     const names = hub.inputSchema.properties.tool.enum;
@@ -97,20 +97,20 @@ const io = {
       actionNames.push(n);
     }
   }
-  assert.equal(actionNames.length, 90);
+  assert.equal(actionNames.length, 98);
 
   // ---- 4. discovery: categories, action list, full schema, search
   let res = await forge.runTool('blender_tools', {});
   assert.equal(res.success, true);
   assert.equal(res.categories.length, 6);
-  assert.equal(res.actions, 90);
+  assert.equal(res.actions, 98);
   assert.equal(res.exposed_tools, 8);
 
   res = await forge.runTool('blender_tools', { category: 'core' });
   assert.equal(res.success, true);
   assert.equal(res.category, 'core');
   assert.equal(res.hub, 'blender_core');
-  assert.equal(res.actions.length, 16);
+  assert.equal(res.actions.length, 19);
   assert(res.actions.some((a) => a.action === 'model'));
 
   res = await forge.runTool('blender_tools', { category: 'core', tool: 'model' });
@@ -174,10 +174,10 @@ const io = {
   // ---- 7. invalid hub action returns a helpful list, not a crash
   res = await forge.runTool('blender_scene', { tool: 'nope' }, io);
   assert.equal(res.success, false);
-  assert(res.available.length === 21);
+  assert(res.available.length === 22);
   assert(res.available.includes('character'));
 
-  console.log(`ALL v8.0.0 TESTS PASSED — 8 exposed tools / 90 actions, public ${publicBytes} B (~${approxTokens} tok), full ${fullBytes} B`);
+  console.log(`ALL v9.0.0 TESTS PASSED — 8 exposed tools / 98 actions, public ${publicBytes} B (~${approxTokens} tok), full ${fullBytes} B`);
 })().catch((err) => {
   console.error(err);
   process.exit(1);

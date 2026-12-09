@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const root = __dirname;
 const srcDir = path.join(root, 'src');
-const VERSION = '8.0.0';
+const VERSION = '9.0.0';
 
 function actionName(tool) {
   return String(tool).replace(/^blender_/, '')
@@ -15,7 +15,7 @@ function actionName(tool) {
 }
 
 /* ---- full internal manifest: merge v5/v6/v7 tool specs ---- */
-const specs = require('./tools-v5.js').concat(require('./tools-v6.js')).concat(require('./tools-v7.js'));
+const specs = require('./tools-v5.js').concat(require('./tools-v6.js')).concat(require('./tools-v7.js')).concat(require('./tools-v9.js'));
 const mf = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 for (const t of specs) {
   const entry = {
@@ -135,8 +135,9 @@ const catalogTool = {
     additionalProperties: false,
     properties: {
       category: { type: 'string', enum: groups.map((g) => g.id), description: 'Category id: ' + groups.map((g) => g.id).join(', ') + '.' },
+      pack: { type: 'string', enum: ['game', 'print', 'anime', 'presenter', 'archviz', 'bharat', 'all'], description: 'Focused project pack. Lists only the categories/actions that matter.' },
       tool: { type: 'string', description: 'Action name inside the category, e.g. model, render, lod.' },
-      query: { type: 'string', description: 'Free-text search across all 90 actions.' }
+      query: { type: 'string', description: 'Free-text search across all ' + mf.mcp_tools.length + ' actions.' }
     }
   }
 };

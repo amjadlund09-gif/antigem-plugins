@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "8.0.0"
+VERSION = "9.0.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -25,15 +25,15 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert "const PLUGIN_VERSION = '8.0.0';" in (PLUGIN / "worker.js").read_text()
+assert "const PLUGIN_VERSION = '9.0.0';" in (PLUGIN / "worker.js").read_text()
 assert (PLUGIN / "worker.js").read_bytes() == (BASE / "worker.js").read_bytes(), "worker.js not synced"
 assert meta["description"] == manifest["description"], "plugin/manifest description drift"
 assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 8
 assert meta["toolCount"] == 8
-assert meta["actionCount"] == 90
-assert manifest["action_count"] == 90
+assert meta["actionCount"] == 98
+assert manifest["action_count"] == 98
 assert full["version"] == VERSION
-assert full["tool_count"] == len(full["mcp_tools"]) == 90
+assert full["tool_count"] == len(full["mcp_tools"]) == 98
 names = [t["name"] for t in manifest["mcp_tools"]]
 assert names == [
     "blender_core", "blender_studio", "blender_game",
@@ -41,7 +41,7 @@ assert names == [
     "blender_tools", "blender_call",
 ], names
 assert len(names) == len(set(names)) == 8
-assert "8 MCP tools" in manifest["description"] and "90 actions" in manifest["description"]
+assert "8 MCP tools" in manifest["description"] and "98 actions" in manifest["description"]
 
 all_tools = [t["name"] for t in full["mcp_tools"]]
 assigned = []
@@ -51,8 +51,8 @@ for group in groups["groups"]:
         assert tool in all_tools, tool
         assert tool not in assigned, f"duplicate group tool {tool}"
         assigned.append(tool)
-assert len(assigned) == len(set(assigned)) == 90
-assert set(assigned) == set(all_tools), "tool groups must cover all 90 actions"
+assert len(assigned) == len(set(assigned)) == 98
+assert set(assigned) == set(all_tools), "tool groups must cover all 98 actions"
 for hub in manifest["mcp_tools"][:6]:
     schema = hub["inputSchema"]
     assert schema["additionalProperties"] is True

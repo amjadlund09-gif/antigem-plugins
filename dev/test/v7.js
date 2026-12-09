@@ -72,14 +72,14 @@ function photoPng(w, h, painter) {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
 
-  // ---- 1 metadata: 7.1.1, 90 tools, 16 skills
-  assert.equal(manifest.version, '8.0.0');
-  assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.mcp_tools.length, 90);
-  assert.equal(meta.version, '8.0.0');
+  // ---- 1 metadata: 7.1.1, 98 tools, 16 skills
+  assert.equal(manifest.version, '9.0.0');
+  assert.equal(manifest.tool_count, 98);
+  assert.equal(manifest.mcp_tools.length, 98);
+  assert.equal(meta.version, '9.0.0');
   assert.equal(meta.toolCount, 8);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
-  assert.equal(new Set(toolNames).size, 90);
+  assert.equal(new Set(toolNames).size, 98);
   for (const name of ['blender_anime', 'blender_bridge', 'blender_toon', 'blender_library', 'blender_scatter', 'blender_photogram']) {
     assert(toolNames.includes(name), 'manifest tool ' + name);
   }
@@ -99,7 +99,7 @@ function photoPng(w, h, painter) {
   }
   const rainGuide = fs.readFileSync(path.join(skillsDir, 'anime-rain.md'), 'utf8');
   assert(rainGuide.includes('name: anime-rain') && rainGuide.includes('skills/anime-rain/engine/anime/'), 'anime-rain guide');
-  console.log('OK metadata -> 7.1.1, 90 tools, 16 skills, anime-scenes + anime-rain engines bundled');
+  console.log('OK metadata -> 7.1.1, 98 tools, 16 skills, anime-scenes + anime-rain engines bundled');
 
   // ---- 2 anime 3D pack
   const anime = await forge.runTool('blender_anime', {
@@ -107,7 +107,7 @@ function photoPng(w, h, painter) {
     out_dir: '~/anime', width: 480, height: 360, preview: false, export_downloads: false
   }, io);
   assert(anime.success);
-  assert.equal(anime.version, '8.0.0');
+  assert.equal(anime.version, '9.0.0');
   assert.equal(anime.anime.asset, 'tree');
   assert.equal(anime.anime.species, 'sakura');
   assert.equal(anime.anime.season, 'spring');
@@ -174,7 +174,7 @@ function photoPng(w, h, painter) {
     quality: 'high', decimate: 0.25, out_dir: '~/photo3d', format: 'glb', export_downloads: false
   }, io);
   assert(photo.success);
-  assert.equal(photo.version, '8.0.0');
+  assert.equal(photo.version, '9.0.0');
   assert.equal(photo.photo3d.views, 3);
   assert.equal(photo.photo3d.depth_source, 'front+side+back');
   assert(photo.photo3d.holes_filled > 0, 'silhouette hole filled');
@@ -283,7 +283,7 @@ function photoPng(w, h, painter) {
   assert(addonZip.includes(Buffer.from('bf.process_queue')), 'addon queue operator');
   assert(addonZip.includes(Buffer.from('bpy.app.timers.register')), 'addon timer');
   const bridgeJson = jsonFile(bridge.files.bridge_json);
-  assert.equal(bridgeJson.version, 2);
+  assert.equal(bridgeJson.version, 3);
   assert.equal(bridgeJson.auto_watch, true);
   const sent = await forge.runTool('blender_bridge', {
     action: 'send', prompt: 'orange fox', job_action: 'render', name: 'Bridge Fox',

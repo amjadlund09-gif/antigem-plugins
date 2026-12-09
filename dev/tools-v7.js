@@ -52,10 +52,14 @@ const TOON = P({
 });
 
 const BRIDGE = P({
-  action: S('addon (default), send or status.'),
-  job_action: S('Job type: import (default), toon, render, toon_render.'),
+  action: S('addon (default), send, sync/delta or status.'),
+  job_action: S('Job type: import (default), sync, toon, render, toon_render.'),
   id: S('Job id for status lookup.'),
   bridge_dir: S('Bridge root folder (default ~/blender-forge/.forge-bridge).'),
+  folder: S('Folder to delta-sync (sync action). Only changed GLBs are imported.'),
+  models_folder: S('Alias for folder.'),
+  model_key: S('Stable key for delta sync (default from the model or folder name).'),
+  force: B('Resend/sync even when the model hash/mtime is unchanged (default false).'),
   addon_name: S('Add-on folder/ZIP name (default blender_forge_bridge).'),
   include_model: B('Bundle model.glb inside the add-on (default true).'),
   toon: B('Apply toon materials to imported meshes (default false).'),
@@ -133,7 +137,7 @@ const SCATTER = {
 
 module.exports = [
   { name: 'blender_anime', description: 'ANIME 3D PACK. Builds low-poly anime trees (15 species incl. sakura, pine, maple, bamboo, palm, bonsai), grass, bushes, clouds, poles and fences with spring/summer/autumn/winter palettes, inverted-hull outlines, wind keyframes, an anime render, anime.json and wind.py.', properties: ANIME },
-  { name: 'blender_bridge', description: 'LIVE BLENDER BRIDGE 2.0. Generates a Blender 4.2+ add-on with a watched job queue, 2-second auto-import, camera/lights/ground setup, optional toon pass and render status; action:"send" queues a model, action:"status" reads Blender results.', properties: BRIDGE },
+  { name: 'blender_bridge', description: 'LIVE BLENDER BRIDGE 3.0. Generates a Blender 4.2+ add-on with delta sync, a watched job queue, 2-second auto-import, camera/lights/ground setup, optional toon pass and render status; action:"send" queues a model, action:"sync" delta-syncs a model or whole folder (only changed GLBs), action:"status" reads Blender results.', properties: BRIDGE },
   { name: 'blender_toon', description: 'TOON & OUTLINE STUDIO. Cel-band shading, inverted-hull outlines, anime sky gradients, speed lines, bloom and rim light in six presets (anime, ghibli, shonen, cyberpunk, pastel, manga). Writes model-toon.glb, render-toon.png, toon.py and toon.json.', properties: TOON },
   { name: 'blender_library', description: 'ASSET LIBRARY 2.0. Persistent registry with tags, favourites, collections, mesh-hash duplicate detection, search, stats, remix/variants, portable library ZIP and automatic registration of every generated model.', properties: LIBRARY },
   { name: 'blender_scatter', description: 'ENVIRONMENT SCATTER. Builds a complete low-poly environment in one call: terrain bands, scattered trees/grass/bushes/rocks, winding path, fence, pond, background hills, clouds and fireflies with nine presets (meadow, forest, autumn, winter, desert, tropical, night, mountain, cherry). Writes GLB, preview render, top-down map, scatter.py and scatter.json.', properties: SCATTER },

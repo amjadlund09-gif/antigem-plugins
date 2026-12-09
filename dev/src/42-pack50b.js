@@ -1149,6 +1149,10 @@ async function toolText3d(args, io) {
 
 async function toolQueue(args, io) {
   const a = args || {};
+  const jobMode = String(a.op || a.mode || '').toLowerCase();
+  if (['jobs', 'job', 'add', 'enqueue', 'run', 'next', 'status', 'cancel', 'retry', 'clear'].includes(jobMode)) {
+    return await v9QueueOp(a, io);
+  }
   const prompts = (Array.isArray(a.prompts) ? a.prompts : (Array.isArray(a.items) ? a.items.map((x) => typeof x === 'string' ? x : x.prompt) : [])).filter(Boolean).slice(0, 9);
   if (!prompts.length) throw new Error('Provide prompts: ["a red car", "a blue robot", ...]');
   const width = 320, height = 240;

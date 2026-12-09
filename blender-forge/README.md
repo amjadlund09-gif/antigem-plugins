@@ -1,13 +1,26 @@
-- **Version:** 8.0.0
+- **Version:** 9.0.0
 
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 8.0.0
-- **Tools:** 8 MCP tools (90 actions)
+- **Version:** 9.0.0
+- **Tools:** 8 MCP tools (98 actions)
 - **Skills:** 16 top-level skills + upstream reference material
 - **Licence:** GPL-3.0-or-later
+
+## New in 9.0.0
+
+- **Tool packs** — focus on game, print, anime, presenter, archviz or Bharat work.
+- **Plan → approve → run** — `blender_plan` shows the steps first and executes only with `approve:true`.
+- **Projects + versions** — asset registry, snapshots, diff and restore.
+- **Job Queue 2.0** — persistent `add`/`run`/`status`/`retry` jobs; the classic contact sheet still works.
+- **AI art director** — scores candidate camera/light setups and writes a before/after comparison.
+- **Timeline 2.0** — custom keyframes, easing, loops and an optional GIF.
+- **Bridge 3.0** — delta model and folder sync in the Blender add-on.
+- **Modular game kits** — grid-snapped modules with LODs, collision and engine folders.
+- **Print profiles 2.0** — printer/material presets, auto-orient, plates, mass, time and cost.
+- **Bharat content pack** — auto-rickshaw, truck art, temple, diya, rangoli and street scenes.
 
 ## Install
 
@@ -20,7 +33,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-8.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-9.0.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 

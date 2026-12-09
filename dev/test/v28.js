@@ -18,11 +18,11 @@ const io = {
 (async () => {
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '8.0.0');
-  assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.mcp_tools.length, 90);
+  assert.equal(manifest.version, '9.0.0');
+  assert.equal(manifest.tool_count, 98);
+  assert.equal(manifest.mcp_tools.length, 98);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
-  assert.equal(new Set(toolNames).size, 90);
+  assert.equal(new Set(toolNames).size, 98);
   for (const name of ['blender_architecture', 'blender_procedural', 'blender_character', 'blender_vehicle', 'blender_motion', 'blender_materialfx', 'blender_meshcheck', 'blender_printx', 'blender_level', 'blender_panel', 'blender_recipe']) {
     assert(toolNames.includes(name), 'manifest tool ' + name);
   }

@@ -113,6 +113,15 @@ function forgeCatalog(input) {
     };
   }
 
+  if (args.pack && typeof v9PackInfo === 'function') {
+    const packInfo = v9PackInfo(args.pack);
+    if (!args.category && !args.tool) return v9PackCatalog(args.pack);
+    if (args.tool) {
+      const hit = packInfo.actions.find((x) => x.action === forgeActionName(args.tool) || x.legacy_tool === args.tool);
+      if (hit) return forgeCatalog({ category: hit.category, tool: hit.action });
+    }
+  }
+
   const group = forgeFindGroup(args.category || args.group || args.pack);
   const actionValue = args.tool || args.action || args.name;
 

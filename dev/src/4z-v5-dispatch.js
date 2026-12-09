@@ -22,7 +22,15 @@ const V5_TOOL_TABLE = {
   blender_bridge: toolBridge,
   blender_toon: toolToon,
   blender_library: toolLibrary,
-  blender_scatter: toolScatter
+  blender_scatter: toolScatter,
+  blender_packs: toolPacks,
+  blender_plan: toolPlan,
+  blender_project: toolProject,
+  blender_art_director: toolArtDirector,
+  blender_timeline: toolTimeline,
+  blender_kit: toolKit,
+  blender_print_profile: toolPrintProfile,
+  blender_bharat: toolBharat
 };
 
 async function runTool(name, args, io) {
