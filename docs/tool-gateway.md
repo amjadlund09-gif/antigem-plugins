@@ -72,7 +72,7 @@ a model that is exploring.
 
 `blender_tools` has three modes:
 
-- **No arguments** — plugin version, 8 exposed tools, 90 actions, six categories, usage recipe.
+- **No arguments** — plugin version, 8 exposed tools, 98 actions, six categories, usage recipe.
 - **`category`** — category summary plus each action's name, legacy tool, one-line summary and
   required parameter names.
 - **`category` + `tool`** — full parameter schema for exactly one action, plus a ready call shape.
@@ -82,7 +82,7 @@ Only the requested schema is returned. Nothing is cached in the model context un
 
 ## Compatibility
 
-`blender_call({ tool: "blender_model", args: {...} })` dispatches any of the 90 legacy names. This
+`blender_call({ tool: "blender_model", args: {...} })` dispatches any of the 98 legacy names. This
 keeps existing Blender Forge skills, recipes and user habits working without teaching the model all
 90 schemas up front. `blender_call` validates the name and returns search matches for typos.
 
@@ -95,10 +95,11 @@ the manifest.
 | --- | ---: | ---: |
 | v7 full tool list | 315,695 | ~78,900 |
 | v8 gateway | 9,841 | ~2,460 |
-| Reduction | 305,854 | ~97% |
+| v9 gateway | 10,311 | ~2,578 |
+| Reduction vs v7 | 305,384 | ~97% |
 
-The v8 figure includes the six hubs, their 90 action names, `blender_tools`, `blender_call` and all
-manifest metadata. The full 90-action schema remains in the worker, not in the advertised tool list.
+The v9 figure includes the six hubs, their 98 action names, `blender_tools`, `blender_call` and all
+manifest metadata. The full 98-action schema remains in the worker, not in the advertised tool list.
 
 ## Why not one mega-tool?
 
@@ -122,7 +123,7 @@ client and needs no protocol extension.
 | Path | Role |
 | --- | --- |
 | `dev/tool-groups.json` | category → legacy tool mapping (single source of truth) |
-| `dev/manifest.json` | full internal 90-action catalog for tests |
+| `dev/manifest.json` | full internal 98-action catalog for tests |
 | `dev/src/57-gateway-data.js` | generated group + schema data inside the worker |
 | `dev/src/58-gateway.js` | catalog, search, hub dispatch, legacy call |
 | `dev/build.js` | validates coverage, builds worker, writes public 8-tool manifest |
@@ -130,7 +131,7 @@ client and needs no protocol extension.
 
 ## Invariants checked by the build and tests
 
-- Exactly 90 legacy tools exist and every one is grouped exactly once.
+- Exactly 98 legacy tools exist and every one is grouped exactly once.
 - The public manifest has exactly 8 tools and no legacy tool names.
 - The public manifest stays under 15 KB and under 8% of the full catalog.
 - Each hub's `tool` enum contains its actions and no action name is duplicated across hubs.
