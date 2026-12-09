@@ -46,10 +46,10 @@ function glbMagic(file) {
 
 (async () => {
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
-  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
 
   // ---- 1 metadata: v5.0.0-beta, 75 tools, new tool names and kinds
-  assert.equal(manifest.version, '7.1.2');
+  assert.equal(manifest.version, '8.0.0');
   assert.equal(manifest.tool_count, 90);
   assert.equal(manifest.mcp_tools.length, 90);
   const toolNames = manifest.mcp_tools.map((t) => t.name);

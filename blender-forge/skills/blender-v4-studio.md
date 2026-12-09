@@ -3,6 +3,9 @@ name: Blender v4 studio guide
 description: v4.0.0 pack: architecture, procedural kits, character/vehicle labs, motion clips, material FX, mesh check, print/craft, level, panel and recipe tools.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # v4.0.0 studio pack: next-gen studios, procedural kits and the v4 tool groups
 
 Everything here is real output on disk. Use these tools when the user asks for a world, a printable

@@ -77,6 +77,8 @@ if (typeof module !== 'undefined' && module.exports) {
     toolPrompts, toolHistory, toolAccessibility, toolText3d, toolQueue,
     toolArchitecture, toolProcedural, toolCharacter, toolVehicle, toolMotion,
     toolMaterialfx, toolMeshcheck, toolPrintx, toolLevel, toolPanel, toolRecipe,
-    toolAndroid, toolCatalog, toolSelftest
+    toolAndroid, toolCatalog, toolSelftest,
+    forgeCatalog, forgeCall, forgeRunHub, forgeSearch,
+    FORGE_TOOL_GROUPS, FORGE_TOOL_SPECS, FORGE_PUBLIC_TOOL_NAMES
   };
 }

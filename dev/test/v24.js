@@ -207,9 +207,9 @@ function gifMagic(file) {
   for (const key of ['qr3d', 'storyboard', 'sticker', 'terrain', 'relief', 'assembly', 'timelapse', 'lod_demo']) {
     assert(catalog[key], 'catalog.' + key);
   }
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.version, '7.1.2');
+  assert.equal(manifest.version, '8.0.0');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_qr3d', 'blender_storyboard', 'blender_sticker', 'blender_terrain', 'blender_relief', 'blender_assembly', 'blender_timelapse', 'blender_lod_demo']) {
     assert(names.includes(name), name);

@@ -66,7 +66,7 @@ function jsonFile(file) {
 
 (async () => {
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
-  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
 
   // ---- 1 metadata: current release (v7 tool surface)
@@ -74,7 +74,7 @@ function jsonFile(file) {
   assert.equal(manifest.tool_count, 90);
   assert.equal(manifest.mcp_tools.length, 90);
   assert.equal(meta.version, manifest.version);
-  assert.equal(meta.toolCount, 90);
+  assert.equal(meta.toolCount, 8);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
   assert.equal(new Set(toolNames).size, 90);
   for (const name of ['blender_rig', 'blender_materialscan', 'blender_director', 'blender_gameexport',

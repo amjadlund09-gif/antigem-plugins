@@ -3,6 +3,9 @@ name: Blender scene guide
 description: How scene.py works: axis conversion, materials, lights, EEVEE, rendering and importing GLB.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Blender scene guide (`scene.py`)
 
 `blender_script` / `blender_model` write a **self-contained** Python file. It does not import the

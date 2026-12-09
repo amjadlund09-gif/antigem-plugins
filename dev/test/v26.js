@@ -120,9 +120,9 @@ function anyDiagonal(model) {
   const catalog = await forge.runTool('blender_catalog', {}, io);
   assert(catalog.smooth.note.includes('smart_smooth'));
   assert(catalog.workflows.some((w) => w.startsWith('Smart smooth:')));
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.version, '7.1.2');
+  assert.equal(manifest.version, '8.0.0');
   for (const name of ['blender_model', 'blender_game_ready', 'blender_lod', 'blender_import']) {
     const schema = manifest.mcp_tools.find((t) => t.name === name).inputSchema;
     assert('smart_smooth' in schema.properties && 'smooth_angle' in schema.properties, name + ' smart props');

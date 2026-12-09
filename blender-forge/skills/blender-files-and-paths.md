@@ -3,6 +3,9 @@ name: Blender files and paths guide
 description: Output layout, paths, scene.json editing, cleanup and sharing.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Files, paths and scene.json
 
 ## Output layout

@@ -59,10 +59,10 @@ function zipEntries(buf) {
 
 (async () => {
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
-  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
 
   // ---- 1 metadata: v4.0.0, 68 tools, new kinds/formats
-  assert.equal(manifest.version, '7.1.2');
+  assert.equal(manifest.version, '8.0.0');
   assert.equal(manifest.tool_count, 90);
   assert.equal(manifest.mcp_tools.length, 90);
   const toolNames = manifest.mcp_tools.map((t) => t.name);
@@ -90,8 +90,8 @@ function zipEntries(buf) {
   const animSchema = manifest.mcp_tools.find((t) => t.name === 'blender_animation').inputSchema.properties.animation;
   for (const clip of ['idle', 'run', 'wave', 'jump', 'drop']) assert(animSchema.enum.includes(clip), 'animation clip ' + clip);
   const plugin = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
-  assert.equal(plugin.version, '7.1.2');
-  assert.equal(plugin.toolCount, 90);
+  assert.equal(plugin.version, '8.0.0');
+  assert.equal(plugin.toolCount, 8);
   console.log('OK metadata -> v4.0.0, 68 tools, 24 new kinds, 4 new formats');
 
   // ---- 2 catalog advertises the v3 surface

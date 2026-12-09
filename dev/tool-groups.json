@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "core",
+      "tool": "blender_core",
+      "label": "Core",
+      "summary": "Create, import, render, inspect and get help.",
+      "when": "Start here for a new or existing model, an import, a render, a camera move, a preview or the catalog.",
+      "tools": [
+        "blender_model",
+        "blender_import",
+        "blender_camera",
+        "blender_script",
+        "blender_preview",
+        "blender_render",
+        "blender_sceneComposer",
+        "blender_catalog",
+        "blender_prompt",
+        "blender_prompts",
+        "blender_history",
+        "blender_queue",
+        "blender_selftest",
+        "blender_android",
+        "blender_text3d",
+        "blender_accessibility"
+      ]
+    },
+    {
+      "id": "studio",
+      "tool": "blender_studio",
+      "label": "Studio",
+      "summary": "Animation, materials, presentation and asset packs.",
+      "when": "Use for animation clips, Material Lab, texture packs, variants, hero shots, sprites, stickers, branding, scene extras and batch packs.",
+      "tools": [
+        "blender_animation",
+        "blender_paint",
+        "blender_transfer",
+        "blender_variants",
+        "blender_materialfx",
+        "blender_texture",
+        "blender_batch",
+        "blender_hero",
+        "blender_composite",
+        "blender_sprite",
+        "blender_sticker",
+        "blender_brand",
+        "blender_measure",
+        "blender_qr3d",
+        "blender_storyboard",
+        "blender_timelapse",
+        "blender_panorama",
+        "blender_wave",
+        "blender_snowglobe",
+        "blender_compare",
+        "blender_marker",
+        "blender_estimate",
+        "blender_random"
+      ]
+    },
+    {
+      "id": "game",
+      "tool": "blender_game",
+      "label": "Game",
+      "summary": "Game-ready pipeline: LOD, bake, rig, export and validate.",
+      "when": "Use for LODs, collision, texture baking, auto-rigging, retopo, Unity/Godot/Unreal/Three.js exports and game-ready packs.",
+      "tools": [
+        "blender_lod",
+        "blender_lod_demo",
+        "blender_bake",
+        "blender_share",
+        "blender_game_ready",
+        "blender_platform",
+        "blender_gameexport",
+        "blender_meshcheck",
+        "blender_rig",
+        "blender_retopo"
+      ]
+    },
+    {
+      "id": "print",
+      "tool": "blender_print",
+      "label": "Print & CAD",
+      "summary": "3D printing, CAD, blueprints and mesh repair.",
+      "when": "Use for print checks, supports, hollowing, blueprints, exploded/cutaway views, booleans, subdivision, lithophanes, papercraft and mesh repair.",
+      "tools": [
+        "blender_blueprint",
+        "blender_exploded",
+        "blender_cutaway",
+        "blender_array",
+        "blender_papercraft",
+        "blender_printcheck",
+        "blender_meshdoctor",
+        "blender_passport",
+        "blender_printpro",
+        "blender_printx",
+        "blender_lithophane",
+        "blender_subdivide",
+        "blender_symmetry",
+        "blender_boolean",
+        "blender_relief"
+      ]
+    },
+    {
+      "id": "scene",
+      "tool": "blender_scene",
+      "label": "Scene & Characters",
+      "summary": "Worlds, levels, architecture, characters and advanced scene tools.",
+      "when": "Use for environments, levels, buildings, interiors, characters, vehicles, motion, destruction, sequencers and multi-step recipes.",
+      "tools": [
+        "blender_world",
+        "blender_architecture",
+        "blender_procedural",
+        "blender_level",
+        "blender_panel",
+        "blender_terrain",
+        "blender_terrainpro",
+        "blender_building",
+        "blender_assembly",
+        "blender_diorama",
+        "blender_character",
+        "blender_vehicle",
+        "blender_motion",
+        "blender_director",
+        "blender_destroy",
+        "blender_sequencer",
+        "blender_recipe",
+        "blender_svg3d",
+        "blender_materialscan",
+        "blender_photogram",
+        "blender_addon"
+      ]
+    },
+    {
+      "id": "anime",
+      "tool": "blender_anime_studio",
+      "label": "Anime & Bridge",
+      "summary": "Anime/toon assets, scatter, library and the live Blender bridge.",
+      "when": "Use for the anime 3D pack, cel/toon outlines, environment scatter, the asset library and Blender Bridge 2.0.",
+      "tools": [
+        "blender_anime",
+        "blender_bridge",
+        "blender_toon",
+        "blender_library",
+        "blender_scatter"
+      ]
+    }
+  ]
+}

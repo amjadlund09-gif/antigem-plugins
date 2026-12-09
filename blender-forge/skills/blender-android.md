@@ -3,6 +3,9 @@ name: Blender for Android guide
 description: Building, packaging, installing and crash-debugging Blender for Android.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Blender for Android: build, deploy, debug
 
 Blender Forge bundles the practical knowledge from the Blender for Android source tree

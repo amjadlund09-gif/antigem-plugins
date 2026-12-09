@@ -13,22 +13,53 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "7.1.2"
+VERSION = "8.0.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
 meta = json.loads((PLUGIN / "plugin.json").read_text())
+full = json.loads((BASE / "manifest.json").read_text())
+groups = json.loads((BASE / "tool-groups.json").read_text())
 assert manifest["manifest_version"] == 3
 assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 90
-assert meta["toolCount"] == 90
+assert "const PLUGIN_VERSION = '8.0.0';" in (PLUGIN / "worker.js").read_text()
+assert (PLUGIN / "worker.js").read_bytes() == (BASE / "worker.js").read_bytes(), "worker.js not synced"
+assert meta["description"] == manifest["description"], "plugin/manifest description drift"
+assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 8
+assert meta["toolCount"] == 8
+assert meta["actionCount"] == 90
+assert manifest["action_count"] == 90
+assert full["version"] == VERSION
+assert full["tool_count"] == len(full["mcp_tools"]) == 90
 names = [t["name"] for t in manifest["mcp_tools"]]
-assert len(names) == len(set(names)) == 90
-for required_tool in ["blender_animation", "blender_paint", "blender_batch", "blender_lod", "blender_bake", "blender_share", "blender_prompt", "blender_import", "blender_game_ready", "blender_platform", "blender_blueprint", "blender_exploded", "blender_random", "blender_transfer", "blender_variants", "blender_sprite", "blender_texture", "blender_hero", "blender_cutaway", "blender_array", "blender_brand", "blender_measure", "blender_qr3d", "blender_storyboard", "blender_sticker", "blender_terrain", "blender_relief", "blender_assembly", "blender_timelapse", "blender_lod_demo", "blender_composite", "blender_panorama", "blender_wave", "blender_snowglobe", "blender_compare", "blender_estimate", "blender_marker", "blender_diorama", "blender_world", "blender_papercraft", "blender_printcheck", "blender_meshdoctor", "blender_passport", "blender_prompts", "blender_history", "blender_accessibility", "blender_text3d", "blender_queue", "blender_architecture", "blender_procedural", "blender_character", "blender_vehicle", "blender_motion", "blender_materialfx", "blender_meshcheck", "blender_printx", "blender_level", "blender_panel", "blender_recipe", "blender_subdivide", "blender_symmetry", "blender_boolean", "blender_terrainpro", "blender_svg3d", "blender_lithophane", "blender_building", "blender_rig", "blender_materialscan", "blender_director", "blender_gameexport", "blender_photogram", "blender_printpro", "blender_destroy", "blender_sequencer", "blender_addon", "blender_retopo", "blender_anime", "blender_bridge", "blender_toon", "blender_library", "blender_scatter"]:
-    assert required_tool in names, required_tool
+assert names == [
+    "blender_core", "blender_studio", "blender_game",
+    "blender_print", "blender_scene", "blender_anime_studio",
+    "blender_tools", "blender_call",
+], names
+assert len(names) == len(set(names)) == 8
+assert "8 MCP tools" in manifest["description"] and "90 actions" in manifest["description"]
+
+all_tools = [t["name"] for t in full["mcp_tools"]]
+assigned = []
+for group in groups["groups"]:
+    assert group["id"] and group["tool"] in names
+    for tool in group["tools"]:
+        assert tool in all_tools, tool
+        assert tool not in assigned, f"duplicate group tool {tool}"
+        assigned.append(tool)
+assert len(assigned) == len(set(assigned)) == 90
+assert set(assigned) == set(all_tools), "tool groups must cover all 90 actions"
+for hub in manifest["mcp_tools"][:6]:
+    schema = hub["inputSchema"]
+    assert schema["additionalProperties"] is True
+    assert "tool" in schema["properties"] and "args" in schema["properties"]
+    assert len(schema["properties"]["tool"]["enum"]) >= 5
+assert manifest["mcp_tools"][6]["name"] == "blender_tools"
+assert manifest["mcp_tools"][7]["name"] == "blender_call"
 
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))

@@ -3,6 +3,9 @@ name: Blender studio tools guide
 description: Animation presets, Material Lab presets, per-part colours, batch packs and combining tools.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Studio tools: Animation, Material Lab and Batch packs
 
 These three tools extend a model after (or instead of) `blender_model`. All of them rewrite the

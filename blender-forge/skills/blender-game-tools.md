@@ -3,6 +3,9 @@ name: Blender game tools guide
 description: LODs, collision, texture baking, share bundles and Hinglish prompts.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Game Dev Pack: LOD, texture bake, share bundles and Hinglish prompts
 
 These tools turn a Blender Forge model into something you can ship, upload or send in a chat.

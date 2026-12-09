@@ -3,6 +3,9 @@ name: blender-v7-studio
 description: Use the Blender Forge v7.0.0 tools for anime 3D packs, the live Blender Bridge 2.0 queue, toon/outline renders, multi-view photo-to-3D, the asset library and one-call environment scatter.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Blender Forge v7 Studio
 
 v7.0.0 adds five tools and upgrades photo-to-3D. Every tool returns real files:

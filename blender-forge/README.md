@@ -1,11 +1,11 @@
-- **Version:** 7.1.2
+- **Version:** 8.0.0
 
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 7.1.2
-- **Tools:** 90
+- **Version:** 8.0.0
+- **Tools:** 8 MCP tools (90 actions)
 - **Skills:** 16 top-level skills + upstream reference material
 - **Licence:** GPL-3.0-or-later
 
@@ -20,7 +20,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-7.1.2.zip` from the repository's **Releases** page.
+1. Download `blender-forge-8.0.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -43,6 +43,23 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 Prompt colour parsing understands names (`red`, `navy`, `gold`, `teal`…) and hex (`#7C3AED`).
 `scale` sets the size in metres. Each model is deterministic, so the same scene can be rebuilt at
 any time.
+
+## What's new in 8.0.0
+
+**Progressive MCP tool gateway — 8 exposed tools, 90 actions, 16 skills.**
+
+All 90 tools used to be exposed at once (~315 KB, roughly 79k tokens). v8 exposes six category hubs
+plus `blender_tools` and `blender_call`:
+
+- `blender_core`, `blender_studio`, `blender_game`, `blender_print`, `blender_scene`,
+  `blender_anime_studio` — each accepts `{ tool: "<action>", ...params }`.
+- `blender_tools` — categories → actions → full schema, or free-text search.
+- `blender_call` — legacy compatibility: `blender_call({ tool: "blender_model", args: {...} })`.
+
+The public manifest is now **9.8 KB (~2.5k tokens)**, about 97% smaller. Every legacy tool name,
+generation path and skill still works; detailed schemas live inside the worker and are loaded only
+when requested. See the root [README](../README.md#v8-tool-architecture) and
+[docs/tool-gateway.md](../docs/tool-gateway.md).
 
 ## What's new in 7.1.2
 
@@ -97,6 +114,8 @@ environment update. Every feature below writes real files — no mock-ups.
 
 ## Previous releases
 
+- **v7.1.2** (2026-12-09) — fixed the plugin-card description to report the current 90/16 counts.
+  **90 MCP tools.**
 - **v7.1.1** (2026-12-08) — completed the Code Frames anime-scenes bundle with the original
   upstream `SKILL.md`. **90 MCP tools.**
 - **v7.1.0** (2026-12-08) — bundled the Code Frames anime-rain skill with its full Remotion

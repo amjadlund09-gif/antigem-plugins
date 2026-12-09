@@ -102,9 +102,9 @@ function stillStats(model, w, h) {
   // ---- catalog + manifest (2.3.0 / 31 tools)
   const catalog = await forge.runTool('blender_catalog', {}, io);
   assert(catalog.render && catalog.render.shading && catalog.render.shading.includes('GGX'));
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.version, '7.1.2');
+  assert.equal(manifest.version, '8.0.0');
   const renderTool = manifest.mcp_tools.find((t) => t.name === 'blender_render');
   assert(renderTool.description.includes('GGX'));
   console.log('OK catalog + manifest -> v2.3.0');

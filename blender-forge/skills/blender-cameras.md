@@ -3,6 +3,9 @@ name: Blender camera guide
 description: Choosing and tuning camera moves, preview controls, animation and render settings.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # Camera and motion guide
 
 Every model can be delivered with a moving camera. The same preset drives three outputs:

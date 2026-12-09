@@ -3,6 +3,9 @@ name: Blender v6 studio guide
 description: v6.0.0 pack: auto-rig and skeletal animation, material scanner, scene director 2.0, game export 2.0, photo to 3D, 3D print pro, destruction and physics bake, shot sequencer, Blender bridge add-on and model doctor 2.0.
 ---
 
+> **v8 tool routing:** the tool names below are action aliases. The MCP surface exposes six category hubs plus `blender_tools` and `blender_call`. Call `blender_tools` for the category/action schema, then the matching hub with `{tool:"<action>", ...params}`. Legacy names such as `blender_model` still work through `blender_call({tool:"blender_model", args:{...}})`. Prefer hub calls: they load only the schema you ask for.
+
+
 # v6.0.0 studio pack: rigging, scanning, directing, exporting and finishing
 
 All ten v6 tools write real files to disk. They accept a `prompt`/`kind`, an existing

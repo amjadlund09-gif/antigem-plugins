@@ -1,5 +1,23 @@
 # Changelog
 
+## 8.0.0 (2026-12-09)
+
+**Progressive MCP tool gateway.** 8 exposed tools, 90 actions, 16 skills.
+
+- The public manifest used to expose 90 flat tool schemas (~315 KB, roughly 79k tokens). It now
+  exposes six category hubs plus two meta tools:
+  - `blender_core` (16), `blender_studio` (23), `blender_game` (10), `blender_print` (15),
+    `blender_scene` (21), `blender_anime_studio` (5).
+  - `blender_tools` for categories → actions → full schema, and free-text search.
+  - `blender_call` for exact legacy names such as `blender_model` with an `args` object.
+- Hub calls accept `{ tool: "<action>", ...params }` or `{ tool, args: {...} }`.
+- The full 90-action catalog stays in `dev/manifest.json` for regression tests; the packaged
+  `manifest.json` is the 8-tool gateway. Worker dispatch keeps every legacy handler.
+- Public manifest: **9,841 bytes (~2.5k tokens)**, down from ~315 KB — about 97% less context.
+- New `dev/test/v30.js` covers category coverage, token budget, discovery, hub dispatch, nested
+  args, search, unknown actions and legacy compatibility.
+- No model, render, export or skill behaviour changed. Version major-bumped because the exposed
+  MCP tool surface changed.
 
 ## 7.1.2 (2026-12-08)
 

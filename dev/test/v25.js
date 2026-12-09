@@ -206,9 +206,9 @@ function countDiff(a, b, t) {
   for (const key of ['composite', 'panorama', 'waveform', 'snowglobe', 'compare', 'estimate', 'marker', 'diorama']) {
     assert(catalog[key], 'catalog.' + key);
   }
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'blender-forge', 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(manifest.tool_count, 90);
-  assert.equal(manifest.version, '7.1.2');
+  assert.equal(manifest.version, '8.0.0');
   const names = manifest.mcp_tools.map((t) => t.name);
   for (const name of ['blender_composite', 'blender_panorama', 'blender_wave', 'blender_snowglobe', 'blender_compare', 'blender_estimate', 'blender_marker', 'blender_diorama']) {
     assert(names.includes(name), name);

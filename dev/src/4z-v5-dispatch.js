@@ -26,7 +26,11 @@ const V5_TOOL_TABLE = {
 };
 
 async function runTool(name, args, io) {
+  const input = args || {};
+  if (name === 'blender_tools') return forgeCatalog(input);
+  if (name === 'blender_call') return await forgeCall(input, io);
+  if (FORGE_HUB_BY_NAME[name]) return await forgeRunHub(name, input, io);
   const fn = V5_TOOL_TABLE[name];
-  if (fn) return await fn(args || {}, io || defaultIO());
-  return await runToolBase(name, args, io);
+  if (fn) return await fn(input, io || defaultIO());
+  return await runToolBase(name, input, io);
 }
