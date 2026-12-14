@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const root = __dirname;
 const srcDir = path.join(root, 'src');
-const VERSION = '9.0.0';
+const VERSION = '9.1.0';
 
 function actionName(tool) {
   return String(tool).replace(/^blender_/, '')

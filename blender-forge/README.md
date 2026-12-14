@@ -1,13 +1,24 @@
-- **Version:** 9.0.0
-
 An AntiGem plugin that turns a sentence into **real 3D assets** — not a description. It writes a
 low-poly mesh, a Blender scene and an offline preview to disk, with a camera move already set up.
 
 - **Plugin id:** `blender-forge`
-- **Version:** 9.0.0
+- **Version:** 9.1.0
 - **Tools:** 8 MCP tools (98 actions)
-- **Skills:** 16 top-level skills + upstream reference material
+- **Skills:** 48 top-level skills (16 Forge + 32 Blender Agent Skills) + upstream reference material
 - **Licence:** GPL-3.0-or-later
+
+## New in 9.1.0
+
+- **32 Blender agent skills** — bundles Blender Agent Skills v2.0.0 from
+  [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT): core bpy, scene setup,
+  hard-surface, sculpting, retopology/UV, PBR, texturing, baking, geometry nodes, Gaussian splats,
+  rigging, shape keys, animation, clothing, hair, optimization, export pipelines, interchange QA,
+  camera framing, lighting, rendering, compositing, NPR, environments, time of day, weather,
+  simulation, video editing, add-on development, pipeline automation, asset QA and workflow recipes.
+- **No tool changes** — still 8 MCP tools and 98 actions; the skills load through
+  `get_skills`/`get_skill`/`get_skill_file`.
+- **MIT attribution** — see `THIRD_PARTY_NOTICES.md` and
+  `skills/LICENSE-blender-agent-skills.txt`.
 
 ## New in 9.0.0
 
@@ -33,7 +44,7 @@ low-poly mesh, a Blender scene and an offline preview to disk, with a camera mov
 
 **From a ZIP**
 
-1. Download `blender-forge-9.0.0.zip` from the repository's **Releases** page.
+1. Download `blender-forge-9.1.0.zip` from the repository's **Releases** page.
 2. AntiGem → **Custom AntiGem Plugins** → **Installed** → install from ZIP.
 3. Enable the plugin and start a new chat.
 
@@ -337,6 +348,11 @@ render setup. The preview plays the same moves in real time.
 
 ## Skills included
 
+The plugin ships **48 top-level skills**: 16 Forge skills plus the 32-skill
+Blender Agent Skills bundle.
+
+**Forge skills**
+
 - `blender-forge` — main workflow and tool map
 - `blender-modeling` — prompt patterns, car styles, scale, materials, extending the library
 - `blender-cameras` — choosing and tuning camera moves
@@ -353,6 +369,29 @@ render setup. The preview plays the same moves in real time.
 - `anime-scenes` — code-drawn anime landscapes in Remotion: 15 tree species, grass, bushes, clouds, poles/fences and layered wind (engine + 5 sub-guides bundled)
 - `anime-rain` — code-drawn anime rain in Remotion: depth-layered rain, splash rings, mirror reflections, koi, lantern light and a shared gust (engine + two worked scenes bundled)
 - `reference/` — the upstream Blender for Android guides (GPL, attribution inside)
+
+**Blender Agent Skills bundle (v9.1.0, MIT)**
+
+Bundled from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) v2.0.0, with each
+skill's scripts, references and assets under the same-named folder.
+
+- **Core and setup** — `blender-core`, `blender-scene-setup`, `blender-pipeline-automation`,
+  `blender-workflow-recipes`
+- **Modeling** — `blender-hardsurface-modeling`, `blender-sculpting`, `blender-retopology-uv`,
+  `blender-geometry-nodes`, `blender-environment-kits`
+- **Look development** — `blender-pbr-materials`, `blender-texturing`, `blender-texture-baking`,
+  `blender-lighting-lookdev`, `blender-time-of-day`, `blender-weather-fx`
+- **Rig and animation** — `blender-character-rigging`, `blender-facial-shapekeys`,
+  `blender-animation`, `blender-clothing`, `blender-hair-grooming`
+- **Delivery** — `blender-game-optimization`, `blender-export-pipelines`,
+  `blender-interchange-qa`, `blender-asset-qa`
+- **Render and finish** — `blender-camera-framing`, `blender-rendering`, `blender-compositing`,
+  `blender-stylized-npr`, `blender-video-editing`
+- **Simulation and scans** — `blender-simulation`, `blender-gaussian-splats`
+- **Extending Blender** — `blender-addon-development`
+
+The full MIT notice is in `THIRD_PARTY_NOTICES.md` and
+`skills/LICENSE-blender-agent-skills.txt`.
 
 ## Requirements
 
@@ -426,6 +465,9 @@ test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
+test/v30.js          v8.0.0 gateway tests (categories, discovery, hub dispatch, search, legacy)
+test/v31.js          v9.0.0 Studio OS tests (packs, plans, projects, art, timeline, kit, print, Bharat, queue, bridge)
+test/v32.js          v9.1.0 skill bundle tests (32 upstream skills, frontmatter, detail files, MIT notices)
 test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
 test/v7.js           v7.x tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter, anime-rain engine)
 test/render.js       CPU rasterizer for visual checks
@@ -449,6 +491,10 @@ you give an explicit `out_dir`.
 - **Blender for Android** port by **Wanderson M. Pimenta**, continuing **Simfeo**'s alpha port.
   Source guides are bundled under `skills/blender-forge/reference/` with attribution.
 - **Blender** © Blender Foundation, GPL-3.0-or-later — <https://www.blender.org>.
+- **Blender Agent Skills v2.0.0** by **EL4CTEO** and contributors
+  (<https://github.com/EL4CTEO/blender-skills>), MIT licensed; 32 bundled skills with scripts,
+  references and assets. See `THIRD_PARTY_NOTICES.md` and
+  `skills/LICENSE-blender-agent-skills.txt`.
 - The `3d-model-animation` guide is adapted from the user's own OpenCode skill collection.
 - The `anime-scenes` and `anime-rain` skills and engines are from **Code Frames** (<https://www.youtube.com/@codeframes>), MIT licensed.
 - Blender Forge is an independent project, not affiliated with or endorsed by the Blender

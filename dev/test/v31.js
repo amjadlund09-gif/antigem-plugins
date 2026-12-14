@@ -34,15 +34,15 @@ const io = {
 };
 
 (async () => {
-  // ---- 1. metadata: 8 exposed tools / 98 actions / 9.0.0
+  // ---- 1. metadata: 8 exposed tools / 98 actions / 9.1.0
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
   const publicManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
   const full = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   const groups = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tool-groups.json'), 'utf8'));
-  assert.equal(publicManifest.version, '9.0.0');
+  assert.equal(publicManifest.version, '9.1.0');
   assert.equal(publicManifest.tool_count, 8);
   assert.equal(publicManifest.action_count, 98);
-  assert.equal(full.version, '9.0.0');
+  assert.equal(full.version, '9.1.0');
   assert.equal(full.tool_count, 98);
   assert.equal(full.mcp_tools.length, 98);
   const all = full.mcp_tools.map((t) => t.name);
@@ -243,7 +243,7 @@ const io = {
   assert.equal(res.success, true);
   assert(res.packs.length >= 6);
 
-  console.log('ALL v9.0.0 STUDIO TESTS PASSED — packs, plans, projects, art, timeline, kit, print, Bharat, queue, bridge');
+  console.log('ALL v9.1.0 STUDIO TESTS PASSED — packs, plans, projects, art, timeline, kit, print, Bharat, queue, bridge');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

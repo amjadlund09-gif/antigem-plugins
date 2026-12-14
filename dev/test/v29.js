@@ -49,7 +49,7 @@ function glbMagic(file) {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
 
   // ---- 1 metadata: v5.0.0-beta, 75 tools, new tool names and kinds
-  assert.equal(manifest.version, '9.0.0');
+  assert.equal(manifest.version, '9.1.0');
   assert.equal(manifest.tool_count, 98);
   assert.equal(manifest.mcp_tools.length, 98);
   const toolNames = manifest.mcp_tools.map((t) => t.name);

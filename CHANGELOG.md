@@ -1,5 +1,28 @@
 # Changelog
 
+## 9.1.0 (2026-12-14)
+
+**32 bundled Blender agent skills.** 8 exposed tools, 98 actions, 48 skills.
+
+- Bundles **Blender Agent Skills v2.0.0** from
+  [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), MIT licensed: 32 specialist
+  guides plus their scripts, references, assets and agent metadata.
+- Adds deep Blender coverage: core bpy discovery, scene setup, hard-surface modeling, sculpting,
+  retopology/UV, PBR materials, texturing, texture baking, geometry nodes, Gaussian splats, character
+  rigging, facial shape keys, animation, clothing, hair grooming, game optimization, export
+  pipelines, interchange QA, camera framing, lighting/lookdev, rendering, compositing, stylized NPR,
+  environment kits, time of day, weather FX, simulation, video editing, add-on development, pipeline
+  automation, asset QA and workflow recipes.
+- Upstream `skills/<name>/SKILL.md` files are exposed as top-level `skills/<name>.md` for AntiGem's
+  loader; each skill keeps its detail folder, so `get_skill_file` can open the bundled scripts and
+  references. `__pycache__` and `.pyc` files are excluded.
+- Adds `THIRD_PARTY_NOTICES.md` and `skills/LICENSE-blender-agent-skills.txt` with the upstream MIT
+  licence and attribution. The 16 existing Forge skills and anime engines are unchanged.
+- **No MCP tool or action changes** — still 8 exposed tools and 98 actions.
+- New `dev/test/v32.js` validates the 32 skills, frontmatter, detail files and MIT notices; `v6`,
+  `v7` and `v31` were updated to the 48-skill / 9.1.0 metadata.
+- Description and keywords now mention the bundled skill pack; README badges and counts updated.
+
 ## 9.0.0 (2026-12-09)
 
 **Studio OS update.** 8 exposed tools, 98 actions, 16 skills.

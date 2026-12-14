@@ -13,7 +13,7 @@ if not PLUGIN.is_dir():
     PLUGIN = BASE.parent / "blender-forge"
 DIST = BASE / "dist"
 OUT = DIST / "blender-forge"
-VERSION = "9.0.0"
+VERSION = "9.1.0"
 ZIP = DIST / f"blender-forge-{VERSION}.zip"
 
 manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -25,7 +25,7 @@ assert manifest["id"] == "blender-forge"
 assert manifest["version"] == VERSION
 assert meta["version"] == VERSION
 assert manifest["worker"] == "worker.js"
-assert "const PLUGIN_VERSION = '9.0.0';" in (PLUGIN / "worker.js").read_text()
+assert "const PLUGIN_VERSION = '9.1.0';" in (PLUGIN / "worker.js").read_text()
 assert (PLUGIN / "worker.js").read_bytes() == (BASE / "worker.js").read_bytes(), "worker.js not synced"
 assert meta["description"] == manifest["description"], "plugin/manifest description drift"
 assert manifest["tool_count"] == len(manifest["mcp_tools"]) == 8
@@ -64,15 +64,48 @@ assert manifest["mcp_tools"][7]["name"] == "blender_call"
 skills = PLUGIN / "skills"
 main_skills = sorted(p.stem for p in skills.glob("*.md"))
 expected_skills = [
-    "anime-rain",
-    "anime-scenes",
-    "blender-3d-model-animation", "blender-android", "blender-cameras",
-    "blender-files-and-paths", "blender-forge", "blender-game-tools",
-    "blender-import-tools", "blender-modeling", "blender-pack-tools",
-    "blender-scene", "blender-studio-tools", "blender-v4-studio",
-    "blender-v6-studio", "blender-v7-studio",
+    "anime-rain", "anime-scenes", "blender-3d-model-animation", "blender-addon-development",
+    "blender-android", "blender-animation", "blender-asset-qa", "blender-camera-framing",
+    "blender-cameras", "blender-character-rigging", "blender-clothing", "blender-compositing",
+    "blender-core", "blender-environment-kits", "blender-export-pipelines", "blender-facial-shapekeys",
+    "blender-files-and-paths", "blender-forge", "blender-game-optimization", "blender-game-tools",
+    "blender-gaussian-splats", "blender-geometry-nodes", "blender-hair-grooming", "blender-hardsurface-modeling",
+    "blender-import-tools", "blender-interchange-qa", "blender-lighting-lookdev", "blender-modeling",
+    "blender-pack-tools", "blender-pbr-materials", "blender-pipeline-automation", "blender-rendering",
+    "blender-retopology-uv", "blender-scene", "blender-scene-setup", "blender-sculpting",
+    "blender-simulation", "blender-studio-tools", "blender-stylized-npr", "blender-texture-baking",
+    "blender-texturing", "blender-time-of-day", "blender-v4-studio", "blender-v6-studio",
+    "blender-v7-studio", "blender-video-editing", "blender-weather-fx", "blender-workflow-recipes",
 ]
 assert main_skills == expected_skills, main_skills
+notice = PLUGIN / "THIRD_PARTY_NOTICES.md"
+assert notice.is_file(), "third-party notices"
+notice_text = notice.read_text()
+assert "EL4CTEO/blender-skills" in notice_text
+assert "MIT License" in notice_text
+assert (skills / "LICENSE-blender-agent-skills.txt").is_file()
+upstream_skills = [
+    "blender-addon-development", "blender-animation", "blender-asset-qa",
+    "blender-camera-framing", "blender-character-rigging", "blender-clothing",
+    "blender-compositing", "blender-core", "blender-environment-kits",
+    "blender-export-pipelines", "blender-facial-shapekeys", "blender-game-optimization",
+    "blender-gaussian-splats", "blender-geometry-nodes", "blender-hair-grooming",
+    "blender-hardsurface-modeling", "blender-interchange-qa", "blender-lighting-lookdev",
+    "blender-pbr-materials", "blender-pipeline-automation", "blender-rendering",
+    "blender-retopology-uv", "blender-scene-setup", "blender-sculpting",
+    "blender-simulation", "blender-stylized-npr", "blender-texture-baking",
+    "blender-texturing", "blender-time-of-day", "blender-video-editing",
+    "blender-weather-fx", "blender-workflow-recipes",
+]
+assert len(upstream_skills) == 32
+for name in upstream_skills:
+    text = (skills / f"{name}.md").read_text()
+    assert text.startswith("---\nname: " + name), name
+    front = text.split("---", 2)[1]
+    assert "license: MIT" in front, name
+    assert (skills / name).is_dir(), name
+assert (skills / "blender-core" / "scripts" / "run_in_blender.py").is_file()
+assert (skills / "blender-core" / "references" / "bpy-patterns.md").is_file()
 assert (skills / "blender-forge").is_dir()
 reference = sorted(p.name for p in (skills / "blender-forge" / "reference").glob("*.md"))
 assert "README.md" in reference, reference
@@ -111,7 +144,7 @@ for rel in rain_files:
     assert (rain / rel).is_file(), f"anime-rain/{rel}"
 assert (rain / "SKILL.md").read_text().startswith("---\nname: anime-rain")
 
-for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE"]:
+for required in ["manifest.json", "worker.js", "plugin.json", "icon.png", "icon.svg", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]:
     assert (PLUGIN / required).is_file(), required
 
 if DIST.exists():
@@ -147,6 +180,13 @@ with zipfile.ZipFile(ZIP) as zf:
     for skill in expected_skills:
         assert f"skills/{skill}.md" in names_in_zip, skill
     assert "skills/blender-forge/reference/README.md" in names_in_zip
+    assert "skills/LICENSE-blender-agent-skills.txt" in names_in_zip
+    assert "THIRD_PARTY_NOTICES.md" in names_in_zip
+    for skill in upstream_skills:
+        assert f"skills/{skill}.md" in names_in_zip, skill
+        assert f"skills/{skill}/SKILL.md" not in names_in_zip, f"duplicate SKILL.md {skill}"
+    assert "skills/blender-core/scripts/run_in_blender.py" in names_in_zip
+    assert "skills/blender-addon-development/assets/addon_template/blender_manifest.toml" in names_in_zip
     for rel in anime_files:
         assert f"skills/anime-scenes/{rel}" in names_in_zip, f"anime-scenes/{rel}"
     for rel in rain_files:

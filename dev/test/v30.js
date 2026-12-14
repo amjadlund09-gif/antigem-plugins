@@ -40,14 +40,14 @@ const io = {
   const groupDoc = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tool-groups.json'), 'utf8'));
 
   // ---- 1. public surface is 8 tools, full catalog is 98 actions
-  assert.equal(publicManifest.version, '9.0.0');
+  assert.equal(publicManifest.version, '9.1.0');
   assert.equal(publicManifest.tool_count, 8);
   assert.equal(publicManifest.mcp_tools.length, 8);
   assert.equal(publicManifest.action_count, 98);
-  assert.equal(meta.version, '9.0.0');
+  assert.equal(meta.version, '9.1.0');
   assert.equal(meta.toolCount, 8);
   assert.equal(meta.actionCount, 98);
-  assert.equal(full.version, '9.0.0');
+  assert.equal(full.version, '9.1.0');
   assert.equal(full.tool_count, 98);
   assert.equal(full.mcp_tools.length, 98);
   assert(meta.description.includes('8 MCP tools'));
@@ -177,7 +177,7 @@ const io = {
   assert(res.available.length === 22);
   assert(res.available.includes('character'));
 
-  console.log(`ALL v9.0.0 TESTS PASSED — 8 exposed tools / 98 actions, public ${publicBytes} B (~${approxTokens} tok), full ${fullBytes} B`);
+  console.log(`ALL v9.1.0 TESTS PASSED — 8 exposed tools / 98 actions, public ${publicBytes} B (~${approxTokens} tok), full ${fullBytes} B`);
 })().catch((err) => {
   console.error(err);
   process.exit(1);

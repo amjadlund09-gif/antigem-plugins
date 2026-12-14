@@ -4,14 +4,14 @@
 low-poly mesh, a ready-to-run Blender scene and an offline preview, with a camera move already set up,
 keyframe animation, procedural materials, batch asset packs, game-ready LODs, baked PBR textures and
 share bundles, Import & Optimize for existing GLB/OBJ/STL files, one-click game-ready packs, Unity/Godot/Unreal/Three.js platform presets, blueprint drawings, exploded views, render styles, festive packs, random dice, material transfer, auto variants, sprite sheets, texture packs and smart hero shots, plus an auto-layout scene composer, cutaway views, mirror/array copies, a brand kit and scale references. Pass `smooth:true` to any generating tool for welded smooth shading instead of the faceted look — or `smart_smooth:true` (angle-based, sharp edges stay crisp). Renders and preview use physically-based GGX shading with Fresnel environment reflections, so chrome, glass and metal actually shine — plus soft shadows, bloom, colour grades, optional depth of field and fog, edge-wear bakes, clearcoat paint and 4K textures, style recipes, weather FX, 3D QR plaques, storyboards, stickers, heightmap terrain, bas-relief and animation GIFs, plus photo composites, panoramas, waveform sculptures, snow globes, compare cards, filament estimates, AR marker cards and diorama bases. **v3.0.0 adds a 50-item studio pack:** 24 new model families, a full world builder, papercraft nets, print checks, mesh repair, model passports, accessibility checks, prompt gallery, model history/remix, 3D text, render queue, USD/USDZ/Minecraft/3MF/AVI export, toon bands, fake AO, voxel/bevel/outline passes, moods, camera waypoints and per-part sub-animations. **v4.0.0 adds the next-gen studio expansion:** parametric architecture, procedural kits, character and vehicle labs, motion clips, material FX, mesh checks, print and craft kits, levels, panel and recipe tools, plus six new model families. **v6.0.0 adds the Blender 5.0 engine update:** smooth subdivision, symmetry/mirror, boolean CSG, eroded terrain pro, SVG-to-3D, lithophane photo relief and parametric buildings, plus ladder, bridge, tower, boat and train model families. **v6.0.0 adds ten studio tools:** auto-rig with real skeletal animation and skinned GLB, photo-to-PBR material scanner, Scene Director 2.0 multi-object rooms, Game Export 2.0 for Unity/Godot/Unreal, photo-to-3D statues, 3D Print Pro hollowing/supports/coupons/bed packing, destruction and rigid-body bake, a multi-shot sequencer with titles, a generated Blender bridge add-on and Model Doctor 2.0 retopo/texture bake. **v7.0.0 adds the anime and environment update:** a 15-species anime 3D pack with four seasons, toon outlines and wind keyframes; Live Blender Bridge 2.0 with a watched auto-import/render queue; a Toon & Outline Studio with six cel-shading presets and speed lines; multi-view photo-to-3D with front/side/back depth, hole filling, a front/back texture atlas and auto-scale; Asset Library 2.0 with tags, favourites, collections, duplicate detection, remix and portable packs; and one-call Environment Scatter with nine biomes. **v7.1.0 bundles the Code Frames anime-rain skill:** depth-layered rain, splash crowns, rings that bend a live mirror reflection, leaf and eave drips, koi, lantern light and a shared gust, with the full Remotion engine. **v7.1.1 completes the Code Frames anime-scenes bundle with the
-upstream `SKILL.md`.** **v9.0.0 adds the Studio OS update:** 8 new actions across tool-pack presets, approve-first plans, versioned projects, a persistent job queue, AI art direction, Timeline 2.0, modular game kits, printer-aware print profiles and the Bharat content pack — still 8 exposed MCP tools, now covering 98 actions.
+upstream `SKILL.md`.** **v9.0.0 adds the Studio OS update:** 8 new actions across tool-pack presets, approve-first plans, versioned projects, a persistent job queue, AI art direction, Timeline 2.0, modular game kits, printer-aware print profiles and the Bharat content pack — still 8 exposed MCP tools, now covering 98 actions. **v9.1.0 bundles 32 MIT-licensed Blender agent skills** from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) — modeling, sculpting, retopology/UV, PBR, texturing, baking, geometry nodes, Gaussian splats, rigging, shape keys, animation, clothing, hair, optimization, export pipelines, interchange QA, camera framing, lighting, rendering, compositing, NPR, environments, weather, simulation, video editing, add-on development and pipeline automation — with the full MIT notice in `blender-forge/THIRD_PARTY_NOTICES.md`.
 
 [![AntiGem Plugin](https://img.shields.io/badge/AntiGem-Plugin-ff9d4d)](https://github.com/amjadlund09-gif/antigem-plugins)
-[![Version](https://img.shields.io/badge/version-9.0.0-blue)](./blender-forge/manifest.json)
+[![Version](https://img.shields.io/badge/version-9.1.0-blue)](./blender-forge/manifest.json)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](./LICENSE)
 [![Tools](https://img.shields.io/badge/MCP%20tools-8-purple)](./blender-forge/manifest.json)
 [![Actions](https://img.shields.io/badge/actions-98-purple)](./blender-forge/manifest.json)
-[![Skills](https://img.shields.io/badge/skills-16-teal)](./blender-forge/skills)
+[![Skills](https://img.shields.io/badge/skills-48-teal)](./blender-forge/skills)
 
 ![A red sports car generated by Blender Forge](docs/blender-forge-car.png)
 
@@ -49,6 +49,24 @@ blender_core({ tool: "plan", plan_id: "pln_…", approve: true })
 The public manifest is now **10.3 KB (~2.6k tokens)** instead of 315 KB. The 98 legacy names still
 work through `blender_call`, so existing skills and recipes keep working. Full design notes:
 [docs/tool-gateway.md](docs/tool-gateway.md).
+
+## What's new in 9.1.0
+
+**32 bundled Blender agent skills.** 8 exposed tools, 98 actions, 48 skills.
+
+- Bundles **Blender Agent Skills v2.0.0** from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills)
+  (MIT) — 32 specialist guides and their scripts, references and assets, discoverable through the normal
+  `get_skills` / `get_skill` / `get_skill_file` tools.
+- Adds deep coverage for bpy discovery, scene setup, hard-surface modeling, sculpting, retopology/UV,
+  PBR materials, texturing, texture baking, geometry nodes, Gaussian splats, character rigging, facial
+  shape keys, animation, clothing, hair, game optimization, export pipelines, interchange QA, camera
+  framing, lighting/lookdev, rendering, compositing, stylized NPR, environment kits, time of day,
+  weather FX, simulation, video editing, add-on development, pipeline automation, asset QA and
+  multi-stage workflow recipes.
+- The 8 MCP tools and 98 actions are unchanged; the skill files sit next to the existing 16 Forge
+  skills and are packaged in the same release ZIP.
+- Full MIT attribution and the list of bundled skills: `blender-forge/THIRD_PARTY_NOTICES.md`
+  and `blender-forge/skills/LICENSE-blender-agent-skills.txt`.
 
 ## What's new in 9.0.0
 
@@ -502,6 +520,9 @@ untouched because a camera change does not change the mesh.
 
 ## Skills included
 
+The plugin ships **48 top-level skills**: 16 Forge skills plus the 32-skill
+[Blender Agent Skills](https://github.com/EL4CTEO/blender-skills) bundle.
+
 | Skill | Covers |
 | --- | --- |
 | `blender-forge` | Main workflow, tool map, reporting rules |
@@ -518,6 +539,46 @@ untouched because a camera change does not change the mesh.
 | `files-and-paths` | Output layout, `scene.json`, sharing and cleanup |
 | `anime-scenes` | Code-drawn anime landscapes in Remotion: 15 tree species, grass, bushes, clouds, poles/fences, layered wind, with the full engine bundled |
 | `anime-rain` | Code-drawn anime rain in Remotion: depth-layered rain, splash rings, mirror reflections, koi, lantern light and a shared gust, with the full engine bundled |
+
+### Blender Agent Skills bundle (v9.1.0)
+
+MIT-licensed, from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) v2.0.0.
+Each skill has its own detail folder with scripts, references and assets.
+
+| Skill | Covers |
+| --- | --- |
+| `blender-core` | bpy discovery, scene inspection, headless CLI and task routing |
+| `blender-scene-setup` | units, naming, collections, libraries and overrides |
+| `blender-hardsurface-modeling` | bevels, booleans, subdivision and weighted normals |
+| `blender-sculpting` | multires, voxel remesh, dyntopo, masks and face sets |
+| `blender-retopology-uv` | retopology, UV packing and texel density |
+| `blender-pbr-materials` | Principled BSDF, ORM packing and colour spaces |
+| `blender-texturing` | wear, grime, decals, trim sheets and tileables |
+| `blender-texture-baking` | normal/AO/curvature/ID and PBR bakes |
+| `blender-geometry-nodes` | node tools, fields, attributes and simulation zones |
+| `blender-gaussian-splats` | PLY/SPZ scans, point budgets and filtered copies |
+| `blender-character-rigging` | armatures, Rigify, skinning and deform tests |
+| `blender-facial-shapekeys` | ARKit blendshapes, visemes and corrective keys |
+| `blender-animation` | keyframes, NLA, retargeting, root motion and loop checks |
+| `blender-clothing` | fitted outfits, weight transfer and penetration checks |
+| `blender-hair-grooming` | guide curves, children, clumping and game hair cards |
+| `blender-game-optimization` | triangle/texture budgets, LODs and collision |
+| `blender-export-pipelines` | FBX, glTF and USD presets for engines, web and AR |
+| `blender-interchange-qa` | clean re-import, dimensions, morphs and animation QA |
+| `blender-camera-framing` | multi-frame framing, safe areas and lens shift |
+| `blender-lighting-lookdev` | HDRI, three-point rigs, backdrops and turntables |
+| `blender-rendering` | EEVEE, Cycles and Workbench stills and sequences |
+| `blender-compositing` | effect stacks, background plates and removable grades |
+| `blender-stylized-npr` | cel bands, ink outlines, Line Art and Grease Pencil |
+| `blender-environment-kits` | terrain, scatter, biome masks and modular kits |
+| `blender-time-of-day` | sun, sky, moonlight, fog and exposure moods |
+| `blender-weather-fx` | rain, snow, ash, wet surfaces and lightning |
+| `blender-simulation` | rigid bodies, cloth, fluids, smoke and caches |
+| `blender-video-editing` | VSE editing, titles and camera motion solving |
+| `blender-addon-development` | operators, panels, properties and extension manifests |
+| `blender-pipeline-automation` | batch conversion, inventory and CI automation |
+| `blender-asset-qa` | topology, UV, weight, texture and multi-angle checks |
+| `blender-workflow-recipes` | multi-stage plans with verification handoffs |
 
 The full upstream **Blender for Android** guides are bundled under
 `blender-forge/skills/blender-forge/reference/` with attribution and the GPL notice.
@@ -619,6 +680,9 @@ dev/test/v26.js          smart smooth tests
 dev/test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 dev/test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 dev/test/v29.js          v6.0.0 tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
+dev/test/v30.js          v8.0.0 gateway tests (categories, discovery, hub dispatch, search, legacy)
+dev/test/v31.js          v9.0.0 Studio OS tests (packs, plans, projects, art, timeline, kit, print, Bharat, queue, bridge)
+dev/test/v32.js          v9.1.0 skill bundle tests (32 upstream skills, frontmatter, detail files, MIT notices)
 dev/test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
 dev/test/v7.js           v7.x tests (anime pack, bridge 2.0, toon studio, multi-view photo 3D, library 2.0, environment scatter, anime-rain engine)
 dev/test/render.js       CPU rasterizer for visual checks
@@ -648,7 +712,11 @@ node test/v26.js
 node test/v27.js
 node test/v28.js
 node test/v29.js
+node test/v30.js
+node test/v31.js
+node test/v32.js
 node test/v6.js
+node test/v7.js
 python3 package.py
 ```
 
@@ -661,6 +729,10 @@ See [`dev/README.md`](./dev/README.md) for the build notes.
 - **Blender for Android** port by **Wanderson M. Pimenta**, continuing **Simfeo**'s alpha port.
   The upstream build and crash-debug guides are bundled with attribution under
   `blender-forge/skills/blender-forge/reference/`.
+- **Blender Agent Skills v2.0.0** by **EL4CTEO** and contributors
+  (<https://github.com/EL4CTEO/blender-skills>), MIT licensed; 32 bundled skills with scripts,
+  references and assets. See `blender-forge/THIRD_PARTY_NOTICES.md` and
+  `blender-forge/skills/LICENSE-blender-agent-skills.txt`.
 - **Blender** © Blender Foundation, GPL-3.0-or-later — <https://www.blender.org>.
 - The `3d-model-animation` skill is adapted from the author's OpenCode skill collection.
 - The `anime-scenes` and `anime-rain` skills and engines are from **Code Frames**

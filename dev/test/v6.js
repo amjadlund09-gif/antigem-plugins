@@ -85,7 +85,7 @@ function jsonFile(file) {
   }
   const skillsDir = path.join(PLUGIN, 'skills');
   const skills = fs.readdirSync(skillsDir).filter((f) => f.endsWith('.md'));
-  assert.equal(skills.length, 16, '16 skills: ' + skills.join(', '));
+  assert.equal(skills.length, 48, '48 skills: ' + skills.join(', '));
   for (const f of ['anime-scenes.md', 'anime-rain.md', 'blender-v6-studio.md', 'blender-v7-studio.md']) {
     assert(skills.includes(f), 'skill ' + f);
   }
@@ -104,6 +104,11 @@ function jsonFile(file) {
   };
   const anime = frontmatter(path.join(skillsDir, 'anime-scenes.md'));
   assert.equal(anime.name, 'anime-scenes');
+  for (const f of ['blender-core.md', 'blender-animation.md', 'blender-workflow-recipes.md']) {
+    assert(skills.includes(f), 'upstream skill ' + f);
+    assert.equal(frontmatter(path.join(skillsDir, f)).name, f.slice(0, -3), 'upstream frontmatter ' + f);
+  }
+  assert(fs.existsSync(path.join(skillsDir, 'blender-core', 'scripts', 'run_in_blender.py')), 'upstream detail files');
   const animeDir = path.join(skillsDir, 'anime-scenes');
   for (const sub of ['anime-trees', 'anime-grass', 'anime-bushes', 'anime-clouds', 'anime-poles']) {
     const fm = frontmatter(path.join(animeDir, sub, 'SKILL.md'));
@@ -115,7 +120,7 @@ function jsonFile(file) {
     'engine/anime/forest/paintForest.ts']) {
     assert(fs.statSync(path.join(animeDir, rel)).isFile(), 'anime file ' + rel);
   }
-  console.log('OK metadata -> v6.0.0, 85 tools, 14 skills, anime engine bundled');
+  console.log('OK metadata -> v6.0.0 suite, 98 tools, 48 skills, anime engine bundled');
 
   // ---- 2 build a base model
   const base = await forge.runTool('blender_model', {

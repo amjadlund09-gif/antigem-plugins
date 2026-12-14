@@ -9,7 +9,7 @@ function v7BridgeInit() {
     'bl_info = {',
     '    "name": "Blender Forge Bridge 3",',
     '    "author": "Blender Forge",',
-    '    "version": (9, 0, 0),',
+    '    "version": (9, 1, 0),',
     '    "blender": (4, 2, 0),',
     '    "location": "View3D > Sidebar > Forge",',
     '    "description": "Watch a job queue, delta-sync folders, auto-import Blender Forge GLBs and render previews.",',
@@ -453,7 +453,7 @@ function v7BridgeManifest() {
   return [
     'schema_version = "1.0.0"',
     'id = "blender_forge_bridge"',
-    'version = "9.0.0"',
+    'version = "9.1.0"',
     'name = "Blender Forge Bridge 3"',
     'tagline = "Delta sync, watched queue, auto-import and render bridge for Blender Forge"',
     'maintainer = "Blender Forge"',

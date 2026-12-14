@@ -1,8 +1,8 @@
 {
   "name": "blender-forge",
   "displayName": "Blender Forge · AI 3D Model & Camera Studio",
-  "version": "9.0.0",
-  "description": "Blender Forge turns a sentence into real 3D assets on disk: low-poly GLB/OBJ/STL/USD/USDZ/3MF/Minecraft models, ready-to-run Blender scenes with PBR materials and animated cameras, offline WebGL previews, PNG stills, 360° turntables, keyframe animation, game-ready LODs, baked PBR atlases, 3D print checks, rigs, material scans, anime/toon assets and environment scatter. v9 exposes 8 MCP tools — 6 category hubs plus blender_tools discovery and blender_call compatibility — covering 98 actions, with tool-pack presets, approve-first plans, versioned projects, a persistent job queue, AI art direction, timeline 2.0, Bridge 3.0 delta sync, modular game kits, printer profiles and the Bharat content pack.",
+  "version": "9.1.0",
+  "description": "Blender Forge turns a sentence into real 3D assets on disk: low-poly GLB/OBJ/STL/USD/USDZ/3MF/Minecraft models, ready-to-run Blender scenes with PBR materials and animated cameras, offline WebGL previews, PNG stills, 360° turntables, keyframe animation, game-ready LODs, baked PBR atlases, 3D print checks, rigs, material scans, anime/toon assets and environment scatter. v9.1 exposes 8 MCP tools — 6 category hubs plus blender_tools discovery and blender_call compatibility — covering 98 actions, with tool-pack presets, approve-first plans, versioned projects, a persistent job queue, AI art direction, timeline 2.0, Bridge 3.0 delta sync, modular game kits, printer profiles and the Bharat content pack. It also bundles 32 MIT-licensed Blender agent skills for modeling, rigging, animation, materials, lighting, rendering, geometry nodes and export QA.",
   "logo": "icon.png",
   "author": {
     "name": "amjadlund09-gif",
@@ -141,7 +141,19 @@
     "truck-art",
     "temple",
     "diya",
-    "rangoli"
+    "rangoli",
+    "blender-skills",
+    "skill-pack",
+    "rigging",
+    "geometry-nodes",
+    "lighting",
+    "sculpting",
+    "compositing",
+    "simulation",
+    "gaussian-splats",
+    "asset-qa",
+    "retopology",
+    "workflow-recipes"
   ],
   "suggestedPrompts": [
     "Make me a red sports car with an orbit camera and export the GLB",
@@ -181,7 +193,13 @@
     "Show my asset library and remix the favourite robot",
     "Send this fox to Blender through the Bridge 2.0 queue",
     "Make a rainy forest pond anime scene with koi and a stone lantern",
-    "Change the rain to a night downpour with warm lantern light"
+    "Change the rain to a night downpour with warm lantern light",
+    "Rig this character with Rigify and test the deformation",
+    "Retopologize my sculpt and bake a normal map",
+    "Light my product shot with a three-point HDRI setup",
+    "Audit this GLB after export and compare it to the source",
+    "Build a geometry-nodes scatter for a rocky terrain",
+    "Export this character to Unreal with the right axis and scale"
   ],
   "homepage": "https://github.com/amjadlund09-gif/antigem-plugins",
   "repository": "https://github.com/amjadlund09-gif/antigem-plugins",

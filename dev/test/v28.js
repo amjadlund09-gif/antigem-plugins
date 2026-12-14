@@ -18,7 +18,7 @@ const io = {
 (async () => {
   const PLUGIN = path.join(__dirname, '..', '..', 'blender-forge');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '9.0.0');
+  assert.equal(manifest.version, '9.1.0');
   assert.equal(manifest.tool_count, 98);
   assert.equal(manifest.mcp_tools.length, 98);
   const toolNames = manifest.mcp_tools.map((t) => t.name);

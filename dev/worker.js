@@ -3,7 +3,7 @@
 'use strict';
 
 const PLUGIN_ID = 'blender-forge';
-const PLUGIN_VERSION = '9.0.0';
+const PLUGIN_VERSION = '9.1.0';
 const FORGE_ROOT = '~/blender-forge';
 const DOWNLOADS_ROOT = '/sdcard/Download/BlenderForge';
 
@@ -20941,7 +20941,7 @@ async function runToolBase(name, args, io) {
    tubes/blades for vegetation, season palettes and model utilities used by
    the anime, toon, scatter, library and bridge tools. */
 
-const V7_VERSION = '9.0.0';
+const V7_VERSION = '9.1.0';
 
 function v7Num(v, def, lo, hi) {
   const n = Number(v);
@@ -23519,7 +23519,7 @@ function v7BridgeInit() {
     'bl_info = {',
     '    "name": "Blender Forge Bridge 3",',
     '    "author": "Blender Forge",',
-    '    "version": (9, 0, 0),',
+    '    "version": (9, 1, 0),',
     '    "blender": (4, 2, 0),',
     '    "location": "View3D > Sidebar > Forge",',
     '    "description": "Watch a job queue, delta-sync folders, auto-import Blender Forge GLBs and render previews.",',
@@ -23963,7 +23963,7 @@ function v7BridgeManifest() {
   return [
     'schema_version = "1.0.0"',
     'id = "blender_forge_bridge"',
-    'version = "9.0.0"',
+    'version = "9.1.0"',
     'name = "Blender Forge Bridge 3"',
     'tagline = "Delta sync, watched queue, auto-import and render bridge for Blender Forge"',
     'maintainer = "Blender Forge"',
@@ -24571,7 +24571,7 @@ async function forgeCall(input, io) {
    plans and a resumable job queue. Everything is file-backed so it survives
    worker restarts and works on Android without a background service. */
 
-const V9_VERSION = '9.0.0';
+const V9_VERSION = '9.1.0';
 const V9_PROJECTS_ROOT = FORGE_ROOT + '/projects';
 const V9_PLANS_ROOT = FORGE_ROOT + '/plans';
 const V9_QUEUE_PATH = FORGE_ROOT + '/jobs/queue.json';

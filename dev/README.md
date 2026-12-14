@@ -68,6 +68,9 @@ test/v26.js          smart smooth tests
 test/v27.js          v3.0.0 pack tests (kinds, passes, exporters, 10 new tools)
 test/v28.js          v4.0.0 pack tests (architecture, procedural, character, vehicle, motion, material FX, mesh check, print, level, panel, recipe)
 test/v29.js          v5.0.0-beta tests (subdivide, symmetry, boolean, terrain pro, SVG3D, lithophane, building, new kinds)
+test/v30.js          v8.0.0 gateway tests (categories, discovery, hub dispatch, search, legacy)
+test/v31.js          v9.0.0 Studio OS tests (packs, plans, projects, art, timeline, kit, print, Bharat, queue, bridge)
+test/v32.js          v9.1.0 skill bundle tests (32 upstream skills, frontmatter, detail files, MIT notices)
 test/v6.js           v6.0.0 tests (rig, material scan, director, game export, photo 3D, print pro, destroy, sequencer, add-on, retopo)
 test/smoke50.js      quick v3 smoke run (all new kinds and tools)
 test/render.js       CPU rasterizer for visual checks
@@ -98,6 +101,9 @@ node test/v26.js
 node test/v27.js
 node test/v28.js
 node test/v29.js
+node test/v30.js
+node test/v31.js
+node test/v32.js
 node test/v6.js
 python3 package.py               # validates ../blender-forge and writes dist/
 ```
@@ -114,5 +120,18 @@ After changing `src/`, copy the rebuilt `dev/worker.js` to
 - Exports are deterministic: the same `scene.json` rebuilds the same mesh.
 - No network access. Materials are flat PBR colours by default; `blender_bake` can rasterise
   procedural patterns into embedded PNG texture atlases.
+
+## Skills
+
+`../blender-forge/skills/` holds 48 top-level `.md` skills plus detail folders:
+
+- The original 16 Forge skills and the `anime-scenes` / `anime-rain` engines.
+- 32 **Blender Agent Skills v2.0.0** guides from
+  [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), MIT licensed. Each upstream
+  `skills/<name>/SKILL.md` is exposed as `skills/<name>.md`; its scripts, references and assets stay
+  in `skills/<name>/` and load through `get_skill_file`. `__pycache__`/`.pyc` files are excluded.
+- Attribution lives in `../blender-forge/THIRD_PARTY_NOTICES.md` and
+  `../blender-forge/skills/LICENSE-blender-agent-skills.txt`; never add a top-level `.md` notice to
+  `skills/`, because every top-level `.md` is treated as a skill.
 
 Licensed GPL-3.0-or-later. See [`../LICENSE`](../LICENSE).

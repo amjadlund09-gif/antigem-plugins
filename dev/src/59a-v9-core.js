@@ -4,7 +4,7 @@
    plans and a resumable job queue. Everything is file-backed so it survives
    worker restarts and works on Android without a background service. */
 
-const V9_VERSION = '9.0.0';
+const V9_VERSION = '9.1.0';
 const V9_PROJECTS_ROOT = FORGE_ROOT + '/projects';
 const V9_PLANS_ROOT = FORGE_ROOT + '/plans';
 const V9_QUEUE_PATH = FORGE_ROOT + '/jobs/queue.json';
